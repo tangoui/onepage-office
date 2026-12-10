@@ -9,7 +9,7 @@ var contextual = i18n.ByLocale(func() map[kind.Kind][]Tab {
 	return map[kind.Kind][]Tab{
 		kind.DOC: {
 			{Name: "ribbon.tab.pictureTools", Items: []Item{
-				B(i18n.T("ribbon.toolbar.inLineWithText"), "image", "dimg:wrap:inline", Item{Pressed: "dimg:wrap:inline"}),
+				B(i18n.T("ribbon.toolbar.inLineWithText"), "doc-inline-image", "dimg:wrap:inline", Item{Pressed: "dimg:wrap:inline"}),
 				B(i18n.T("ribbon.toolbar.square"), "layout", "dimg:wrap:left", Item{Pressed: "dimg:wrap:left"}),
 				B(i18n.T("ribbon.toolbar.topAndBottom"), "page1", "dimg:wrap:block", Item{Pressed: "dimg:wrap:block"}),
 				Sep(),
@@ -19,7 +19,7 @@ var contextual = i18n.ByLocale(func() map[kind.Kind][]Tab {
 					I(i18n.T("ribbon.toolbar.alignRight"), "ar", "dimg:al:right"),
 				),
 				Sep(),
-				B(i18n.T("ribbon.toolbar.size"), "crop", "", Item{Dropdown: true}),
+				B(i18n.T("ribbon.toolbar.size"), "doc-image-size", "", Item{Dropdown: true}),
 				B(i18n.T("ribbon.toolbar.border"), "border", "dimg:border", Item{Pressed: "dimg:border"}),
 				B(i18n.T("ribbon.toolbar.crop"), "crop", "dimg:crop"),
 				Sep(),
@@ -36,17 +36,17 @@ var contextual = i18n.ByLocale(func() map[kind.Kind][]Tab {
 				}, "dt"),
 				Sep(),
 				S(
-					I(i18n.T("ribbon.toolbar.headerRow"), "check", "dt:hdr", Item{Pressed: "dt:hdr"}),
-					I(i18n.T("ribbon.toolbar.bandedRows"), "check", "dt:band", Item{Pressed: "dt:band"}),
+					I(i18n.T("ribbon.toolbar.headerRow"), "doc-table-header", "dt:hdr", Item{Pressed: "dt:hdr"}),
+					I(i18n.T("ribbon.toolbar.bandedRows"), "doc-table-bands", "dt:band", Item{Pressed: "dt:band"}),
 				),
 				Sep(),
 				S(
 					I(i18n.T("ribbon.toolbar.insertAbove"), "insrow", "dt:above"),
-					I(i18n.T("ribbon.toolbar.insertBelow"), "insrow", "dt:below"),
+					I(i18n.T("ribbon.toolbar.insertBelow"), "doc-insert-row-below", "dt:below"),
 				),
 				S(
-					I(i18n.T("ribbon.toolbar.insertLeft"), "cols", "dt:left"),
-					I(i18n.T("ribbon.toolbar.insertRight"), "cols", "dt:right"),
+					I(i18n.T("ribbon.toolbar.insertLeft"), "doc-insert-column-left", "dt:left"),
+					I(i18n.T("ribbon.toolbar.insertRight"), "doc-insert-column-right", "dt:right"),
 				),
 				B(i18n.T("ribbon.toolbar.delete"), "delrow", "", Item{Dropdown: true}),
 				Sep(),
@@ -54,7 +54,7 @@ var contextual = i18n.ByLocale(func() map[kind.Kind][]Tab {
 				B(i18n.T("ribbon.toolbar.splitCells"), "split", "dt:split"),
 				Sep(),
 				S(
-					I(i18n.T("ribbon.toolbar.distributeColumns"), "cols", "dt:even"),
+					I(i18n.T("ribbon.toolbar.distributeColumns"), "doc-distribute-columns", "dt:even"),
 					I(i18n.T("ribbon.toolbar.autofitContents"), "fit", "dt:fit"),
 				),
 				B(i18n.T("ribbon.toolbar.shading"), "fill", "", Item{Dropdown: true}),

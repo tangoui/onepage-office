@@ -2334,7 +2334,7 @@
                 {
                   "k": "t",
                   "l": "显示/隐藏编辑标记",
-                  "i": "text",
+                  "i": "doc-edit-marks",
                   "a": "d:edit-marks",
                   "p": "d:edit-marks"
                 }
@@ -2381,7 +2381,7 @@
                 {
                   "k": "t",
                   "l": "底纹",
-                  "i": "hilite",
+                  "i": "fill",
                   "a": "d:paragraph-shading",
                   "dd": 1
                 },
@@ -2446,7 +2446,7 @@
             {
               "k": "i",
               "l": "替换",
-              "i": "text",
+              "i": "doc-replace",
               "a": "fr:replace"
             },
             {
@@ -2532,7 +2532,7 @@
         {
           "k": "b",
           "l": "插入文档",
-          "i": "text",
+          "i": "doc-insert-document",
           "a": "d:insert-document"
         },
         {
@@ -2565,7 +2565,7 @@
         {
           "k": "b",
           "l": "艺术字",
-          "i": "text",
+          "i": "doc-word-art",
           "a": "d:word-art"
         },
         {
@@ -2586,26 +2586,26 @@
         {
           "k": "b",
           "l": "首字下沉",
-          "i": "text",
+          "i": "doc-drop-cap",
           "a": "d:drop-cap",
           "dd": 1
         },
         {
           "k": "b",
           "l": "日期",
-          "i": "count",
+          "i": "calendar",
           "a": "d:date"
         },
         {
           "k": "b",
           "l": "附件",
-          "i": "box",
+          "i": "doc-attachment",
           "a": "d:attachment"
         },
         {
           "k": "b",
           "l": "对象",
-          "i": "textbox",
+          "i": "doc-insert-object",
           "a": "d:office-object"
         },
         {
@@ -2772,7 +2772,7 @@
         {
           "k": "b",
           "l": "更新目录",
-          "i": "toc",
+          "i": "doc-update-contents",
           "a": "d:toc:update"
         },
         {
@@ -2811,7 +2811,7 @@
         {
           "k": "b",
           "l": "插入尾注",
-          "i": "foot",
+          "i": "doc-endnote",
           "a": "d:en"
         },
         {
@@ -2820,13 +2820,13 @@
             {
               "k": "i",
               "l": "上一条尾注",
-              "i": "up",
+              "i": "doc-prev-endnote",
               "a": "d:note:prev-end"
             },
             {
               "k": "i",
               "l": "下一条尾注",
-              "i": "down",
+              "i": "doc-next-endnote",
               "a": "d:note:next-end"
             }
           ]
@@ -2834,7 +2834,7 @@
         {
           "k": "b",
           "l": "脚注尾注分隔线",
-          "i": "foot",
+          "i": "doc-note-separator",
           "a": "d:note:separator",
           "p": "d:note:separator"
         },
@@ -2850,7 +2850,7 @@
         {
           "k": "b",
           "l": "图表目录",
-          "i": "toc",
+          "i": "doc-figure-table",
           "a": "d:figure-table",
           "dd": 1
         },
@@ -2866,19 +2866,19 @@
         {
           "k": "b",
           "l": "标记索引项",
-          "i": "text",
+          "i": "doc-index-mark",
           "a": "d:index-mark"
         },
         {
           "k": "b",
           "l": "插入索引",
-          "i": "olist",
+          "i": "doc-index",
           "a": "d:index-insert"
         },
         {
           "k": "b",
           "l": "更新索引",
-          "i": "toc",
+          "i": "doc-update-index",
           "a": "d:index-update"
         },
         {
@@ -2887,7 +2887,7 @@
         {
           "k": "b",
           "l": "邮件合并",
-          "i": "link",
+          "i": "doc-mail-merge",
           "a": "d:merge"
         }
       ],
@@ -2907,7 +2907,7 @@
         {
           "k": "b",
           "l": "拼写检查",
-          "i": "check",
+          "i": "doc-spelling",
           "a": "d:spell"
         },
         {
@@ -2925,13 +2925,13 @@
             {
               "k": "i",
               "l": "上一条",
-              "i": "up",
+              "i": "doc-prev-comment",
               "a": "d:cmt:prev"
             },
             {
               "k": "i",
               "l": "下一条",
-              "i": "down",
+              "i": "doc-next-comment",
               "a": "d:cmt:next"
             },
             {
@@ -2997,7 +2997,7 @@
         {
           "k": "b",
           "l": "显示标记",
-          "i": "track",
+          "i": "doc-show-markup",
           "a": "d:review-display",
           "dd": 1
         },
@@ -3041,7 +3041,7 @@
         {
           "k": "b",
           "l": "Web 版式",
-          "i": "layout",
+          "i": "doc-web-layout",
           "a": "d:view:web",
           "p": "dv:web"
         },
@@ -3089,14 +3089,14 @@
         {
           "k": "b",
           "l": "表格虚框",
-          "i": "grid",
+          "i": "doc-table-guides",
           "a": "d:table-guides",
           "p": "d:table-guides"
         },
         {
           "k": "b",
           "l": "任务窗格",
-          "i": "side",
+          "i": "sideR",
           "a": "d:task-pane",
           "p": "d:task-pane"
         },
@@ -3112,25 +3112,25 @@
         {
           "k": "b",
           "l": "100%",
-          "i": "page1",
+          "i": "doc-actual-size",
           "a": "zoomto:100"
         },
         {
           "k": "b",
           "l": "页宽",
-          "i": "fit",
+          "i": "doc-page-width",
           "a": "zoomto:fitw"
         },
         {
           "k": "b",
           "l": "单页",
-          "i": "page1",
+          "i": "doc-one-page",
           "a": "zoomto:100"
         },
         {
           "k": "b",
           "l": "双页",
-          "i": "layout",
+          "i": "doc-two-pages",
           "a": "d:two-pages",
           "p": "d:two-pages"
         },
@@ -3150,13 +3150,13 @@
         {
           "k": "b",
           "l": "重排窗口",
-          "i": "layout",
+          "i": "doc-arrange-windows",
           "a": "d:arrange-windows"
         },
         {
           "k": "b",
           "l": "新建窗口",
-          "i": "page1",
+          "i": "doc-new-window",
           "a": "d:new-window"
         },
         {
@@ -3182,7 +3182,7 @@
             {
               "k": "i",
               "l": "重设位置",
-              "i": "layout",
+              "i": "doc-reset-position",
               "a": "d:reset-compare"
             }
           ]
@@ -4659,7 +4659,7 @@
       {
         "k": "b",
         "l": "嵌入型",
-        "i": "image",
+        "i": "doc-inline-image",
         "a": "dimg:wrap:inline",
         "p": "dimg:wrap:inline"
       },
@@ -4709,7 +4709,7 @@
       {
         "k": "b",
         "l": "大小",
-        "i": "crop",
+        "i": "doc-image-size",
         "a": null,
         "dd": 1
       },
@@ -4783,14 +4783,14 @@
           {
             "k": "i",
             "l": "标题行",
-            "i": "check",
+            "i": "doc-table-header",
             "a": "dt:hdr",
             "p": "dt:hdr"
           },
           {
             "k": "i",
             "l": "镶边行",
-            "i": "check",
+            "i": "doc-table-bands",
             "a": "dt:band",
             "p": "dt:band"
           }
@@ -4811,7 +4811,7 @@
           {
             "k": "i",
             "l": "在下方插入行",
-            "i": "insrow",
+            "i": "doc-insert-row-below",
             "a": "dt:below"
           }
         ]
@@ -4822,13 +4822,13 @@
           {
             "k": "i",
             "l": "在左侧插入列",
-            "i": "cols",
+            "i": "doc-insert-column-left",
             "a": "dt:left"
           },
           {
             "k": "i",
             "l": "在右侧插入列",
-            "i": "cols",
+            "i": "doc-insert-column-right",
             "a": "dt:right"
           }
         ]
@@ -4864,7 +4864,7 @@
           {
             "k": "i",
             "l": "平均分布各列",
-            "i": "cols",
+            "i": "doc-distribute-columns",
             "a": "dt:even"
           },
           {

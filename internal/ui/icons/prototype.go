@@ -2,6 +2,136 @@
 package icons
 
 var prototypeIcons = map[string][]layer{
+	"doc-edit-marks": {
+		{text: "¶", x: 8, y: 12.1, size: 11, font: "bold"},
+	},
+	"doc-replace": {
+		{text: "a", x: 4, y: 9, size: 6, font: "bold"},
+		{text: "b", x: 12, y: 12, size: 6, font: "bold"},
+		{path: "M7 4h4l-1.5-1.5M11 4 9.5 5.5M8 12H4l1.5-1.5M4 12l1.5 1.5", stroke: 1.2},
+	},
+	"doc-insert-document": {
+		{path: "M4 2.2h6l3 3v8.5H4zM10 2.2v3h3M6 7.5h5M6 10h3", stroke: 1.2},
+		{path: "M1.5 12h5m-2-2 2 2-2 2", stroke: 1.2},
+	},
+	"doc-word-art": {
+		{text: "A", x: 7.5, y: 13, size: 13, font: "italic"},
+		{path: "M11.3 4.7h3.4M13 3v3.4", stroke: 1.2},
+	},
+	"doc-drop-cap": {
+		{path: "M2.2 10 5.2 3l3 7M3.3 7.7h3.8M10.4 4h3.4m-3.4 3h3.4m-3.4 3h3.4M2.2 13h11.6", stroke: 1.2},
+	},
+	"doc-insert-object": {
+		{path: "M2 3h8v8H2zM6 6.5 10.5 4l4.5 2.5v5L10.5 14 6 11.5zM6 6.5l4.5 2.5L15 6.5M10.5 9v5", stroke: 1.2},
+	},
+	"doc-attachment": {
+		{path: "M6 9.5 10.4 5a1.5 1.5 0 0 1 2.1 2.1l-6 6A2.5 2.5 0 0 1 3 9.6l6-6a3.4 3.4 0 0 1 4.8 4.8l-5.4 5.4", stroke: 1.2},
+	},
+	"doc-update-contents": {
+		{path: "M2.5 3.5h8m-8 3h6m-6 3h3.5m-3.5 3h3.5M10 8a3 3 0 1 0 3.8 1.4M13.8 7v2.7h-2.7", stroke: 1.2},
+	},
+	"doc-endnote": {
+		{path: "M3 2.5h10V13.5H3zM5.5 5h5M5.5 7.5h5", stroke: 1.2},
+		{text: "i", x: 10.5, y: 12.2, size: 5, font: "italic"},
+	},
+	"doc-prev-endnote": {
+		{path: "M3.4 12V3m-2 2 2-2 2 2M8 4h5m-5 2.8h5", stroke: 1.2},
+		{text: "i", x: 11.5, y: 12.5, size: 5.8, font: "italic"},
+	},
+	"doc-next-endnote": {
+		{path: "M3.4 3v9m-2-2 2 2 2-2M8 4h5m-5 2.8h5", stroke: 1.2},
+		{text: "i", x: 11.5, y: 12.5, size: 5.8, font: "italic"},
+	},
+	"doc-note-separator": {
+		{path: "M2.5 3.5h10m-10 2.5h7m-7 6h5m1.6-4h5.4m-7.2 0H5m-1.8 0h-.7", stroke: 1.2},
+	},
+	"doc-figure-table": {
+		{path: "M2.5 3h7v5h-7zM3.5 7l2-2 2 2 1-1M11 4h2.5M11 7h2.5M2.5 10.5h11m-11 2.3h11", stroke: 1.2},
+	},
+	"doc-index-mark": {
+		{path: "M3 2.5h7.5l2.5 2.5v8.5H3zM6 4.5v6l2-1.4 2 1.4v-6", stroke: 1.2},
+	},
+	"doc-index": {
+		{path: "M3 2.5h10v11H3zM5 11l2-5 2 5M5.8 9.4h2.4M10.4 6.5h1m-1 2h1m-1 2h1", stroke: 1.2},
+	},
+	"doc-update-index": {
+		{text: "A", x: 4.8, y: 10.7, size: 8, font: "bold"},
+		{path: "M9 5.2a4 4 0 1 1-.9 6.4M8 4.5v3h3", stroke: 1.2},
+	},
+	"doc-mail-merge": {
+		{path: "M2 4h12v8H2zM2.5 4.5 8 8.8l5.5-4.3M2.5 11.5l3.7-3m7.3 3-3.7-3", stroke: 1.2},
+	},
+	"doc-spelling": {
+		{text: "Ab", x: 7.8, y: 8.3, size: 7.5, font: "bold"},
+		{path: "M5.8 11.2l2 2 4.4-4", stroke: 1.2},
+	},
+	"doc-prev-comment": {
+		{path: "M2.7 4h10.6v7.2H8.5l-3 2.1v-2.1H2.7zM8 9V5.7m-1.5 1.5L8 5.7l1.5 1.5", stroke: 1.2},
+	},
+	"doc-next-comment": {
+		{path: "M2.7 4h10.6v7.2H8.5l-3 2.1v-2.1H2.7zM8 5.7V9m-1.5-1.5L8 9l1.5-1.5", stroke: 1.2},
+	},
+	"doc-show-markup": {
+		{path: "M3 3h7.5M3 6h4.5M3 9h4.5M3 12h7.5M9 7.7c2-2.3 4-2.3 6 0-2 2.3-4 2.3-6 0zM12 7.7h.1", stroke: 1.2},
+	},
+	"doc-translation": {
+		{text: "A", x: 4, y: 9.3, size: 7, font: "bold"},
+		{path: "M8 4h5l-1.5-1.5M13 4l-1.5 1.5M10 8.3h4M12 8.3V7M10.5 8.5c.3 2 1.5 3.5 3.5 4.5m-.5-4.5c-.3 2-1.5 3.5-3.5 4.5", stroke: 1.2},
+	},
+	"doc-web-layout": {
+		{path: "M2 3h12v10H2zM2 5.5h12M4 4.3h.1M4 8h8M4 10.5h5", stroke: 1.2},
+	},
+	"doc-table-guides": {
+		{path: "M2.5 2.8h11v10.5h-11zM2.5 8h11M8 2.8v10.5", stroke: 1.15, dash: []float32{1.6, 1.5}},
+	},
+	"doc-actual-size": {
+		{text: "1:1", x: 8, y: 10.2, size: 8, font: "bold"},
+		{path: "M2 5V3h2m8 0h2v2M2 11v2h2m8 0h2v-2", stroke: 1.2},
+	},
+	"doc-one-page": {
+		{path: "M4.5 2.8h7v10.4h-7zM2 4V2h2m8 0h2v2M2 12v2h2m8 0h2v-2", stroke: 1.2},
+	},
+	"doc-page-width": {
+		{path: "M5 2.5h6v11H5zM1.4 8h3.1m-1.6-1.5L1.4 8l1.5 1.5M11.5 8h3.1m-1.5-1.5L14.6 8l-1.5 1.5", stroke: 1.2},
+	},
+	"doc-two-pages": {
+		{path: "M2 3h5.2v10H2zm6.8 0H14v10H8.8zM3.7 6h1.8m-1.8 2.5h1.8m5-2.5h1.8m-1.8 2.5h1.8", stroke: 1.2},
+	},
+	"doc-arrange-windows": {
+		{path: "M2 3h12v10H2zM2 5.5h12M8 5.5V13M4 4.3h.2", stroke: 1.2},
+	},
+	"doc-new-window": {
+		{path: "M8.3 3H2.5v10h11V8.5M2.5 5.5H7M10 5h4m-2-2v4", stroke: 1.2},
+	},
+	"doc-reset-position": {
+		{path: "M4.6 4.3a5.3 5.3 0 1 1-1.5 6.2M3.1 3.1v3.6h3.5M8 6.3v4m2-2H6", stroke: 1.2},
+	},
+	"doc-inline-image": {
+		{path: "M2.4 3h11.2m-11.2 10h11.2M2.4 8h2.3m6.6 0h2.3M5.4 5.6h5.2v4.8H5.4zM6.4 9.1l1.2-1.3 1.2 1 1-.7", stroke: 1.2},
+	},
+	"doc-image-size": {
+		{path: "M4.8 4.8h6.4v6.4H4.8zM2.2 5V2.2H5M11 2.2h2.8V5m0 6v2.8H11M5 13.8H2.2V11M6.2 9.6 8 7.8l1.8 1.8", stroke: 1.2},
+	},
+	"doc-table-header": {
+		{path: "M2.5 3.2h11v3.3h-11z", tint: true},
+		{path: "M2.5 3.2h11v9.6h-11zM2.5 6.5h11m-11 3.1h11M8 3.2v9.6", stroke: 1.2},
+	},
+	"doc-table-bands": {
+		{path: "M2.5 3h11v2.5h-11zm0 5h11v2.5h-11z", tint: true},
+		{path: "M2.5 3h11v10h-11zM2.5 5.5h11m-11 2.5h11m-11 2.5h11", stroke: 1.2},
+	},
+	"doc-insert-row-below": {
+		{path: "M2 3.5h12v6H2zM2 6.5h12M6.5 3.5v6M8 10.8v3.5m-1.8-1.8h3.6", stroke: 1.2},
+	},
+	"doc-insert-column-left": {
+		{path: "M6.2 3h7.6v10H6.2zM10 3v10M6.2 8h7.6M3 6v4M1 8h4", stroke: 1.2},
+	},
+	"doc-insert-column-right": {
+		{path: "M2.2 3h7.6v10H2.2zM6 3v10M2.2 8h7.6M13 6v4m-2-2h4", stroke: 1.2},
+	},
+	"doc-distribute-columns": {
+		{path: "M2.5 3v3m5.5-3v3m5.5-3v3M2.5 10v3m5.5-3v3m5.5-3v3M3 8h10m-8-2L3 8l2 2m6-4 2 2-2 2", stroke: 1.2},
+	},
 	"xls-cell": {
 		{path: "M2 4h12v8H2zM6 4v8m4-8v8M2 8h12", stroke: 1.2},
 	},
