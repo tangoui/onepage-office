@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -73,7 +74,7 @@ func TestLoadCorruptSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	s, warnings := Open(dir)
-	if len(warnings) != 1 || s.Settings() != (Settings{Theme: "system", Chrome: "auto"}) {
+	if len(warnings) != 1 || !reflect.DeepEqual(s.Settings(), Settings{Theme: "system", Chrome: "auto"}) {
 		t.Fatalf("Settings = %+v, warnings = %v", s.Settings(), warnings)
 	}
 	if b, err := os.ReadFile(path + ".bak"); err != nil || string(b) != "{" {

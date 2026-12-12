@@ -30,6 +30,7 @@ type Recent struct {
 }
 
 type Settings struct {
+	AI                      AISettings `json:",omitzero"`
 	Theme                   string
 	Chrome                  string
 	HistoryLimitMB          int
@@ -146,6 +147,7 @@ func (s *Store) Settings() Settings {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	value := s.settings
+	value.AI = value.AI.clone()
 	if s.policy.Language != "" {
 		value.Locale = s.policy.Language
 	}
@@ -182,7 +184,8 @@ func (s *Store) SaveSettings(v Settings) error {
 	if s.policy.DefaultSaveFormat != "" {
 		v.DefaultSaveFormat = s.settings.DefaultSaveFormat
 	}
-	s.settings = v // Appearance changes in memory even when storage is unavailable.
+	v.AI = s.settings.AI // AI edits use UpdateAI so stale preference snapshots cannot overwrite them.
+	s.settings = v       // Appearance changes in memory even when storage is unavailable.
 	return s.save("settings.json", v)
 }
 

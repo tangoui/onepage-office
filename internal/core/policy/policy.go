@@ -17,6 +17,7 @@ type Rules struct {
 	DisableAutoUpdate  bool
 	DisableMacros      bool
 	DisableTranslation bool
+	DisableAI          bool
 	DisablePlugins     bool
 	DefaultSaveFormat  string
 	Language           string
