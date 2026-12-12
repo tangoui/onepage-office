@@ -2,6 +2,7 @@ package ai
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -54,12 +55,18 @@ func (c Client) stream(ctx context.Context, r Request, onDelta func(string), idl
 	defer response.Body.Close()
 	scanner := bufio.NewScanner(idleReader{response.Body, idle, cancel})
 	scanner.Buffer(make([]byte, 4096), maxEventSize)
+	scanner.Split(sseLines())
 	var data strings.Builder
+	first := true
 	for scanner.Scan() {
 		if ctx.Err() != nil {
 			return usage, responseError(ctx)
 		}
 		line := scanner.Text()
+		if first {
+			line = strings.TrimPrefix(line, "\ufeff")
+			first = false
+		}
 		if line != "" {
 			if field, value, _ := strings.Cut(line, ":"); field == "data" {
 				if data.Len()+len(value)+1 > maxEventSize {
@@ -110,6 +117,26 @@ func (c Client) stream(ctx context.Context, r Request, onDelta func(string), idl
 		return usage, responseError(ctx)
 	}
 	return usage, ErrProtocol
+}
+
+// SSE accepts LF, CRLF and bare CR, including CRLF split across reads.
+func sseLines() bufio.SplitFunc {
+	afterCR := false
+	return func(data []byte, atEOF bool) (int, []byte, error) {
+		start := 0
+		if afterCR && len(data) > 0 && data[0] == '\n' {
+			start = 1
+		}
+		if i := bytes.IndexAny(data[start:], "\r\n"); i >= 0 {
+			end := start + i
+			afterCR = data[end] == '\r'
+			return end + 1, data[start:end], nil
+		}
+		if atEOF && len(data) > start {
+			return len(data), data[start:], nil
+		}
+		return 0, nil, nil
+	}
 }
 
 // Only time spent waiting for a body read counts against the idle deadline.

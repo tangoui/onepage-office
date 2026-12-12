@@ -11,11 +11,14 @@ type AISettings struct {
 	Providers  []ai.Provider `json:",omitempty"`
 	DefaultID  string        `json:",omitempty"`
 	TrustedIDs []string      `json:",omitempty"`
+	// CredentialIDs records which providers have a key in the system credential store.
+	CredentialIDs []string `json:",omitempty"`
 }
 
 func (v AISettings) clone() AISettings {
 	v.Providers = slices.Clone(v.Providers)
 	v.TrustedIDs = slices.Clone(v.TrustedIDs)
+	v.CredentialIDs = slices.Clone(v.CredentialIDs)
 	return v
 }
 

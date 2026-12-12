@@ -110,6 +110,8 @@ type Shell struct {
 	proofing      officeProofing
 	xlsSettings   xlsPrintSettingsDialog
 	preferences   preferenceDialogs
+	aiSettings    aiSettingsState
+	aiServices    aiSettingsServices
 	translation   wordTranslationSettings
 	about         aboutState
 	paletteOpen   bool

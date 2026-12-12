@@ -20,6 +20,7 @@ func Load() (Rules, error) {
 	machine.DisableAutoUpdate = machine.DisableAutoUpdate || current.DisableAutoUpdate
 	machine.DisableMacros = machine.DisableMacros || current.DisableMacros
 	machine.DisableTranslation = machine.DisableTranslation || current.DisableTranslation
+	machine.DisableAI = machine.DisableAI || current.DisableAI
 	machine.DisablePlugins = machine.DisablePlugins || current.DisablePlugins
 	if machine.DefaultSaveFormat == "" {
 		machine.DefaultSaveFormat = current.DefaultSaveFormat

@@ -33,6 +33,7 @@ func (s *Shell) BindWindow(app *tango.App, surface *tango.Surface) {
 	s.bindPPTWindows(app, surface)
 	s.bindXLSArrangeWindows(app, surface)
 	s.bindPreferenceDialogs(app, surface)
+	s.bindAISettings(app, surface)
 	s.openWindow = func(path string) {
 		app.Post(func() { s.openFileWindow(app, path) })
 	}

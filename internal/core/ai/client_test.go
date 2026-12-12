@@ -111,6 +111,21 @@ func TestOpenAICompatibleServices(t *testing.T) {
 	}
 }
 
+func TestStreamAcceptsInitialBOMAndCRLineEndings(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, "\ufeffdata: {\"choices\":[{\"delta\":{\"content\":\"first\"}}]}\r\r")
+		fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"second\"}}]}\r\n\r\n")
+		fmt.Fprint(w, "data: [DONE]\r\r")
+	}))
+	defer server.Close()
+	client := Client{Provider: Provider{Endpoint: server.URL, Model: "model"}}
+	var text strings.Builder
+	_, err := client.Stream(t.Context(), Request{}, func(delta string) { text.WriteString(delta) })
+	if err != nil || text.String() != "firstsecond" {
+		t.Fatalf("text = %q, err = %v", text.String(), err)
+	}
+}
+
 func TestStreamDetectsTruncation(t *testing.T) {
 	for _, tail := range []string{
 		"",

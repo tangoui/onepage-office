@@ -24,7 +24,7 @@ import (
 const aboutSettingsTab = 5
 
 var settingSections = i18n.ByLocale(func() [][2]string {
-	return [][2]string{{i18n.T("ribbon.toolbar.general"), "gear"}, {i18n.T("settings.appearance"), "moon"}, {i18n.T("settings.saveBackup"), "save"}, {i18n.T("word.review.edit"), "text"}, {i18n.T("settings.keyboardShortcuts"), "cmd"}, {i18n.T("settings.about"), "info"}, {i18n.T("m6d.translation"), "conv"}, {i18n.T("m6d.screenRecord"), "video"}}
+	return [][2]string{{i18n.T("ribbon.toolbar.general"), "gear"}, {i18n.T("settings.appearance"), "moon"}, {i18n.T("settings.saveBackup"), "save"}, {i18n.T("word.review.edit"), "text"}, {i18n.T("settings.keyboardShortcuts"), "cmd"}, {i18n.T("settings.about"), "info"}, {i18n.T("m6d.translation"), "conv"}, {i18n.T("m6d.screenRecord"), "video"}, {i18n.T("ai.tab"), "ai"}}
 })
 
 var languageOptions = []ui.Option{
@@ -66,6 +66,7 @@ func (s *Shell) drawLanguageSetting(c *ui.Context) {
 func (s *Shell) openSettings(tab int) {
 	s.settingsOpen, s.settingsTab = true, tab
 	s.about.showLicenses = false
+	s.aiSettings.reset()
 	s.resetWordTranslationSettings()
 	v := s.st.Settings()
 	s.recordingMinutes = strconv.Itoa(int(v.ScreenRecordingLimit() / time.Minute))
@@ -123,6 +124,9 @@ func (s *Shell) drawSettings(c *ui.Context) {
 						box.Bg(p.Panel).A11yState(a11y.Selected)
 					}
 					if buttonHit(c, box, section[0], false, p.Hover).Clicked {
+						if i != aiSettingsTab {
+							s.aiSettings.reset()
+						}
 						s.settingsTab = i
 						c.Invalidate()
 					}
@@ -141,6 +145,9 @@ func (s *Shell) drawSettings(c *ui.Context) {
 			}, layout.H(400), layout.Grow(1), layout.MinW(0), layout.PadVH(16, 20))
 		}, layout.H(400))
 	}}, &s.settingsOpen)
+	if !s.settingsOpen && s.aiSettings.draft != nil {
+		s.aiSettings.reset()
+	}
 }
 
 func (s *Shell) drawSettingsSection(c *ui.Context) {
@@ -193,6 +200,8 @@ func (s *Shell) drawSettingsSection(c *ui.Context) {
 		s.drawWordTranslationSettings(c)
 	case 7:
 		s.drawScreenRecordingSettings(c)
+	case aiSettingsTab:
+		s.drawAISettings(c, v.AI)
 	}
 }
 

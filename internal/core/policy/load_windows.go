@@ -33,6 +33,7 @@ func Load() (Rules, error) {
 	rules, err := (Rules{
 		DisableAutoUpdate: disabled("DisableAutoUpdate"), DisableMacros: disabled("DisableMacros"),
 		DisableTranslation: disabled("DisableTranslation"), DisablePlugins: disabled("DisablePlugins"),
+		DisableAI:         disabled("DisableAI"),
 		DefaultSaveFormat: text("DefaultSaveFormat"), Language: text("Language"),
 	}).validate()
 	return rules, errors.Join(readErr, err)

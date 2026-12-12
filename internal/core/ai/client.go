@@ -135,6 +135,9 @@ func responseError(ctx context.Context) error {
 	if errors.Is(context.Cause(ctx), ErrNetwork) {
 		return ErrNetwork
 	}
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return errors.Join(ErrNetwork, context.DeadlineExceeded)
+	}
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
