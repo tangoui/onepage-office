@@ -279,18 +279,20 @@ func (s *Shell) readPDFGeometry(d *pdfDocument) {
 			end := min(start+12, count)
 			sizes := make([][2]float64, end-start)
 			rotations := make([]int, end-start)
-			err := d.Session.WithDoc(func(doc engine.Doc) error {
-				for i := start; i < end; i++ {
+			for i := start; i < end; i++ {
+				// Yield the session between pages so visible raster requests
+				// can run while the rest of the document is being measured.
+				err := d.Session.WithDoc(func(doc engine.Doc) error {
 					if err := ctx.Err(); err != nil {
 						return err
 					}
 					sizes[i-start][0], sizes[i-start][1] = doc.PageSize(i)
 					rotations[i-start] = doc.PageRotation(i)
+					return nil
+				})
+				if err != nil {
+					return
 				}
-				return nil
-			})
-			if err != nil {
-				return
 			}
 			matchesFirst := true
 			for i, size := range sizes {
