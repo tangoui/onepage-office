@@ -135,7 +135,7 @@ func (s *Shell) drawWordTranslation(c *ui.Context, v *wordDocument) {
 		}
 	}
 	address := s.st.Settings().TranslationURL
-	modal := ui.Modal(c, &d.open, i18n.T("m6d.translation")).Centered().Width(540).NoFooter().MaskClosable(false)
+	modal := widget.Modal(c, &d.open, i18n.T("m6d.translation")).Centered().Width(540).NoFooter().MaskClosable(false)
 	modal.Body(func() {
 		ui.Column(c, func() {
 			if address == "" {

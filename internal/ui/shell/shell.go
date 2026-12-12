@@ -210,6 +210,7 @@ func (s *Shell) Draw(c *ui.Context) {
 }
 
 func (s *Shell) draw(c *ui.Context) {
+	widget.BeginModalFrame(c)
 	*ribbonIconsOnly(c) = s.st.Settings().RibbonIconsOnly
 	s.tickBackup(c)
 	if s.commandLocale != "" && s.commandLocale != i18n.Locale() {

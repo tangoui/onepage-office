@@ -35,6 +35,41 @@ type dialogState struct {
 }
 
 const dialogStateID ui.ID = 0xbf52fbda5b7d9ddc
+const modalFrameID ui.ID = 0xc32c52c6a1d94b6f
+
+type modalFrame struct {
+	previous, current bool
+}
+
+// BeginModalFrame carries the visible masks from the previous build into input
+// handling. The dismissing pointer event belongs to that mask.
+func BeginModalFrame(c *ui.Context) {
+	state := ui.State[modalFrame](c, modalFrameID, nil)
+	state.previous, state.current = state.current, false
+}
+
+// ModalOpen reports whether a mask covers the underlying document.
+func ModalOpen(c *ui.Context) bool {
+	state := ui.State[modalFrame](c, modalFrameID, nil)
+	return state.previous || state.current
+}
+
+// Modal wraps the Tango dialog so document canvases can gate raw pointer events.
+func Modal(c *ui.Context, open *bool, title string) *ui.ModalW {
+	if *open {
+		ui.State[modalFrame](c, modalFrameID, nil).current = true
+	}
+	return ui.Modal(c, open, title)
+}
+
+// ModalMask creates a full-screen overlay and traps focus in it.
+func ModalMask(c *ui.Context, body func(), opts ...layout.Option) *ui.Box {
+	ui.State[modalFrame](c, modalFrameID, nil).current = true
+	mask := ui.Overlay(c, ui.OverlayOptions{Place: ui.ScreenFill}, body, opts...).
+		Bg(color.NRGBA{R: 15, G: 20, B: 30, A: 82})
+	c.TrapFocus(mask.ID())
+	return mask
+}
 
 func Dialog(c *ui.Context, spec *DialogSpec, open *bool) {
 	DialogWithTab(c, spec, open, 0)
@@ -68,7 +103,7 @@ func DialogWithTab(c *ui.Context, spec *DialogSpec, open *bool, initialTab int) 
 		width = 520
 	}
 	var panel *ui.Box
-	mask := ui.Overlay(c, ui.OverlayOptions{Place: ui.ScreenFill}, func() {
+	mask := ModalMask(c, func() {
 		panel = ui.Column(c, func() {
 			ui.Row(c, func() {
 				ui.Text(c, spec.Title).Size(15.2).Weight(text.Weight(700)).Color(p.Ink).Layout(layout.Grow(1))
@@ -140,8 +175,7 @@ func DialogWithTab(c *ui.Context, spec *DialogSpec, open *bool, initialTab int) 
 		if panel.Focusable(input.CursorDefault).FocusVisible {
 			panel.Border(2, p.AccentH)
 		}
-	}, dialogMaskLayout(spec.Centered)...).Bg(color.NRGBA{R: 15, G: 20, B: 30, A: 82})
-	c.TrapFocus(mask.ID())
+	}, dialogMaskLayout(spec.Centered)...)
 	if !state.open {
 		c.SetFocus(panel.ID())
 		state.open = true

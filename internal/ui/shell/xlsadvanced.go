@@ -10,6 +10,7 @@ import (
 
 	"onepage-office/internal/core/i18n"
 	"onepage-office/internal/core/sheet"
+	"onepage-office/internal/ui/widget"
 )
 
 type xlsAdvanced struct {
@@ -236,7 +237,7 @@ func (x *xlsDocument) applyXLSPivot() error {
 // A select popup can extend beyond its dialog. MaskClosable(false) keeps
 // the dialog open while the popup handles the pointer press.
 func xlsAdvancedModal(c *ui.Context, open *bool, title string, width float32, body func(), apply func() error) {
-	modal := ui.Modal(c, open, title).Width(min(width, .92*c.Size().W)).Centered().
+	modal := widget.Modal(c, open, title).Width(min(width, .92*c.Size().W)).Centered().
 		MaskClosable(false).OkText(i18n.T("sheet.advanced.ok")).CancelText(i18n.T("pdf.print.cancel")).Body(body)
 	if modal.Ok() {
 		err := apply()

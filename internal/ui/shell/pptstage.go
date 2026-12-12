@@ -114,9 +114,10 @@ func (s *Shell) drawPPTStage(c *ui.Context, tab *workspace.Doc, v *pptDocument, 
 		c.Invalidate()
 	}
 	area, scale := v.stageRect(box.Rect(), tab.Zoom)
-	modal := v.dialog.open || v.dialog.cropOpen || v.dialog.fieldOpen || v.chartEdit.open ||
-		v.smartArt.editor.open || v.review.modal() || v.wps.open || v.anim.settings.open ||
-		v.anim.options.deleteOpen || v.anim.options.textOpen
+	modal := widget.ModalOpen(c)
+	if modal {
+		v.drag = pptDrag{}
+	}
 	for _, ev := range c.PointerEvents() {
 		if widget.MenuOpen(c) || modal {
 			break

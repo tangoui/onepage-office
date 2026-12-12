@@ -228,8 +228,6 @@ func (s *Shell) drawPPTReview(c *ui.Context, v *pptDocument, tab *workspace.Doc)
 	}
 }
 
-func (d pptReviewState) modal() bool { return d.comments || d.compare || d.sections }
-
 func (v *pptDocument) goToPPTComments(direction int) {
 	n := len(v.p.Slides)
 	for offset := 1; offset < n; offset++ {

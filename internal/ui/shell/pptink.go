@@ -163,7 +163,7 @@ func (s *Shell) drawPPTInkReview(c *ui.Context, tab *workspace.Doc, v *pptDocume
 	if !d.open {
 		return
 	}
-	modal := ui.Modal(c, &d.open, i18n.T("m6d.keepInk")).Width(400).Centered().MaskClosable(false).
+	modal := widget.Modal(c, &d.open, i18n.T("m6d.keepInk")).Width(400).Centered().MaskClosable(false).
 		OkText(i18n.T("m6d.keepInkButton")).CancelText(i18n.T("m6d.discardInk")).Body(func() {
 		label(c, i18n.T("m6d.keepInkPrompt"), 13, s.palette().Ink2)
 	})
