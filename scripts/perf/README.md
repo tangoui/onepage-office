@@ -82,3 +82,32 @@ directory for each arm of each pair. macOS uses the normal user cache.
 The home probe measures submission into a non-activating window. The
 first-use probe checks PDF raster hashes, CJK annotation raster hashes and
 OCR text within each platform. Run one measurement at a time on the target.
+
+## First-open UI and Windows D3D11
+
+Build the shell test executable on each revision and run
+`-test.run '^TestPerfFirstOpen$' -perf-first-open -perf-stress=FIXTURE_DIR`
+with a separate `-perf-output` directory per process. The report records
+first-open wall time, shell build time, process memory, and hashes of the
+offscreen RGBA pixels. Set `ONEPAGE_RIBBON_AUDIT=RESULT_DIR` while running
+the functional ribbon audits and `TestPDFDropdownInventory` to add the
+timings for those inventories.
+
+Stage the four stress fixtures under `testdata/xtest-perf-stress` in the
+xtest snapshot before running the Windows desktop probes.
+
+```sh
+XTEST_HOST=192.168.3.209 xtest --gui -- . \
+    -run '^TestPerfNative$' -count=1 -timeout=5m -v -args \
+    -perf-native-runs=7 -perf-native-renderer=gpu
+XTEST_HOST=192.168.3.209 xtest --gui -- ./internal/ui/shell \
+    -run '^TestPerfNativeStress$' -count=1 -timeout=20m -v -args \
+    -perf-native-stress-pairs=5 -perf-stress=../../../testdata/xtest-perf-stress
+```
+
+The document probe alternates new offscreen and D3D11 processes with the
+same fixture and input sequence. The Windows panel stays non-activating.
+The native interaction clock ends after the host frame returns to the
+desktop event loop. It includes host scheduling, rendering, and
+presentation submission. Tango v0.8.3 exposes no Windows display feedback
+for this path. Wait for other benchmarks on the same host before timing.

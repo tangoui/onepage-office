@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/ui/a11y"
@@ -14,6 +15,7 @@ import (
 
 	"onepage-office/internal/core/i18n"
 	"onepage-office/internal/core/pdf/engine"
+	"onepage-office/internal/perfmeasure"
 	"onepage-office/internal/ui/ribbon"
 )
 
@@ -54,6 +56,8 @@ func inspectPDFDropdowns(t *testing.T, dir string) string {
 	s := openPDFParityFixture(t)
 	d := ui.NewDriver(s.Draw, ui.DriverOptions{Width: 1960, Height: 940, Accessibility: true})
 	d.Settle()
+	inventory := os.Getenv("ONEPAGE_RIBBON_AUDIT")
+	var samples []perfmeasure.Row
 	var dump strings.Builder
 	menus := 0
 	for i, tab := range s.wordTabs(s.ws.Active()) {
@@ -71,10 +75,15 @@ func inspectPDFDropdowns(t *testing.T, dir string) string {
 			if item.Kind == ribbon.Tiny || item.ID == "pdf-split" {
 				hit = i18n.T("ribbon.label.options", "label", name)
 			}
+			started := time.Now()
 			click(t, d, a11y.RoleButton, hit)
+			elapsed := time.Since(started)
 			roots := d.A11yFindAll(a11y.RoleMenu, "")
 			if len(roots) != 1 {
 				t.Fatalf("%s › %s opened %d menu panels, want 1", tabName, name, len(roots))
+			}
+			if inventory != "" {
+				samples = append(samples, perfmeasure.Row{Case: tabName, Metric: name, Time: perfmeasure.Summarize([]time.Duration{elapsed})})
 			}
 			fmt.Fprintf(&dump, "### %s▾\n", name)
 			path := ""
@@ -89,6 +98,11 @@ func inspectPDFDropdowns(t *testing.T, dir string) string {
 	}
 	if menus == 0 {
 		t.Fatal("PDF ribbon has no dropdowns")
+	}
+	if inventory != "" {
+		if err := perfmeasure.Write(inventory, "pdf-dropdowns", samples); err != nil {
+			t.Fatal(err)
+		}
 	}
 	return strings.TrimRight(dump.String(), "\n") + "\n"
 }

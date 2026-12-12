@@ -15,12 +15,16 @@ import (
 	"time"
 
 	"github.com/tangoui/tango"
+	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/uihost"
 	"onepage-office/internal/perfmeasure"
+	"onepage-office/internal/ui/command"
+	"onepage-office/internal/ui/shell"
 )
 
 var nativeRuns = flag.Int("perf-native-runs", 0, "number of fresh GoOffice processes to launch")
 var nativeOutput = flag.String("perf-native-output", "", "native benchmark artifact directory")
+var nativeRenderer = flag.String("perf-native-renderer", "", "require the given Tango renderer in the startup probe")
 
 type nativeResult struct {
 	Submitted time.Time
@@ -83,6 +87,9 @@ func TestPerfNative(t *testing.T) {
 			cmd := exec.CommandContext(ctx, binary)
 			cmd.Env = append(env, "ONEPAGE_NATIVE_PERF_CHILD=1", "TANGO_LAUNCH_BACKGROUND=1",
 				"ONEPAGE_DATA_DIR="+t.TempDir(), "ONEPAGE_PARITY_CAPTURE=0")
+			if *nativeRenderer != "" {
+				cmd.Env = append(cmd.Env, "TANGO_RENDERER="+*nativeRenderer, "ONEPAGE_NATIVE_PERF_RENDERER="+*nativeRenderer)
+			}
 			start := time.Now()
 			output, err := cmd.CombinedOutput()
 			if err != nil {
@@ -143,6 +150,14 @@ func perfDisplay(t *testing.T) string {
 func runPerfNativeChild() {
 	if runtime.GOOS == "windows" {
 		startupSurfaceKind = tango.KindPanel
+	}
+	if renderer := os.Getenv("ONEPAGE_NATIVE_PERF_RENDERER"); renderer != "" {
+		startupReadyHook = func(_ *tango.App, surface *tango.Surface, r *ui.Runner, _ *shell.Shell, _ *command.Registry) {
+			if actual := uihost.Renderer(r); actual != renderer || surface.IsFocused() {
+				fmt.Fprintf(os.Stderr, "startup surface renderer=%q, focused=%t, want %q without focus\n", actual, surface.IsFocused(), renderer)
+				os.Exit(1)
+			}
+		}
 	}
 	startupFirstPresent = func(p uihost.FirstPresent) {
 		go func() {
