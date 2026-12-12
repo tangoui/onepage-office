@@ -38,7 +38,7 @@ type pptThumbResult struct {
 
 func (s *Shell) drawPPTThumbnails(c *ui.Context, tab *workspace.Doc, v *pptDocument, width float32) {
 	p := s.palette()
-	var rects []geom.Rect
+	rects := make([]geom.Rect, 0, len(v.p.Slides))
 	pressed := -1
 	w, h := slidepaint.SlideSize(v.p)
 	if w <= 0 || h <= 0 {
@@ -46,6 +46,13 @@ func (s *Shell) drawPPTThumbnails(c *ui.Context, tab *workspace.Doc, v *pptDocum
 	}
 	const thumbW = 150
 	thumbH := float32(thumbW) * h / w
+	stride := float64(thumbH + 10)
+	first, end := v.thumbFirst, v.thumbEnd
+	if end == 0 {
+		// Before layout the window height bounds the thumbnail viewport.
+		first, end = pptThumbWindow(0, float64(c.Size().H), stride, len(v.p.Slides))
+	}
+	slideLabel := i18n.T("slides.thumbs.slide")
 	sections := v.p.Sections()
 	if len(sections) == 0 {
 		v.home.sectionsCollapsed = false
@@ -67,9 +74,9 @@ func (s *Shell) drawPPTThumbnails(c *ui.Context, tab *workspace.Doc, v *pptDocum
 				if selected {
 					ink = p.PPT
 				}
-				name := fmt.Sprintf(i18n.T("slides.thumbs.slide"), i+1)
+				name := fmt.Sprintf(slideLabel, i+1)
 				row := ui.Row(c, func() {
-					if v.thumbEnd > v.thumbFirst && (i < v.thumbFirst || i >= v.thumbEnd) {
+					if i < first || i >= end {
 						ui.Div(c, layout.Size(16+6+thumbW, thumbH), layout.Shrink(0))
 						return
 					}
@@ -200,7 +207,7 @@ func (s *Shell) drawPPTThumbnails(c *ui.Context, tab *workspace.Doc, v *pptDocum
 		c.Invalidate()
 	}
 	_, offset := scroll.Offset()
-	first, end := pptThumbWindow(offset, float64(max(scroll.Rect().H, c.Size().H/2)), float64(thumbH+10), len(v.p.Slides))
+	first, end = pptThumbWindow(offset, float64(max(scroll.Rect().H, c.Size().H/2)), stride, len(v.p.Slides))
 	if first != v.thumbFirst || end != v.thumbEnd {
 		v.thumbFirst, v.thumbEnd = first, end
 		c.Invalidate()
