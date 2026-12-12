@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -56,5 +57,12 @@ func TestSwitchLocaleRedraws(t *testing.T) {
 
 func TestMain(m *testing.M) {
 	i18n.SetLocale("zh-CN")
+	if mode := os.Getenv("ONEPAGE_NATIVE_STRESS_MODE"); mode != "" {
+		if err := runNativeStressChild(os.Getenv("ONEPAGE_NATIVE_STRESS_PATH"), mode, os.Getenv("ONEPAGE_NATIVE_STRESS_DATA")); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
 	os.Exit(m.Run())
 }

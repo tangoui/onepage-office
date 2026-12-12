@@ -86,9 +86,9 @@ func nativeStressProcess(t *testing.T, bin, path, mode string) []perfmeasure.Row
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 120*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, bin, "-test.run=^TestPerfNativeStressChild$", "-test.v")
+	cmd := exec.CommandContext(ctx, bin)
 	cmd.Env = append(os.Environ(), "ONEPAGE_NATIVE_STRESS_PATH="+path, "ONEPAGE_NATIVE_STRESS_MODE="+mode,
-		"TANGO_LAUNCH_BACKGROUND=1", "TANGO_RENDERER=gpu")
+		"ONEPAGE_NATIVE_STRESS_DATA="+t.TempDir(), "TANGO_LAUNCH_BACKGROUND=1", "TANGO_RENDERER=gpu")
 	data, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("%s: %v (context: %v)\n%s", mode, err, ctx.Err(), data)
@@ -106,14 +106,15 @@ func nativeStressProcess(t *testing.T, bin, path, mode string) []perfmeasure.Row
 	return nil
 }
 
-func TestPerfNativeStressChild(t *testing.T) {
-	path, mode := os.Getenv("ONEPAGE_NATIVE_STRESS_PATH"), os.Getenv("ONEPAGE_NATIVE_STRESS_MODE")
-	if path == "" {
-		t.Skip("launched by TestPerfNativeStress")
+// TestMain dispatches this before Go's test runner starts its test goroutine,
+// so Tango opens and drives the Windows message queue on the main OS thread.
+func runNativeStressChild(path, mode, dataDir string) error {
+	if path == "" || dataDir == "" {
+		return errors.New("native stress child needs a document and an isolated data directory")
 	}
-	st, warnings := store.Open(t.TempDir())
+	st, warnings := store.Open(dataDir)
 	if len(warnings) != 0 {
-		t.Fatal(warnings)
+		return errors.Join(warnings...)
 	}
 	ws, reg := workspace.New(), command.New()
 	s := New(reg, ws, st)
@@ -147,20 +148,21 @@ func TestPerfNativeStressChild(t *testing.T) {
 		}
 	case "gpu":
 		if runtime.GOOS != "windows" || os.Getenv("TANGO_E2E") != "1" {
-			t.Fatal("the native probe requires the Windows xtest desktop")
+			return errors.New("the native probe requires the Windows xtest desktop")
 		}
 		err = p.runWindow(page, path)
 	default:
-		t.Fatal("unknown stress mode", mode)
+		return fmt.Errorf("unknown stress mode %q", mode)
 	}
 	if err != nil {
-		t.Fatal(err)
+		return err
 	}
 	data, err := json.Marshal(p.rows)
 	if err != nil {
-		t.Fatal(err)
+		return err
 	}
 	fmt.Println(nativeStressMarker + string(data))
+	return nil
 }
 
 type nativeStress struct {
