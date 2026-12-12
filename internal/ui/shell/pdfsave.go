@@ -115,14 +115,10 @@ func (s *Shell) finishClose(d *workspace.Doc) {
 	delete(s.backup.recovery, d)
 	delete(s.backup.copies, d.Path)
 	s.ws.ForceClose(d.ID)
-	s.releaseWordWindow(d)
+	s.releaseOfficeWindow(d)
 	s.releasePDF(d)
 	s.releaseXLS(d)
-	releaseWriterResources(d)
 	releaseVersionPreview(d)
-	if d.ViewCount() == 0 {
-		delete(s.officePasswords, d)
-	}
 	if s.pptWindows.closing {
 		s.pptWindows.closing = false
 		if s.allowPPTWindowClose() && s.pptWindows.surface != nil {

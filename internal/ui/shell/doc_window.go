@@ -31,15 +31,24 @@ func (s *Shell) shareWordWindow(doc *workspace.Doc) bool {
 	return true
 }
 
-func (s *Shell) releaseWordWindow(doc *workspace.Doc) {
+func (s *Shell) releaseOfficeWindow(doc *workspace.Doc) {
 	if view := s.wordWindowViews[doc]; view != nil {
 		view.speech.stop()
 		view.translation.stop()
 		delete(s.wordWindowViews, doc)
 	}
-	if _, ok := doc.Payload.(*wordDocument); ok && doc.ViewCount() == 0 {
-		releaseWriterResources(doc)
+	if doc.ViewCount() != 0 {
+		return
 	}
+	switch view := doc.Payload.(type) {
+	case *wordDocument:
+		view.speech.stop()
+		view.translation.stop()
+	case *pptDocument:
+		view.review.speech.stop()
+		view.screenCapture.close()
+	}
+	delete(s.officePasswords, doc)
 }
 
 func (s *Shell) refreshOtherWordWindows(doc *workspace.Doc) {

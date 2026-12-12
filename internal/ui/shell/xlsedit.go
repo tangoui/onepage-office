@@ -223,20 +223,7 @@ func (x *xlsDocument) calculate(dirty []sheet.Ref, scope string) {
 		x.calcStatus = status
 		x.updateSelection()
 		xlsToast(err)
-		for len(x.pendingEdits) > 0 && !x.calculating {
-			next := x.pendingEdits[0]
-			x.pendingEdits = x.pendingEdits[1:]
-			xlsToast(x.setCellInput(next.sheetName, next.position, next.value))
-		}
-		if x.calcAgain && !x.calculating {
-			x.calcAgain = false
-			x.recalc(nil)
-		}
-		if !x.calculating && len(x.pendingEdits) == 0 && x.afterCalc != nil {
-			finishSave := x.afterCalc
-			x.afterCalc = nil
-			finishSave()
-		}
+		x.finishXLSWork()
 	}
 	if x.calcPost == nil {
 		finish(run())
@@ -249,6 +236,23 @@ func (x *xlsDocument) calculate(dirty []sheet.Ref, scope string) {
 		close(wait)
 		x.calcPost(func() { finish(status, err) })
 	}()
+}
+
+func (x *xlsDocument) finishXLSWork() {
+	for len(x.pendingEdits) > 0 && !x.calculating {
+		next := x.pendingEdits[0]
+		x.pendingEdits = x.pendingEdits[1:]
+		xlsToast(x.setCellInput(next.sheetName, next.position, next.value))
+	}
+	if x.calcAgain && !x.calculating {
+		x.calcAgain = false
+		x.recalc(nil)
+	}
+	if !x.calculating && len(x.pendingEdits) == 0 && x.afterCalc != nil {
+		finishSave := x.afterCalc
+		x.afterCalc = nil
+		finishSave()
+	}
 }
 
 func (x *xlsDocument) inputStatus() string {

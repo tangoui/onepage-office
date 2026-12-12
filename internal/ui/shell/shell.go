@@ -477,13 +477,10 @@ func (s *Shell) close(id string) {
 			if s.ws.Close(id) {
 				s.closeDoc, s.closeOpen = d, true
 			} else {
-				s.releaseWordWindow(d)
+				s.releaseOfficeWindow(d)
 				s.releasePDF(d)
 				s.releaseXLS(d)
 				releaseVersionPreview(d)
-				if d.ViewCount() == 0 {
-					delete(s.officePasswords, d)
-				}
 			}
 			return
 		}

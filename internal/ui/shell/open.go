@@ -56,7 +56,6 @@ func (s *Shell) BindWindow(app *tango.App, surface *tango.Surface) {
 		}
 		for _, doc := range s.ws.Docs() {
 			s.releaseXLS(doc)
-			releaseWriterResources(doc)
 			releaseVersionPreview(doc)
 		}
 	})
