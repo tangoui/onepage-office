@@ -144,10 +144,10 @@ func renderPrintPage(ctx context.Context, v *pdfDocument, page int, scale float6
 
 func (s *Shell) drawPDFPrint(c *ui.Context, v *pdfDocument) {
 	pages := v.printPages()
-	s.drawPrintPreview(c, &v.printView, pages, v.Sizes, func(index int) { s.requestPrintPreview(v, index) }, func() { s.dispatchPDFPrint(v, pages) })
+	s.drawPrintPreview(c, &v.printView, pages, v.Sizes, false, func(index int) { s.requestPrintPreview(v, index) }, func() { s.dispatchPDFPrint(v, pages) })
 }
 
-func (s *Shell) drawPrintPreview(c *ui.Context, state *pdfPrintView, pages []int, sizes [][2]float64, preview func(int), dispatch func()) {
+func (s *Shell) drawPrintPreview(c *ui.Context, state *pdfPrintView, pages []int, sizes [][2]float64, visibleOnly bool, preview func(int), dispatch func()) {
 	p := s.palette()
 	ui.StackBox(c, func() {
 		ui.Row(c, func() {
@@ -194,27 +194,36 @@ func (s *Shell) drawPrintPreview(c *ui.Context, state *pdfPrintView, pages []int
 						label(c, fmt.Sprintf(i18n.T("pdf.print.theOtherPagesWillAlsoBePrinted"), len(pages)-i), 13, p.Ink3)
 						break
 					}
-					preview(page - 1)
-					im := state.images[page-1]
+					if !visibleOnly {
+						preview(page - 1)
+					}
 					w, h := float32(420), float32(420*sizes[page-1][1]/sizes[page-1][0])
 					if state.landscape && h > w {
 						w, h = h, w
 					}
 					box := ui.Div(c, layout.Size(w, h), layout.Shrink(0)).Bg(p.Paper).Shadow(paperShadow())
-					if im != nil {
-						gray, turn := state.gray, state.landscape && im.Bounds().Dy() > im.Bounds().Dx()
-						box.Paint(func(l *paint.List, r geom.Rect) {
+					paintImage := func(l *paint.List, r geom.Rect, im *image.RGBA) {
+						if im != nil {
 							var source image.Image = im
-							if gray {
+							if state.gray {
 								source = grayPDFImage{im}
 							}
-							if turn {
+							if state.landscape && im.Bounds().Dy() > im.Bounds().Dx() {
 								l.Transform(geom.Translate(r.Right(), r.Y).Mul(geom.Rotate(1.5707963267948966)))
 								defer l.Pop()
 								r = geom.R(0, 0, r.H, r.W)
 							}
 							l.DrawImage(source, r, geom.Rad(0))
+						}
+					}
+					if visibleOnly {
+						// Tango only paints boxes that intersect the scroll viewport.
+						box.Paint(func(l *paint.List, r geom.Rect) {
+							preview(page - 1)
+							paintImage(l, r, state.images[page-1])
 						})
+					} else if im := state.images[page-1]; im != nil {
+						box.Paint(func(l *paint.List, r geom.Rect) { paintImage(l, r, im) })
 					}
 				}
 				if len(pages) == 0 {
