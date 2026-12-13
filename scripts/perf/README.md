@@ -111,3 +111,13 @@ The native interaction clock ends after the host frame returns to the
 desktop event loop. It includes host scheduling, rendering, and
 presentation submission. Tango v0.8.3 exposes no Windows display feedback
 for this path. Wait for other benchmarks on the same host before timing.
+
+These probes run inside Go test binaries. Tango turns on GPU verify mode
+whenever `testing.Testing()` is true: each partial redraw is also drawn as
+a full frame and both are read back synchronously. That adds roughly 20 ms
+to the D3D11 typing P95 and more to large partial updates, so the native
+numbers here are only valid for comparing two revisions or checking
+equivalence. To measure what users see, build a release binary with the
+same page and input sequence (run it on the main thread as `TestMain`
+does). Tango builds after v0.8.3 that include `TANGO_FRAME_TRACE=windows`
+print per-frame input, build, render, Present1 and DXGI feedback phases.
