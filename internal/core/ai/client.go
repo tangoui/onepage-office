@@ -154,7 +154,7 @@ func (c Client) serviceError(status int, detail string) error {
 	switch {
 	case status == http.StatusUnauthorized || status == http.StatusForbidden:
 		cause = ErrAuth
-	case status == http.StatusNotFound || strings.Contains(strings.ToLower(detail), "model"):
+	case (status == http.StatusBadRequest || status == http.StatusNotFound) && strings.Contains(strings.ToLower(detail), "model"):
 		cause = ErrModel
 	}
 	runes := []rune(detail)
