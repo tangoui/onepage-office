@@ -28,6 +28,9 @@ func (s *Shell) drawRibbon(c *ui.Context, d *workspace.Doc) {
 			break
 		}
 	}
+	if !s.aiEnabled() {
+		items = filterAIRibbon(items)
+	}
 	if extra := s.pluginRibbonItems(d); len(extra) > 0 {
 		at := len(items)
 		if d.Kind == kind.DOC && d.RibbonTab == "ribbon.tab.home" {
@@ -39,6 +42,9 @@ func (s *Shell) drawRibbon(c *ui.Context, d *workspace.Doc) {
 			}
 		}
 		items = slices.Insert(slices.Clone(items), at, extra...)
+	}
+	if aiItems := s.aiRibbon(d); len(aiItems) > 0 {
+		items = append(slices.Clone(items), aiItems...)
 	}
 	ui.Column(c, func() {
 		ui.Div(c, layout.H(1)).Bg(p.Hair)
@@ -298,6 +304,10 @@ func (s *Shell) drawRibbonButtonPart(c *ui.Context, k kind.Kind, it ribbon.Item)
 	}
 	s.ribbonKeys.nextBox = it.Kind == ribbon.Select
 	if s.ribbonKeyControl(c, box, hit, enabled || allowInactiveDropdown, false) {
+		if it.Action == "ai:more" {
+			s.openAIOverflow(c, box.Rect())
+			return
+		}
 		if k == kind.DOC && enabled && s.wordParityMenu(c, box.Rect(), it) {
 			return
 		}

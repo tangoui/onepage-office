@@ -22,7 +22,7 @@ func RegisterCommands(reg *command.Registry, s *Shell) {
 	add(command.Command{ID: "print", Label: i18n.T("shell.commands.print"), Shortcut: "⌘P", Enabled: s.canSaveAsDocument, Run: func(string) { s.printActiveDocument() }})
 	add(command.Command{ID: "undo", Label: i18n.T("shell.commands.undo"), Shortcut: "⌘Z", Enabled: func() bool { return s.canTravelDocument(false) }, Run: func(string) { s.travelDocument(false) }})
 	add(command.Command{ID: "redo", Label: i18n.T("shell.commands.redo"), Shortcut: "⌘⇧Z", Enabled: func() bool { return s.canTravelDocument(true) }, Run: func(string) { s.travelDocument(true) }})
-	add(command.Command{ID: "ai", Label: i18n.T("ribbon.toolbar.markdownForAi"), Keywords: "Markdown", Run: func(string) { s.openAI() }})
+	s.registerAICommands(add)
 	add(command.Command{ID: "conv", Label: i18n.T("home.pdfToWord"), Run: func(string) { s.choosePDFForWord() }})
 	add(command.Command{ID: "share", Label: i18n.T("shell.commands.share"), Enabled: s.canShare, Run: func(string) { s.shareActive() }})
 	add(command.Command{ID: "open", Label: i18n.T("shell.commands.open"), Shortcut: "⌘O", Run: func(string) { s.chooseFiles(kind.Home) }})

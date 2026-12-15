@@ -20,6 +20,7 @@ import (
 	"onepage-office/internal/core/kind"
 	"onepage-office/internal/core/pdf/atomicfile"
 	"onepage-office/internal/core/pdf/engine"
+	"onepage-office/internal/core/workspace"
 	"onepage-office/internal/ui/slidepaint"
 	"onepage-office/internal/ui/widget"
 )
@@ -35,7 +36,14 @@ type aiView struct {
 }
 
 func (s *Shell) openAI() {
+	if !s.aiEnabled() {
+		return
+	}
 	tab := s.ws.Active()
+	if s.aiFor(tab) != nil {
+		s.openMarkdownSidebar(tab)
+		return
+	}
 	path := tab.Path
 	s.pdf.ai.word, s.pdf.ai.ppt = nil, nil
 	if s.xlsReady() {
@@ -58,12 +66,11 @@ func (s *Shell) openAI() {
 	}
 	s.ws.OpenPanel(kind.AI)
 	if path != "" {
-		s.convertAI(path)
+		s.convertAI(&s.pdf.ai, path)
 	}
 }
 
-func (s *Shell) convertAI(path string) {
-	a := &s.pdf.ai
+func (s *Shell) convertAI(a *aiView, path string) {
 	if a.cancel != nil {
 		a.cancel()
 	}
@@ -167,7 +174,7 @@ func (s *Shell) convertAI(path string) {
 	}
 }
 
-func (s *Shell) pickAIFile() {
+func (s *Shell) pickAIFile(a *aiView) {
 	if s.opener == nil {
 		return
 	}
@@ -177,12 +184,11 @@ func (s *Shell) pickAIFile() {
 		return
 	}
 	if len(paths) > 0 {
-		s.convertAI(paths[0])
+		s.convertAI(a, paths[0])
 	}
 }
 
-func (s *Shell) saveAI() {
-	a := &s.pdf.ai
+func (s *Shell) saveAI(a *aiView) {
 	if a.output == "" || s.pdf.markdownOutput == nil {
 		return
 	}
@@ -202,72 +208,58 @@ func (s *Shell) saveAI() {
 	widget.Toast(i18n.T("shell.ai.savedAs") + filepath.Base(path))
 }
 
-func (s *Shell) drawAI(c *ui.Context) {
-	a := &s.pdf.ai
+func (s *Shell) openMarkdownSidebar(doc *workspace.Doc) {
+	chat := s.openAIConversation(doc)
+	chat.markdown = true
+	view := s.activeDocument()
+	if view == nil {
+		return
+	}
+	path := doc.Path
+	if path == "" {
+		path = wordDocumentDefaultName(doc.Title)
+	}
+	if chat.markdownView == nil {
+		chat.markdownView = &aiView{word: view, path: path, options: s.pdf.ai.options}
+		s.convertAI(chat.markdownView, path)
+	}
+}
+
+func (s *Shell) drawAI(c *ui.Context, a *aiView, width float32) {
 	p := s.palette()
+	compact := width > 0
 	ui.Column(c, func() {
-		ui.Row(c, func() {
-			ui.Row(c, func() { label(c, "MD", 9, white) }, layout.Size(26, 18), layout.Center(), layout.Middle()).Bg(p.Kind(kind.AI)).Radius(4)
-			label(c, i18n.T("shell.ai.convertToAiReadableMarkdown"), 13.5, p.Ink).Weight(text.Weight(600))
-			options := []ui.Option{}
-			seen := make(map[string]bool)
-			if a.path != "" {
-				options = append(options, ui.Option{Label: filepath.Base(a.path), Value: a.path})
-				seen[a.path] = true
-			}
-			for _, d := range s.ws.Docs() {
-				if d.Path != "" && !seen[d.Path] {
-					options = append(options, ui.Option{Label: d.Title, Value: d.Path})
-					seen[d.Path] = true
+		if compact {
+			ui.Column(c, func() {
+				s.drawMarkdownSource(c, a, max(80, width-24))
+				ui.Row(c, func() { s.drawMarkdownActions(c, a) }, layout.Gap(5))
+			}, layout.Pad(12), layout.Gap(6))
+		} else {
+			ui.Row(c, func() {
+				ui.Row(c, func() { label(c, "MD", 9, white) }, layout.Size(26, 18), layout.Center(), layout.Middle()).Bg(p.Kind(kind.AI)).Radius(4)
+				label(c, i18n.T("shell.ai.convertToAiReadableMarkdown"), 13.5, p.Ink).Weight(text.Weight(600))
+				s.drawMarkdownSource(c, a, 230)
+				if ui.Button(c, i18n.T("shell.ai.chooseFile")).Clicked() {
+					s.pickAIFile(a)
 				}
-			}
-			if len(options) > 0 {
-				path := a.path
-				if ui.Select(c, &path, options).A11yLabel(i18n.T("shell.ai.sourceFile")).Placeholder(i18n.T("shell.ai.sourceFile")).Width(230).Changed() {
-					s.convertAI(path)
-				}
-			}
-			if ui.Button(c, i18n.T("shell.ai.chooseFile")).Clicked() {
-				s.pickAIFile()
-			}
-			ui.Div(c, layout.Grow(1))
-			if ui.Button(c, i18n.T("shell.ai.saveAsMd")).Disabled(a.output == "" || a.pending).Clicked() {
-				s.saveAI()
-			}
-			if ui.Button(c, i18n.T("shell.ai.copyAll")).Primary().Disabled(a.output == "" || a.pending).Clicked() {
-				c.Window().WriteClipboard(a.output)
-				widget.Toast(i18n.T("shell.ai.copiedReadyToPasteIntoAnAiTool"))
-			}
-		}, layout.H(41), layout.Middle(), layout.Gap(8), layout.PadVH(0, 12)).Bg(p.Panel)
+				ui.Div(c, layout.Grow(1))
+				s.drawMarkdownResultActions(c, a)
+			}, layout.H(41), layout.Middle(), layout.Gap(8), layout.PadVH(0, 12))
+		}
 		ui.Div(c, layout.H(1)).Bg(p.Line)
 		ui.Row(c, func() {
-			ui.Scroll(c, func() {
-				if a.preview != nil {
-					preview := a.preview
-					w := min(420, c.Size().W/2-42)
-					h := w * float32(preview.Bounds().Dy()) / float32(preview.Bounds().Dx())
-					ui.Div(c, layout.Size(w, h)).Bg(p.Paper).Shadow(paperShadow()).Paint(func(l *paint.List, r geom.Rect) { l.DrawImage(preview, r, geom.Rad(0)) })
-				} else if a.path != "" {
-					label(c, filepath.Base(a.path), 14, p.Ink).Layout(layout.Pad(14))
-				} else {
-					label(c, i18n.T("shell.ai.dropAFileHereToOpenIt"), 13, p.Ink3).Layout(layout.Pad(14))
-				}
-			}, layout.Grow(1), layout.MinW(0), layout.MinH(0), layout.Pad(20), layout.AlignItems(layout.AlignCenter)).Bg(p.Desk)
-			ui.Div(c, layout.W(1), layout.Shrink(0)).Bg(p.Line)
+			if !compact {
+				ui.Scroll(c, func() { s.drawMarkdownSourcePreview(c, a, min(420, c.Size().W/2-42)) },
+					layout.Grow(1), layout.MinW(0), layout.MinH(0), layout.Pad(20), layout.AlignItems(layout.AlignCenter)).Bg(p.Desk)
+				ui.Div(c, layout.W(1), layout.Shrink(0)).Bg(p.Line)
+			}
 			ui.Column(c, func() {
-				ui.Row(c, func() {
-					table, images := !a.options.PlainTables, !a.options.OmitImages
-					changed := ui.Checkbox(c, i18n.T("shell.ai.keepTablesAsTables"), &table).Changed()
-					changed = ui.Checkbox(c, i18n.T("shell.ai.convertChartsToText"), &images).Changed() || changed
-					changed = ui.Checkbox(c, i18n.T("shell.ai.includeComments"), &a.options.IncludeAnnots).Changed() || changed
-					changed = ui.Checkbox(c, i18n.T("shell.ai.includePageNumbers"), &a.options.PageMarkers).Changed() || changed
-					if changed {
-						a.options.PlainTables, a.options.OmitImages = !table, !images
-						if a.path != "" {
-							s.convertAI(a.path)
-						}
-					}
-				}, layout.Gap(10), layout.PadVH(10, 14), layout.Middle())
+				options := func() { s.drawMarkdownOptions(c, a) }
+				if compact {
+					ui.Column(c, options, layout.Gap(4), layout.PadVH(8, 12))
+				} else {
+					ui.Row(c, options, layout.Gap(10), layout.PadVH(10, 14), layout.Middle())
+				}
 				ui.Div(c, layout.H(1)).Bg(p.Line)
 				preview := a.output
 				if a.pending {
@@ -276,15 +268,88 @@ func (s *Shell) drawAI(c *ui.Context) {
 					preview = a.failure
 				}
 				ui.Scroll(c, func() {
-					label(c, preview, 12.5, p.Ink2).Code().Layout(layout.MinW(0))
-				}, layout.Grow(1), layout.MinH(0), layout.PadVH(16, 18))
+					if compact && a.preview != nil {
+						s.drawMarkdownSourcePreview(c, a, max(80, width-38))
+					}
+					if compact {
+						ui.Text(c, preview).Size(12.5).Color(p.Ink2).Code().Layout(layout.MinW(0))
+					} else {
+						label(c, preview, 12.5, p.Ink2).Code().Layout(layout.MinW(0))
+					}
+				}, layout.Grow(1), layout.MinH(0), layout.PadVH(12, 14))
 				ui.Div(c, layout.H(1)).Bg(p.Line)
 				ui.Row(c, func() {
 					label(c, fmt.Sprintf(i18n.T("shell.ai.characters"), utf8.RuneCountInString(a.output)), 12, p.Ink3)
 					ui.Div(c, layout.Grow(1))
-					label(c, i18n.T("shell.ai.convertsOnThisDeviceWithoutUsingOnlineServices"), 12, p.Ink3)
-				}, layout.PadVH(10, 14), layout.Middle())
+					ui.Text(c, i18n.T("shell.ai.convertsOnThisDeviceWithoutUsingOnlineServices")).Size(12).Color(p.Ink3).Layout(layout.MinW(0))
+				}, layout.PadVH(10, 14), layout.Middle(), layout.Gap(6))
 			}, layout.Grow(1), layout.MinW(0), layout.MinH(0), layout.Stretch()).Bg(p.Panel)
 		}, layout.Grow(1), layout.MinH(0), layout.Stretch())
 	}, layout.Grow(1), layout.MinH(0), layout.Stretch())
+}
+
+func (s *Shell) drawMarkdownSource(c *ui.Context, a *aiView, width float32) {
+	var options []ui.Option
+	seen := make(map[string]bool)
+	if a.path != "" {
+		options = append(options, ui.Option{Label: filepath.Base(a.path), Value: a.path})
+		seen[a.path] = true
+	}
+	for _, d := range s.ws.Docs() {
+		if d.Path != "" && !seen[d.Path] {
+			options = append(options, ui.Option{Label: d.Title, Value: d.Path})
+			seen[d.Path] = true
+		}
+	}
+	if len(options) > 0 {
+		path := a.path
+		if ui.Select(c, &path, options).A11yLabel(i18n.T("shell.ai.sourceFile")).Placeholder(i18n.T("shell.ai.sourceFile")).Width(width).Changed() {
+			s.convertAI(a, path)
+		}
+	}
+}
+
+func (s *Shell) drawMarkdownActions(c *ui.Context, a *aiView) {
+	if ui.Button(c, i18n.T("shell.ai.chooseFile")).Clicked() {
+		s.pickAIFile(a)
+	}
+	s.drawMarkdownResultActions(c, a)
+}
+
+func (s *Shell) drawMarkdownResultActions(c *ui.Context, a *aiView) {
+	if ui.Button(c, i18n.T("shell.ai.saveAsMd")).Disabled(a.output == "" || a.pending).Clicked() {
+		s.saveAI(a)
+	}
+	if ui.Button(c, i18n.T("shell.ai.copyAll")).Primary().Disabled(a.output == "" || a.pending).Clicked() {
+		c.Window().WriteClipboard(a.output)
+		widget.Toast(i18n.T("shell.ai.copiedReadyToPasteIntoAnAiTool"))
+	}
+}
+
+func (s *Shell) drawMarkdownOptions(c *ui.Context, a *aiView) {
+	tables, images := !a.options.PlainTables, !a.options.OmitImages
+	changed := ui.Checkbox(c, i18n.T("shell.ai.keepTablesAsTables"), &tables).Changed()
+	changed = ui.Checkbox(c, i18n.T("shell.ai.convertChartsToText"), &images).Changed() || changed
+	changed = ui.Checkbox(c, i18n.T("shell.ai.includeComments"), &a.options.IncludeAnnots).Changed() || changed
+	changed = ui.Checkbox(c, i18n.T("shell.ai.includePageNumbers"), &a.options.PageMarkers).Changed() || changed
+	if changed {
+		a.options.PlainTables, a.options.OmitImages = !tables, !images
+		if a.path != "" {
+			s.convertAI(a, a.path)
+		}
+	}
+}
+
+func (s *Shell) drawMarkdownSourcePreview(c *ui.Context, a *aiView, width float32) {
+	p := s.palette()
+	if preview := a.preview; preview != nil {
+		height := width * float32(preview.Bounds().Dy()) / float32(preview.Bounds().Dx())
+		ui.Div(c, layout.Size(width, height)).Bg(p.Paper).Shadow(paperShadow()).Paint(func(l *paint.List, r geom.Rect) {
+			l.DrawImage(preview, r, geom.Rad(0))
+		})
+	} else if a.path != "" {
+		label(c, filepath.Base(a.path), 14, p.Ink).Layout(layout.Pad(14))
+	} else {
+		label(c, i18n.T("shell.ai.dropAFileHereToOpenIt"), 13, p.Ink3).Layout(layout.Pad(14))
+	}
 }

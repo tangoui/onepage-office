@@ -1,6 +1,19 @@
 #!/bin/sh
 set -eu
 
+if [ "${1:-}" = --ai ]; then
+    if [ "$#" -ne 2 ]; then
+        printf '%s\n' 'Usage: scripts/perf/run.sh --ai OUTPUT_DIR' >&2
+        exit 2
+    fi
+    mkdir -p "$2"
+    output=$(cd "$2" && pwd -P)
+    cd "$(dirname "$0")/../.."
+    CGO_ENABLED=0 ONEPAGE_AI_PERF_OUTPUT="$output" go test ./internal/ui/shell \
+        -run '^(TestAIPerfStartup|TestAIPerfSidebar)$' -count=1 -v
+    exit
+fi
+
 fixture_flag=-perf-corpus
 test_pattern='^TestPerfBatch$'
 relaunch=false

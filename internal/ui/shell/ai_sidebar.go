@@ -1,0 +1,318 @@
+package shell
+
+import (
+	"context"
+	"errors"
+	"net/http/httptrace"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+
+	"onepage-office/internal/core/ai"
+	"onepage-office/internal/core/i18n"
+	"onepage-office/internal/core/kind"
+	"onepage-office/internal/core/store"
+	"onepage-office/internal/core/workspace"
+)
+
+// aiFormat binds the shared sidebar to the active document. Capture runs on
+// the UI thread and returns immutable source text and optional write actions.
+type aiFormat interface {
+	eligible(ai.Operation) bool
+	capture(context.Context, ai.Operation, string) (aiInput, error)
+}
+
+type aiInput struct {
+	task     ai.Task
+	sections []ai.Section
+	sample   string
+	write    aiWriteback
+}
+
+type aiWriteback struct {
+	valid           func() bool
+	replace, insert func(string) bool
+	insertLabel     string
+}
+
+type aiConversation struct {
+	markdownView *aiView
+	lastSent     int
+	open         bool
+	markdown     bool
+	draft        *aiDraft
+	entries      []*aiResult
+	active       *aiResult
+	cancel       context.CancelFunc
+	host         string
+	scrollEnd    bool
+}
+
+type aiDraft struct {
+	format      aiFormat
+	operation   ai.Operation
+	instruction string
+	input       aiInput
+	provider    ai.Provider
+	plan        ai.Plan
+	ready       bool
+	trust       bool
+	errorKey    string
+}
+
+type aiResult struct {
+	sequence       int
+	operation      ai.Operation
+	input          aiInput
+	output         strings.Builder
+	errorKey       string
+	current, total int
+	complete       bool
+	written        bool
+}
+
+func (s *Shell) aiEnabled() bool { return !s.st.Policy().DisableAI }
+
+func (s *Shell) aiFor(doc *workspace.Doc) aiFormat {
+	if !s.aiEnabled() {
+		return nil
+	}
+	switch doc.Kind {
+	case kind.DOC:
+		if view := s.activeDocument(); view != nil && view.editor != nil && !doc.PartialContent {
+			return wordAI{shell: s, doc: doc, view: view}
+		}
+	}
+	return nil
+}
+
+func (s *Shell) openAIConversation(doc *workspace.Doc) *aiConversation {
+	if s.aiChats == nil {
+		s.aiChats = make(map[*workspace.Doc]*aiConversation)
+	}
+	chat := s.aiChats[doc]
+	if chat == nil {
+		chat = &aiConversation{}
+		s.aiChats[doc] = chat
+	}
+	chat.open = true
+	return chat
+}
+
+func (s *Shell) closeAIConversation(doc *workspace.Doc) {
+	if chat := s.aiChats[doc]; chat != nil {
+		chat.stop()
+		if view := chat.markdownView; view != nil && view.cancel != nil {
+			view.cancel()
+		}
+		delete(s.aiChats, doc)
+	}
+	if s.pdf.ai.word != nil && doc.Payload == s.pdf.ai.word {
+		s.pdf.ai.word = nil
+	}
+}
+
+func (s *Shell) beginAI(operation ai.Operation, arg string) {
+	doc := s.ws.Active()
+	format := s.aiFor(doc)
+	if format == nil || operation != "" && !format.eligible(operation) {
+		return
+	}
+	chat := s.openAIConversation(doc)
+	chat.markdown = false
+	if operation == "" || chat.active != nil {
+		return
+	}
+	chat.draft = &aiDraft{format: format, operation: operation, instruction: arg}
+	if operation != ai.Custom {
+		s.prepareAIDraft(chat.draft)
+	}
+	chat.scrollEnd = true
+}
+
+func (s *Shell) prepareAIDraft(draft *aiDraft) {
+	draft.ready, draft.errorKey, draft.trust = false, "", false
+	provider := aiDefaultProvider(s.st.Settings().AI)
+	endpoint, err := ai.NormalizeEndpoint(provider.Endpoint)
+	if err != nil || strings.TrimSpace(provider.Model) == "" {
+		return
+	}
+	draft.provider = provider
+	draft.provider.Endpoint = endpoint
+	if draft.input.task.Operation == "" {
+		draft.input, err = draft.format.capture(context.Background(), draft.operation, draft.instruction)
+		if err != nil {
+			draft.errorKey = aiChatError(err)
+			return
+		}
+	}
+	draft.plan, err = ai.Prepare(i18n.Locale(), draft.input.task, draft.input.sections, provider.ContextTokens)
+	if err != nil {
+		draft.errorKey = aiChatError(err)
+		return
+	}
+	draft.ready = true
+}
+
+func (s *Shell) retryAI(chat *aiConversation, result *aiResult) {
+	if chat.active != nil {
+		return
+	}
+	chat.draft = &aiDraft{operation: result.operation, input: result.input}
+	s.prepareAIDraft(chat.draft)
+	chat.scrollEnd = true
+}
+
+func (s *Shell) sendAI(chat *aiConversation) {
+	draft := chat.draft
+	post := s.pdf.post
+	if !s.aiEnabled() || chat.active != nil || draft == nil || !draft.ready || post == nil {
+		return
+	}
+	settings := s.st.Settings().AI
+	current := aiDefaultProvider(settings)
+	if endpoint, err := ai.NormalizeEndpoint(current.Endpoint); err == nil {
+		current.Endpoint = endpoint
+	}
+	if current != draft.provider {
+		s.prepareAIDraft(draft)
+		return
+	}
+	remote := !ai.IsLocal(current.Endpoint)
+	if remote && draft.trust && !slices.Contains(settings.TrustedIDs, current.ID) && current.ID != "" {
+		if err := s.st.UpdateAI(func(v *store.AISettings) error {
+			p := aiDefaultProvider(*v)
+			endpoint, _ := ai.NormalizeEndpoint(p.Endpoint)
+			if p.ID != current.ID || endpoint != current.Endpoint {
+				return ai.ErrRequest
+			}
+			if !slices.Contains(v.TrustedIDs, current.ID) {
+				v.TrustedIDs = append(v.TrustedIDs, current.ID)
+			}
+			return nil
+		}); err != nil {
+			draft.errorKey = "ai.errorTrust"
+			return
+		}
+	}
+	parent := s.aiServices.window
+	if parent == nil {
+		parent = context.Background()
+	}
+	ctx, cancel := context.WithCancel(parent)
+	entry := &aiResult{sequence: len(chat.entries) + 1, operation: draft.operation, input: draft.input, total: draft.plan.RequestCount()}
+	chat.entries = append(chat.entries, entry)
+	chat.active, chat.cancel, chat.draft, chat.scrollEnd = entry, cancel, nil, true
+	services, plan := s.aiServices, draft.plan
+	host := ""
+	if remote {
+		endpoint, _ := url.Parse(current.Endpoint)
+		host = endpoint.Hostname()
+	}
+	go runAIChat(ctx, post, chat, entry, services, settings, ai.Client{Provider: current, HTTP: s.aiHTTP}, plan, host)
+}
+
+func (chat *aiConversation) stop() {
+	if chat.cancel != nil {
+		chat.cancel()
+		chat.active.errorKey = "ai.canceled"
+		chat.active, chat.cancel = nil, nil
+	}
+}
+
+func runAIChat(ctx context.Context, post func(func()), chat *aiConversation, entry *aiResult, services aiSettingsServices, settings store.AISettings, client ai.Client, plan ai.Plan, host string) {
+	// Accumulate deltas behind one pending UI callback so a fast stream
+	// cannot enqueue one full UI update for every token.
+	var mu sync.Mutex
+	var pending strings.Builder
+	var scheduled bool
+	var current int
+	var sent, done, hasOutput bool
+	var failure string
+	pages := plan.Pages()
+	var citation string
+	if len(pages) > 0 {
+		values := make([]string, len(pages))
+		for i, page := range pages {
+			values[i] = strconv.Itoa(page)
+		}
+		citation = "\n\n" + i18n.T("ai.sourcePages", "pages", strings.Join(values, ", "))
+	}
+	update := func(change func()) {
+		mu.Lock()
+		change()
+		queue := !scheduled
+		scheduled = true
+		mu.Unlock()
+		if !queue {
+			return
+		}
+		post(func() {
+			mu.Lock()
+			output, step, finished, errorKey, dispatched := pending.String(), current, done, failure, sent
+			pending.Reset()
+			scheduled = false
+			mu.Unlock()
+			if dispatched && host != "" && entry.sequence >= chat.lastSent {
+				chat.host, chat.lastSent = host, entry.sequence
+			}
+			if chat.active != entry {
+				return
+			}
+			entry.output.WriteString(output)
+			entry.current = step
+			if finished {
+				entry.complete, entry.errorKey = errorKey == "", errorKey
+				chat.cancel()
+				chat.active, chat.cancel = nil, nil
+			}
+		})
+	}
+	key, err := services.readKey(settings, client.Provider)
+	if err == nil {
+		client.APIKey = key
+		if host != "" {
+			ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{WroteRequest: func(info httptrace.WroteRequestInfo) {
+				if info.Err == nil {
+					update(func() { sent = true })
+				}
+			}})
+		}
+		err = plan.Run(ctx, client.Stream, func(step, _ int) {
+			update(func() { current = step })
+		}, func(delta string) {
+			hasOutput = hasOutput || strings.TrimSpace(delta) != ""
+			update(func() {
+				sent = true
+				pending.WriteString(delta)
+			})
+		})
+		if err == nil && !hasOutput {
+			err = ai.ErrProtocol
+		}
+	}
+	update(func() {
+		done = true
+		if err == nil {
+			pending.WriteString(citation)
+		} else {
+			failure = aiChatError(err)
+		}
+	})
+}
+
+func aiChatError(err error) string {
+	if errors.Is(err, ai.ErrContextLimit) {
+		return "ai.errorContext"
+	}
+	if errors.Is(err, ai.ErrRequest) {
+		return "ai.emptySource"
+	}
+	// Reuse the settings error catalogue. Service details may contain source
+	// text or replies, so only the localized category is displayed.
+	var state aiSettingsState
+	state.applyProbe(aiTestModel, aiProbeResult{err: err})
+	return state.status
+}

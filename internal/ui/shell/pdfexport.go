@@ -71,11 +71,16 @@ func (s *Shell) drawPDFExport(c *ui.Context, v *pdfDocument) {
 	if !v.exportOpen {
 		return
 	}
-	if v.exportFormat == "" {
-		v.exportFormat = pdfExportFormats()[0]
+	formats := pdfExportFormats()
+	choices := formats
+	if !s.aiEnabled() {
+		choices = []string{formats[0], formats[2], formats[3]}
+	}
+	if v.exportFormat == "" || !s.aiEnabled() && v.exportFormat == formats[1] {
+		v.exportFormat = formats[0]
 	}
 	format := v.exportFormat
-	copyText := format == pdfExportFormats()[0] || format == pdfExportFormats()[1]
+	copyText := format == formats[0] || format == formats[1]
 	ok := i18n.T("shell.commands.save")
 	if copyText {
 		ok = i18n.T("ribbon.toolbar.copy")
@@ -85,20 +90,20 @@ func (s *Shell) drawPDFExport(c *ui.Context, v *pdfDocument) {
 		Body: func(c *ui.Context, _ int) {
 			ui.Row(c, func() {
 				label(c, i18n.T("ribbon.toolbar.format"), 13, s.palette().Ink2)
-				ui.Select(c, &v.exportFormat, ui.Opts(pdfExportFormats()...)).A11yLabel(i18n.T("pdf.export.exportFormat"))
+				ui.Select(c, &v.exportFormat, ui.Opts(choices...)).A11yLabel(i18n.T("pdf.export.exportFormat"))
 			}, layout.Gap(8), layout.Middle(), layout.PadVH(10, 16))
-			preview := pdfAnnotationSummary(v.annotations, format == pdfExportFormats()[1])
+			preview := pdfAnnotationSummary(v.annotations, format == formats[1])
 			if preview == "" {
 				preview = i18n.T("pdf.export.noComments")
 			}
 			ui.TextArea(c, &preview).A11yLabel(i18n.T("pdf.export.commentPreview")).ReadOnly().Layout(layout.H(240), layout.Margin(geom.VH(12, 16)))
 		}, OnOK: func() bool {
 			if copyText {
-				c.Window().WriteClipboard(pdfAnnotationSummary(v.annotations, format == pdfExportFormats()[1]))
+				c.Window().WriteClipboard(pdfAnnotationSummary(v.annotations, format == formats[1]))
 				widget.Toast(fmt.Sprintf(i18n.T("pdf.export.copiedComments"), len(v.annotations)))
 				return true
 			}
-			return s.savePDFAnnotationExport(v, format == pdfExportFormats()[2])
+			return s.savePDFAnnotationExport(v, format == formats[2])
 		},
 	}, &v.exportOpen)
 }

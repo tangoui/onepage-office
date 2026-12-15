@@ -205,7 +205,12 @@ func (v *wordDocument) pages() []layout.Page {
 
 func (s *Shell) drawWordDocument(c *ui.Context, tab *workspace.Doc, view *wordDocument) {
 	p := s.palette()
-	left, right, _ := s.paperGeometry(c.Size().W, tab.Kind)
+	sidebar := s.aiSidebarWidth(c, tab)
+	width := c.Size().W
+	if sidebar > 0 {
+		width -= sidebar + 1
+	}
+	left, right, _ := s.paperGeometry(width, tab.Kind)
 	if view.editor != nil && view.wordViewFlags.taskPane {
 		right = min(264, c.Size().W*.34)
 	}
@@ -214,7 +219,8 @@ func (s *Shell) drawWordDocument(c *ui.Context, tab *workspace.Doc, view *wordDo
 		height -= theme.RibbonHeight
 	}
 	if view.wordViewFlags.fullScreen {
-		left, right, height = 0, 0, c.Size().H-36
+		left, right, height, sidebar = 0, 0, c.Size().H-36, 0
+		width = c.Size().W
 	}
 	if view.speech.open {
 		s.drawWordSpeech(c, view)
@@ -232,7 +238,7 @@ func (s *Shell) drawWordDocument(c *ui.Context, tab *workspace.Doc, view *wordDo
 			}
 			// Subtract the 1 px dividers too, or the pages end up a pixel wider
 			// than the viewport and a horizontal scrollbar appears.
-			width := c.Size().W - left - right
+			width := width - left - right
 			if left > 0 {
 				width--
 			}
@@ -260,6 +266,9 @@ func (s *Shell) drawWordDocument(c *ui.Context, tab *workspace.Doc, view *wordDo
 				} else {
 					s.drawWordComments(c, view, right)
 				}
+			}
+			if sidebar > 0 {
+				s.drawAISidebar(c, tab, sidebar)
 			}
 		}, uilayout.Grow(1), uilayout.MinH(0)).Bg(p.Panel)
 	}
@@ -436,6 +445,11 @@ func (s *Shell) drawWordPages(c *ui.Context, tab *workspace.Doc, v *wordDocument
 				v.focus = stack.ID()
 			}
 		}, uilayout.Grow(1), uilayout.MinW(0), uilayout.MinH(0)).Both()
+		if v.editor != nil && !v.comparisonPreview && s.aiEnabled() && !v.editor.Selection.Empty() && !widget.ModalOpen(c) {
+			if point, ok := c.ContextMenuFor(scroll.ID()); ok {
+				s.openWordAIContext(c, point)
+			}
+		}
 		if v.editor != nil && !v.comparisonPreview && c.Focused() == v.focus && !v.smartArt.editor.open {
 			s.measureDraw("word_edit", func() { s.editDocumentInput(c, tab, v) })
 			if page, caret, _, ok := v.editor.VisualCaret(v.editor.DisplayCaret()); ok && page < len(positions) {
@@ -449,7 +463,19 @@ func (s *Shell) drawWordPages(c *ui.Context, tab *workspace.Doc, v *wordDocument
 					v.jump = false
 				}
 				r := scroll.Rect()
-				c.WantTextInput(geom.Rect{
+				caretRect := geom.Rect{
+					X: r.X + g.x - v.scrollX + float32(caret.X)*g.scale,
+					Y: r.Y + g.y - v.scrollY + float32(caret.Y)*g.scale,
+					W: 1, H: float32(caret.H) * g.scale,
+				}
+				c.WantTextInput(caretRect)
+			}
+		}
+		if s.aiEnabled() && v.editor != nil && !v.comparisonPreview && !v.editor.Selection.Empty() {
+			if page, caret, _, ok := v.editor.VisualCaret(v.editor.Selection.Focus); ok && page < len(positions) {
+				g, r := positions[page], scroll.Rect()
+				caret = pages[page].BodyDisplayRect(caret)
+				s.drawWordAISelection(c, v, r, geom.Rect{
 					X: r.X + g.x - v.scrollX + float32(caret.X)*g.scale,
 					Y: r.Y + g.y - v.scrollY + float32(caret.Y)*g.scale,
 					W: 1, H: float32(caret.H) * g.scale,

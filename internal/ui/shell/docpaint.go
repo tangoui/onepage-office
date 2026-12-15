@@ -66,7 +66,7 @@ func (s *Shell) drawWordPage(c *ui.Context, v *wordDocument, i int, page layout.
 		v.dragging, v.insert.drag = false, nil
 		return
 	}
-	box.Interact(input.CursorText)
+	hit := box.Interact(input.CursorText)
 	for _, event := range c.PointerEvents() {
 		onPage := r.Contains(event.Pos)
 		if page.BodyRotation() != 0 {
@@ -78,7 +78,7 @@ func (s *Shell) drawWordPage(c *ui.Context, v *wordDocument, i int, page layout.
 		}
 		switch event.Kind {
 		case input.Press:
-			if event.Button != input.ButtonLeft || !onPage || widget.MenuOpen(c) {
+			if event.Button != input.ButtonLeft || !onPage || !hit.PressedNow || widget.MenuOpen(c) {
 				continue
 			}
 			pos, ok := v.editor.HitTest(i, float64(event.Pos.X-r.X)/float64(g.scale), float64(event.Pos.Y-r.Y)/float64(g.scale))

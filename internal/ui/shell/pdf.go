@@ -426,6 +426,9 @@ func (s *Shell) drawPDFPassword(c *ui.Context) {
 }
 
 func (s *Shell) ClosePDFs() {
+	for doc := range s.aiChats {
+		s.closeAIConversation(doc)
+	}
 	s.cancelPDFTool()
 	if s.pdf.ai.cancel != nil {
 		s.pdf.ai.cancel()
