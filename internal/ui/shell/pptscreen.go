@@ -88,7 +88,7 @@ func (s *Shell) drawPPTScreenCapture(c *ui.Context, tab *workspace.Doc, v *pptDo
 		return
 	}
 	busy := d.cancel != nil
-	ui.Modal(c, &d.open, i18n.T("m6d.screenRecord")).Centered().Width(465).NoFooter().
+	widget.Modal(c, &d.open, i18n.T("m6d.screenRecord")).Centered().Width(465).NoFooter().
 		MaskClosable(false).Keyboard(!busy).Closable(!busy).Body(func() {
 		ui.Column(c, func() {
 			switch {

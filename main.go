@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"os"
+	"runtime"
 	"time"
 
 	"github.com/tangoui/tango"
@@ -75,6 +76,9 @@ func main() {
 		if startupObserve != nil {
 			startupObserve("native_ready_marker", 0)
 		}
+		// On Apple Silicon, the document window normally promotes to Metal
+		// on first input. Start it there while leaving other windows to Tango.
+		restoreRenderer := useStartupRenderer()
 		openWindow := perftrace.Start(probeCtx, "open_native_surface")
 		runner, surface, err := uihost.Open(app, uihost.Options{
 			Surface: tango.SurfaceOptions{
@@ -105,6 +109,7 @@ func main() {
 			}
 		}, ui.RunnerOptions{})
 		openWindow()
+		restoreRenderer()
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -137,6 +142,17 @@ func main() {
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+func useStartupRenderer() func() {
+	if runtime.GOOS == "darwin" && runtime.GOARCH == "arm64" {
+		if _, overridden := os.LookupEnv("TANGO_RENDERER"); !overridden {
+			if os.Setenv("TANGO_RENDERER", "gpu") == nil {
+				return func() { _ = os.Unsetenv("TANGO_RENDERER") }
+			}
+		}
+	}
+	return func() {}
 }
 
 func startupDefaultSize() (int, int) {

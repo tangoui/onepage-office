@@ -114,9 +114,10 @@ func (s *Shell) drawPPTStage(c *ui.Context, tab *workspace.Doc, v *pptDocument, 
 		c.Invalidate()
 	}
 	area, scale := v.stageRect(box.Rect(), tab.Zoom)
-	modal := v.dialog.open || v.dialog.cropOpen || v.dialog.fieldOpen || v.chartEdit.open ||
-		v.smartArt.editor.open || v.review.modal() || v.wps.open || v.anim.settings.open ||
-		v.anim.options.deleteOpen || v.anim.options.textOpen
+	modal := widget.ModalOpen(c)
+	if modal && v.finishPPTDrag(tab) {
+		c.Invalidate()
+	}
 	for _, ev := range c.PointerEvents() {
 		if widget.MenuOpen(c) || modal {
 			break
@@ -156,11 +157,7 @@ func (s *Shell) drawPPTStage(c *ui.Context, tab *workspace.Doc, v *pptDocument, 
 				c.Invalidate()
 			}
 		case input.Release:
-			if v.drag.pushed {
-				v.changed(tab)
-			}
-			if v.drag.mode != "" {
-				v.drag = pptDrag{}
+			if v.finishPPTDrag(tab) {
 				c.Invalidate()
 			}
 		}
@@ -393,6 +390,17 @@ func (v *pptDocument) pptPress(pt slideview.Point, clicks int, shift bool, scale
 			v.drag.frames[id] = view.Frame(id)
 		}
 	}
+	return true
+}
+
+func (v *pptDocument) finishPPTDrag(tab *workspace.Doc) bool {
+	if v.drag.mode == "" {
+		return false
+	}
+	if v.drag.pushed {
+		v.changed(tab)
+	}
+	v.drag = pptDrag{}
 	return true
 }
 

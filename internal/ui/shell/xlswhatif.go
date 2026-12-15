@@ -249,11 +249,7 @@ func (x *xlsDocument) runXLSSheetWork(work func(context.Context) ([]sheet.Op, er
 			}
 			x.calculating = false
 			xlsToast(apply(ops, err))
-			if !x.calculating && x.afterCalc != nil {
-				finish := x.afterCalc
-				x.afterCalc = nil
-				finish()
-			}
+			x.finishXLSWork()
 		})
 	}()
 	return nil

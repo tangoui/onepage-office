@@ -412,7 +412,7 @@ func (p *perfRun) interactions() {
 		}
 	}
 	p.typing(tab.Kind)
-	if tab.Kind == kind.DOC && *perfProbe {
+	if tab.Kind == kind.DOC {
 		p.commonFirstOpen()
 	}
 }
@@ -423,10 +423,22 @@ func (p *perfRun) commonFirstOpen() {
 		start := time.Now()
 		run()
 		p.add(metric, []time.Duration{time.Since(start)}, "first interaction to CPU presentation")
-		p.replayProbe(metric)
+		if *perfProbe {
+			p.replayProbe(metric)
+		}
 	}
-	s.openSettings(0)
+	dropdown := p.target(a11y.RoleButton, i18n.T("ribbon.toolbar.select"))
+	measure("ui.dropdown.first_open", func() { d.Click(dropdown) })
+	p.target(a11y.RoleMenuItem, i18n.T("doc.dropdown.selectAll"))
+	d.Key(input.KeyEscape, 0)
 	d.Settle()
+	measure("ui.settings.first_open", func() {
+		if err := s.reg.Run("settings"); err != nil {
+			p.t.Fatal(err)
+		}
+		d.Settle()
+	})
+	p.target(a11y.RoleDialog, i18n.T("settings.title"))
 	about := p.target(a11y.RoleButton, i18n.T("settings.about"))
 	measure("ui.about.first_open", func() { d.Click(about) })
 	if s.settingsTab != aboutSettingsTab {

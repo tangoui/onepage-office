@@ -135,6 +135,9 @@ func TestPerfStartupSuite(t *testing.T) {
 	for round := 1; round <= *suitePairs; round++ {
 		for _, name := range cases {
 			versions := []struct{ label, path string }{{"A", *suiteBaseline}, {"B", binary}}
+			if round%2 == 0 {
+				versions[0], versions[1] = versions[1], versions[0]
+			}
 			if *suiteCopies {
 				copied := filepath.Join(t.TempDir(), filepath.Base(binary))
 				src, err := os.Open(binary)
@@ -279,15 +282,22 @@ func runStartupSample() {
 						fmt.Fprintln(os.Stderr, "benchmark window took focus")
 						os.Exit(1)
 					}
-					if err := r.Frame(); err != nil {
-						fmt.Fprintln(os.Stderr, err)
-						os.Exit(1)
+					if path != "" || result.Presented.IsZero() {
+						if err := r.Frame(); err != nil {
+							fmt.Fprintln(os.Stderr, err)
+							os.Exit(1)
+						}
 					}
 					if result.Presented.IsZero() || !s.StartupContentReady(path) {
 						done <- false
 						return
 					}
 					result.Content = time.Now()
+					if path == "" {
+						// Startup draws the home page with its hit targets in the
+						// first frame. The polling delay is outside that frame.
+						result.Content = result.Presented
+					}
 					result.Renderer = uihost.Renderer(r)
 					mu.Lock()
 					recording = false

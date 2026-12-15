@@ -70,7 +70,7 @@ func (s *Shell) drawWordPrint(c *ui.Context, v *wordDocument) {
 	for i, p := range v.editor.Layout.Pages {
 		sizes[i] = [2]float64{p.Size.W, p.Size.H}
 	}
-	s.drawPrintPreview(c, state, pages, sizes, func(index int) { s.requestWordPrintPreview(v, index) }, func() {
+	s.drawPrintPreview(c, state, pages, sizes, true, func(index int) { s.requestWordPrintPreview(v, index) }, func() {
 		s.dispatchWordPrint(v, pages)
 	})
 }

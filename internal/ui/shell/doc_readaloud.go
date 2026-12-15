@@ -13,7 +13,6 @@ import (
 
 	"onepage-office/internal/core/i18n"
 	"onepage-office/internal/core/speech"
-	"onepage-office/internal/core/workspace"
 	"onepage-office/internal/ui/command"
 	"onepage-office/internal/ui/docview"
 	"onepage-office/internal/ui/ribbon"
@@ -174,14 +173,4 @@ func (d *wordSpeechState) stop() {
 		d.run = nil
 	}
 	d.highlight = docview.Selection{}
-}
-
-func releaseWriterResources(tab *workspace.Doc) {
-	switch view := tab.Payload.(type) {
-	case *wordDocument:
-		view.speech.stop()
-		view.translation.stop()
-	case *pptDocument:
-		view.screenCapture.close()
-	}
 }

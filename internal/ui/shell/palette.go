@@ -75,7 +75,7 @@ func (s *Shell) drawPalette(c *ui.Context) {
 	}
 	p := s.palette()
 	var panel *ui.Box
-	mask := ui.Overlay(c, ui.OverlayOptions{Place: ui.ScreenFill}, func() {
+	mask := widget.ModalMask(c, func() {
 		panel = ui.Column(c, func() {
 			var changed, submitted bool
 			ui.Row(c, func() {
@@ -166,8 +166,7 @@ func (s *Shell) drawPalette(c *ui.Context) {
 		}, layout.W(min(580, c.Size().W*.92)), layout.Self(layout.AlignCenter)).
 			Bg(p.Panel).Border(1, p.Line).Radius(12).Clip().Semantics(a11y.RoleDialog, i18n.T("shell.commands.findACommand")).
 			Shadow([]paint.Shadow{{Y: 24, Blur: 60, Spread: -20, Color: color.NRGBA{A: 115}}})
-	}, layout.PadVH(80, 0)).Bg(color.NRGBA{R: 15, G: 20, B: 30, A: 82})
-	c.TrapFocus(mask.ID())
+	}, layout.PadVH(80, 0))
 	if c.EscapeAt(mask.ID()) || panel.Rect().W != 0 && c.PointerDownOutside(panel.Rect()) {
 		s.paletteOpen = false
 		c.Invalidate()

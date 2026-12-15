@@ -109,7 +109,7 @@ func (s *Shell) drawWordMailMerge(c *ui.Context, v *wordDocument) {
 	if !d.open {
 		return
 	}
-	modal := ui.Modal(c, &d.open, i18n.T("m6d.mailMerge")).Centered().Width(590).MaskClosable(false).
+	modal := widget.Modal(c, &d.open, i18n.T("m6d.mailMerge")).Centered().Width(590).MaskClosable(false).
 		CancelText(i18n.T("pdf.print.cancel")).OkText(i18n.T("m6d.done")).Body(func() {
 		ui.Column(c, func() {
 			ui.Row(c, func() {

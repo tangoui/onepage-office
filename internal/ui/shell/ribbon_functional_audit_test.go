@@ -33,6 +33,8 @@ type ribbonAuditResult struct {
 	Tab, Control, Action, Outcome, Evidence string
 	Path                                    []string
 	Occurrence                              int
+	FirstOpenNS                             time.Duration `json:",omitempty"`
+	Surface                                 string        `json:",omitempty"`
 }
 
 type ribbonAuditControl struct {
@@ -52,6 +54,7 @@ type ribbonAudit struct {
 	dir     string
 	picture string
 	results []ribbonAuditResult
+	timing  bool
 }
 
 func TestRibbonFunctionalAudit_DOC(t *testing.T) { runRibbonFunctionalAudit(t, kind.DOC) }
@@ -62,7 +65,7 @@ func runRibbonFunctionalAudit(t *testing.T, k kind.Kind) {
 	locale := i18n.Locale()
 	i18n.SetLocale("zh-CN")
 	t.Cleanup(func() { i18n.SetLocale(locale) })
-	a := &ribbonAudit{t: t, kind: k, dir: t.TempDir()}
+	a := &ribbonAudit{t: t, kind: k, dir: t.TempDir(), timing: os.Getenv("ONEPAGE_RIBBON_AUDIT") != ""}
 	a.preparePicture()
 	s := a.fixture("")
 	defer s.closeRibbonAuditFixture()
@@ -231,7 +234,26 @@ func (a *ribbonAudit) exercise(tab ribbon.Tab, control ribbonAuditControl, path 
 			}
 			return
 		}
+		started := time.Now()
 		d.Click(center(target.Bounds))
+		elapsed := time.Since(started)
+		if a.timing {
+			for _, n := range d.AccessibilityTree().Nodes() {
+				if old, exists := beforeNodes[n.ID]; exists && old.Name == n.Name {
+					continue
+				}
+				if n.Role == a11y.RoleDialog {
+					result.FirstOpenNS, result.Surface = elapsed, "dialog"
+					break
+				}
+				if n.Role == a11y.RoleMenu {
+					result.FirstOpenNS, result.Surface = elapsed, "menu"
+				}
+			}
+			if result.Surface == "" && control.dropdown && len(path) == 0 {
+				result.FirstOpenNS, result.Surface = elapsed, "dropdown"
+			}
+		}
 		d.Frame()
 		afterFile, err := a.snapshot(s)
 		if err != nil {

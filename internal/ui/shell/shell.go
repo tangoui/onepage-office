@@ -212,6 +212,7 @@ func (s *Shell) Draw(c *ui.Context) {
 }
 
 func (s *Shell) draw(c *ui.Context) {
+	widget.BeginModalFrame(c)
 	*ribbonIconsOnly(c) = s.st.Settings().RibbonIconsOnly
 	s.tickBackup(c)
 	if s.commandLocale != "" && s.commandLocale != i18n.Locale() {
@@ -478,13 +479,10 @@ func (s *Shell) close(id string) {
 			if s.ws.Close(id) {
 				s.closeDoc, s.closeOpen = d, true
 			} else {
-				s.releaseWordWindow(d)
+				s.releaseOfficeWindow(d)
 				s.releasePDF(d)
 				s.releaseXLS(d)
 				releaseVersionPreview(d)
-				if d.ViewCount() == 0 {
-					delete(s.officePasswords, d)
-				}
 			}
 			return
 		}

@@ -59,14 +59,11 @@ func (s *Shell) drawWordPage(c *ui.Context, v *wordDocument, i int, page layout.
 			list.Pop()
 		})
 	})
-	if v.editor == nil || v.comparisonPreview || v.smartArt.editor.open || v.bookmark.open || v.cover.open || v.insert.iconGallery || v.indexEntry.open || v.attachmentOpen || v.wordArt.open || v.processDiagram.open {
+	if v.editor == nil || v.comparisonPreview {
 		return
 	}
-	if v.insert.convertTable != "" || v.insert.noteSettings.open || v.insert.codeOpen || v.insert.barcodeOpen ||
-		v.pageExtras.action != "" || v.selectionOpen || v.review.authorOpen || v.review.proofingOpen ||
-		v.insert.noteDialog || v.insert.reference.open || v.insert.caption.open || v.insert.linkDialog ||
-		v.insert.cropOpen || v.insert.textDialog || v.insert.equationOpen || v.insert.tableDialog ||
-		v.insert.tablePicker || v.insert.headerDialog || v.format.fontOpen || v.format.paraOpen || v.chinese.open {
+	if widget.ModalOpen(c) {
+		v.dragging, v.insert.drag = false, nil
 		return
 	}
 	box.Interact(input.CursorText)

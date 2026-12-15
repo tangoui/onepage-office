@@ -209,7 +209,7 @@ func (s *Shell) drawMasterDialog(c *ui.Context, tab *workspace.Doc, v *pptDocume
 	d := &v.master
 	title := map[string]string{"new": i18n.T("m6d.newLayout"), "copy": i18n.T("ribbon.toolbar.copy"),
 		"rename": i18n.T("m6d.renameLayout"), "delete": i18n.T("ribbon.toolbar.delete")}[d.action]
-	uiDialog := ui.Modal(c, &d.open, title).Centered().Width(420).OkText(i18n.T("sheet.advanced.ok")).
+	uiDialog := widget.Modal(c, &d.open, title).Centered().Width(420).OkText(i18n.T("sheet.advanced.ok")).
 		CancelText(i18n.T("pdf.print.cancel")).Body(func() {
 		if d.action == "delete" {
 			label(c, fmt.Sprintf(i18n.T("m6d.deleteLayoutPrompt"), pptLayoutName(d.page)), 13, s.palette().Ink)
