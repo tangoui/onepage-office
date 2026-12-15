@@ -51,3 +51,20 @@ func TestWordSectionsManualPageBreaks(t *testing.T) {
 		t.Fatalf("sections = %q, err = %v", got, err)
 	}
 }
+
+func TestSnapshotWordSectionsKeepsCapturedDocument(t *testing.T) {
+	d := docx.New()
+	d.Numbering = &docx.Numbering{Overrides: map[int]map[int]docx.NumberLevel{1: {0: {Format: "decimal"}}}}
+	run := &docx.Run{Text: "first\nsecond", Props: docx.RunProps{Bold: true}, BreakTypes: map[int]string{5: "page"}}
+	d.InsertParagraph(0, &docx.Paragraph{Props: docx.ParaProps{NumID: 1}, Inlines: []docx.Inline{
+		&docx.Field{Inlines: []docx.Inline{run}},
+	}})
+	load := SnapshotWordSections(d, Options{})
+	run.Text = "edited"
+	delete(run.BreakTypes, 5)
+	d.Numbering.Overrides[1][0] = docx.NumberLevel{Format: "bullet"}
+	got, err := load(t.Context())
+	if err != nil || len(got) != 2 || got[0] != "1. **first**" || got[1] != "1. **second**" {
+		t.Fatalf("snapshot sections = %q, err = %v", got, err)
+	}
+}
