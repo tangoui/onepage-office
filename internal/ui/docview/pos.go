@@ -156,19 +156,25 @@ func (e *Editor) SelectAll() {
 }
 
 func (e *Editor) SelectedText() string {
-	start, end := e.Selection.Ordered()
+	return e.TextInRange(e.Selection)
+}
+
+// TextInRange returns the visible text within a valid editor range.
+func (e *Editor) TextInRange(selection Selection) string {
+	start, end := selection.Ordered()
 	if Compare(start, end) == 0 {
 		return ""
 	}
 	var out strings.Builder
-	for i, j := e.positionIndex(start), e.positionIndex(end); i <= j && i < len(e.paragraphs); i++ {
+	first, last := e.positionIndex(start), e.positionIndex(end)
+	for i := first; i <= last && i < len(e.paragraphs); i++ {
 		text := visible(e.paragraphs[i].p)
-		if i != e.positionIndex(start) {
+		if i != first {
 			out.WriteByte('\n')
 		} else {
 			text = text[min(start.Offset, len(text)):]
 		}
-		if i == j {
+		if i == last {
 			n := end.Offset
 			if slices.Equal(start.Path, end.Path) {
 				n -= start.Offset
