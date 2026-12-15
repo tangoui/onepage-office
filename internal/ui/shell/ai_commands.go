@@ -25,7 +25,7 @@ func (s *Shell) registerAICommands(add func(command.Command)) {
 	}
 	add(command.Command{ID: "ai:markdown", Label: i18n.T("ribbon.toolbar.markdownForAi"), Keywords: "ai:markdown",
 		Enabled: s.aiEnabled, Run: func(string) { s.openAI() }})
-	for _, op := range append(wordAIOperations[:len(wordAIOperations):len(wordAIOperations)], ai.Question) {
+	for _, op := range wordAIOperations {
 		id := "ai:" + string(op)
 		enabled := func() bool {
 			format := s.aiFor(s.ws.Active())
@@ -42,6 +42,12 @@ func (s *Shell) registerAICommands(add func(command.Command)) {
 		add(command.Command{ID: id, Label: aiOperationLabel(op), Keywords: id,
 			Enabled: enabled, Run: func(string) { s.beginAI(op, "") }})
 	}
+	add(command.Command{ID: "ai:question", Label: aiOperationLabel(ai.Question), Keywords: "ai:question",
+		Enabled: func() bool {
+			format := s.aiFor(s.ws.Active())
+			return format != nil && format.eligible(ai.Question)
+		},
+		Run: func(string) { s.beginAI(ai.Question, "") }})
 	add(command.Command{ID: "ai", Label: i18n.T("ribbon.toolbar.markdownForAi"), Keywords: "Markdown ai:markdown",
 		Enabled: s.aiEnabled, Run: func(string) { s.openAI() }})
 }
