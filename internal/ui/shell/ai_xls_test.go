@@ -252,6 +252,98 @@ func TestAIXLSPolicy(t *testing.T) {
 	}
 }
 
+func TestAIXLSProtectedHiddenFormula(t *testing.T) {
+	d, s := xlsAIDriver(t, false)
+	requests := xlsAIService(t, s, func(int) string { return "analysis" })
+	x := s.activeXLS()
+	ws, view := x.current()
+	hidden := true
+	unlocked := false
+	if err := x.mutate(
+		sheet.SetCells{Sheet: ws.Name(), Cells: [][]sheet.Cell{{{Formula: `LEN("private-expression")`, Value: sheet.Value{Kind: sheet.Number, Num: 18}}}}},
+		sheet.SetStyle{Sheet: ws.Name(), Rng: xlsRange(0, 0, 0, 0), Patch: sheet.StylePatch{FormulaHidden: &hidden}},
+		sheet.SetStyle{Sheet: ws.Name(), Rng: xlsRange(0, 1, 0, 1), Patch: sheet.StylePatch{Locked: &unlocked}},
+		sheet.ProtectSheet{Name: ws.Name(), Enable: true},
+	); err != nil {
+		t.Fatal(err)
+	}
+	ws, _ = x.current()
+	if _, err := (workbookAI{shell: s, x: x}).capture(ai.ExplainFormula, "A1"); err == nil {
+		t.Fatal("explicit address exposed hidden formula")
+	}
+	if err := s.reg.Run("ai:explainFormula"); err == nil {
+		t.Fatal("command exposed hidden formula")
+	}
+	for _, item := range s.xlsAIContextItems(x, &sheet.Ref{}) {
+		if item.Label == aiOperationLabel(ai.ExplainFormula) {
+			t.Fatal("context menu exposed hidden formula")
+		}
+	}
+	if err := view.GoTo(ws, "B1"); err != nil {
+		t.Fatal(err)
+	}
+	for _, op := range []ai.Operation{ai.Formula, ai.AnalyzeRange} {
+		if op == ai.AnalyzeRange {
+			if err := view.GoTo(ws, "A1:B1"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		req, err := (workbookAI{shell: s, x: x}).capture(op, "Calculate the value")
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.openAIConversation(x.doc).draft = &aiDraft{operation: op, input: req}
+		chat := s.aiChats[x.doc]
+		s.prepareAIDraft(chat)
+		waitAIXLS(t, d, func() bool { return chat.draft.ready })
+		s.sendAI(chat)
+		waitAIXLS(t, d, func() bool { return chat.active == nil })
+		select {
+		case req := <-requests:
+			if body := req.Messages[1].Content; strings.Contains(body, "private-expression") || !strings.Contains(body, "18") {
+				t.Fatalf("request did not contain only the safe value: %q", body)
+			}
+		default:
+			t.Fatal("missing request")
+		}
+	}
+}
+
+func TestAIXLSStaleSendAndRetry(t *testing.T) {
+	d, s := xlsAIDriver(t, false)
+	requests := xlsAIService(t, s, func(int) string { return "=1" })
+	x := s.activeXLS()
+	ws, _ := x.current()
+	set := func(text string) {
+		t.Helper()
+		if err := x.mutate(sheet.SetCells{Sheet: ws.Name(), Cells: [][]sheet.Cell{xlsAITextRow(text)}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set("before")
+	s.beginAI(ai.Formula, "Write one")
+	chat := s.aiChats[x.doc]
+	s.prepareAIDraft(chat)
+	waitAIXLS(t, d, func() bool { return chat.draft.ready })
+	set("after")
+	s.sendAI(chat)
+	waitAIXLS(t, d, func() bool { return chat.draft.ready })
+	if len(requests) != 0 || !strings.Contains(chat.draft.input.sample, "after") {
+		t.Fatal("stale Send did not rebuild the preview before dispatch")
+	}
+	s.sendAI(chat)
+	waitAIXLS(t, d, func() bool { return chat.active == nil })
+	if req := (<-requests).Messages[1].Content; !strings.Contains(req, "Write one") || !strings.Contains(req, "after") || strings.Contains(req, "before") {
+		t.Fatalf("wrong request submitted: %q", req)
+	}
+	set("latest")
+	s.retryAI(chat, chat.entries[0])
+	waitAIXLS(t, d, func() bool { return chat.draft.ready })
+	if len(requests) != 0 || !strings.Contains(chat.draft.input.sample, "latest") || chat.draft.input.task.Instruction != "Write one" {
+		t.Fatal("Retry did not rebuild the preview with the original instruction")
+	}
+}
+
 func waitAIXLS(t *testing.T, d *ui.Driver, ready func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)

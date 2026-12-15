@@ -39,8 +39,9 @@ func runeWeight(r rune) int {
 // Section is a caller-supplied document boundary such as a heading, page, or
 // worksheet region. Page is the optional one-based source page.
 type Section struct {
-	Text string
-	Page int
+	Text      string
+	Page      int
+	CSVPrefix string // Metadata for an indivisible worksheet CSV record in Text.
 }
 
 // Plan is a prepared request or a sequence of requests for a single task.
@@ -101,6 +102,9 @@ func Prepare(locale string, task Task, sections []Section, contextLimit int) (Pl
 		return plan.prepareTranslation(task, sections, min(budget, reservedTokens/2))
 	}
 	full := joinSections(sections)
+	if task.Operation == AnalyzeRange {
+		full = joinCSVSections(sections)
+	}
 	request := promptRequest(plan.templates, task, full, reservedTokens)
 	if requestTokens(request) <= budget {
 		plan.requests = []Request{request}
@@ -115,6 +119,23 @@ func Prepare(locale string, task Task, sections []Section, contextLimit int) (Pl
 	default:
 		return Plan{}, ErrContextLimit
 	}
+}
+
+func joinCSVSections(sections []Section) string {
+	var out strings.Builder
+	for i, section := range sections {
+		if i == 0 || section.CSVPrefix != sections[i-1].CSVPrefix {
+			if i > 0 {
+				out.WriteByte('\n')
+			}
+			if section.CSVPrefix != "" {
+				out.WriteString(section.CSVPrefix)
+				out.WriteByte('\n')
+			}
+		}
+		out.WriteString(section.Text)
+	}
+	return out.String()
 }
 
 func requestTokens(request Request) int {
@@ -214,7 +235,43 @@ func (p Plan) prepareSummary(task Task, sections []Section, budget int) (Plan, e
 	}
 	p.summaryLimit = min(128, mergeBudget/4)
 	p.mergeFanout = mergeBudget / (p.summaryLimit + 1)
+	if task.Operation == AnalyzeRange {
+		return p.prepareCSVBatches(part, sections, weightLimit)
+	}
 	return p.prepareBatches(part, sections, weightLimit, p.summaryLimit)
+}
+
+func (p Plan) prepareCSVBatches(task Task, sections []Section, weightLimit int) (Plan, error) {
+	var batch []Section
+	var weight int
+	flush := func() {
+		if len(batch) == 0 {
+			return
+		}
+		source := joinCSVSections(batch)
+		p.requests = append(p.requests, promptRequest(p.templates, task, source, p.summaryLimit))
+		p.characters += utf8.RuneCountInString(source) + utf8.RuneCountInString(task.Context)
+		batch, weight = batch[:0], 0
+	}
+	for _, section := range sections {
+		recordWeight := tokenWeight(escapeBlocks.Replace(section.Text))
+		prefixWeight := tokenWeight(escapeBlocks.Replace(section.CSVPrefix)) + 1
+		if recordWeight+prefixWeight > weightLimit {
+			return Plan{}, ErrContextLimit
+		}
+		added := recordWeight
+		if len(batch) == 0 || batch[len(batch)-1].CSVPrefix != section.CSVPrefix {
+			added += prefixWeight + 1
+		}
+		if len(batch) > 0 && weight+added > weightLimit {
+			flush()
+			added = recordWeight + prefixWeight
+		}
+		batch = append(batch, section)
+		weight += added
+	}
+	flush()
+	return p, nil
 }
 
 func (p Plan) prepareTranslation(task Task, sections []Section, budget int) (Plan, error) {

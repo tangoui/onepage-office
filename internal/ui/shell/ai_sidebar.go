@@ -13,6 +13,7 @@ import (
 	"onepage-office/internal/core/ai"
 	"onepage-office/internal/core/i18n"
 	"onepage-office/internal/core/kind"
+	"onepage-office/internal/core/sheet"
 	"onepage-office/internal/core/store"
 	"onepage-office/internal/core/workspace"
 )
@@ -26,15 +27,17 @@ type aiFormat interface {
 }
 
 type aiInput struct {
-	task     ai.Task
-	sections []ai.Section
-	load     func(context.Context) ([]ai.Section, error)
-	sample   string
-	write    aiWriteback
-	pdf      *pdfAIInput
-	review   func(context.Context, string) (string, error)
-	notice   string
-	locale   string
+	sourceCurrent func() bool
+	recapture     func() (aiInput, error)
+	task          ai.Task
+	sections      []ai.Section
+	load          func(context.Context) ([]ai.Section, error)
+	sample        string
+	write         aiWriteback
+	review        func(context.Context, string) (string, error)
+	notice        string
+	locale        string
+	pdf           *pdfAIInput
 }
 
 type aiWriteback struct {
@@ -178,6 +181,14 @@ func (s *Shell) prepareAIDraft(chat *aiConversation) {
 			return
 		}
 	}
+	if draft.input.recapture != nil && !draft.input.sourceCurrent() {
+		fresh, err := draft.input.recapture()
+		if err != nil {
+			draft.errorKey = aiChatError(err)
+			return
+		}
+		draft.input = fresh
+	}
 	locale := i18n.Locale()
 	apply := func(input aiInput, plan ai.Plan, err error) {
 		if err != nil {
@@ -226,6 +237,9 @@ func prepareAIInput(ctx context.Context, input aiInput, locale string, budget in
 		input.load = nil
 		if len(sections) > 0 {
 			input.sample = sections[0].Text
+			if sections[0].CSVPrefix != "" {
+				input.sample = sections[0].CSVPrefix + "\n" + input.sample
+			}
 		}
 	}
 	if err := ctx.Err(); err != nil {
@@ -263,6 +277,10 @@ func (s *Shell) sendAI(chat *aiConversation) {
 	}
 	if draft.input.pdf != nil && !draft.input.pdf.valid() {
 		draft.ready, draft.errorKey = false, "ai.pdfChanged"
+		return
+	}
+	if draft.input.sourceCurrent != nil && !draft.input.sourceCurrent() {
+		s.prepareAIDraft(chat)
 		return
 	}
 	settings := s.st.Settings().AI
@@ -392,11 +410,20 @@ func runAIChat(ctx context.Context, post func(func()), chat *aiConversation, ent
 				pending.WriteString(delta)
 			})
 		}
+		stream := client.Stream
+		if entry.input.sourceCurrent != nil {
+			stream = func(ctx context.Context, req ai.Request, delta func(string)) (ai.Usage, error) {
+				if !entry.input.sourceCurrent() {
+					return ai.Usage{}, sheet.ErrAISourceChanged
+				}
+				return client.Stream(ctx, req, delta)
+			}
+		}
 		if entry.input.review == nil {
-			err = plan.Run(ctx, client.Stream, progress, receive)
+			err = plan.Run(ctx, stream, progress, receive)
 		} else {
 			var output string
-			output, reviewedValue, err = reviewAIFormula(ctx, client, plan, entry.input, progress, func() {
+			output, reviewedValue, err = reviewAIFormula(ctx, stream, client.Provider.ContextTokens, plan, entry.input, progress, func() {
 				update(func() { sent = true })
 			})
 			if err == nil {

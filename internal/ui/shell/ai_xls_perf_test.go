@@ -68,8 +68,7 @@ func TestAIXLSLargeSelection(t *testing.T) {
 		start = time.Now()
 		sections, err = xlsAIAnalysisContext(t.Context(), source, "Sheet1", []sheet.Range{rng}, true)
 		csv = append(csv, time.Since(start))
-		if err != nil || !strings.Contains(sections[0].Text, "\n500,1000,1500,sample\n") ||
-			strings.Contains(sections[0].Text, "\n501,1002,1503,sample\n") {
+		if err != nil || len(sections) != 500 || sections[499].Text != "500,500,1000,1500,sample\n" {
 			t.Fatalf("CSV sample mismatch: %v", err)
 		}
 	}

@@ -2,11 +2,58 @@ package ai
 
 import (
 	"context"
+	"encoding/csv"
+	"errors"
+	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
 
+func TestAnalyzeRangePreservesCSVRecords(t *testing.T) {
+	const budget = 2350
+	prefix := "Worksheet: Sales\nSelected range: B1:C25\nCSV:"
+	field := strings.Repeat("line, with a quote \"\"and newline\"\"\n", 10)
+	var sections []Section
+	for i := range 25 {
+		text := fmt.Sprintf("%d,\"%s\"\n", i+1, field)
+		sections = append(sections, Section{Text: text, CSVPrefix: prefix})
+	}
+	task := Task{Operation: AnalyzeRange}
+	plan, err := Prepare("en", task, sections, budget)
+	if err != nil || plan.RequestCount() < 3 {
+		t.Fatalf("want segmented analysis, got %d requests, %v", plan.RequestCount(), err)
+	}
+	var rows int
+	for _, req := range plan.requests {
+		if requestTokens(req) > budget-reservedTokens {
+			t.Fatal("request exceeds context budget")
+		}
+		_, data, ok := strings.Cut(req.Messages[1].Content, prefix+"\n")
+		if !ok {
+			t.Fatal("batch missing sheet and column context")
+		}
+		data, _, _ = strings.Cut(data, "\n</document>")
+		records, err := csv.NewReader(strings.NewReader(data)).ReadAll()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, record := range records {
+			rows++
+			if len(record) != 2 || record[0] != strconv.Itoa(rows) || record[1] != strings.ReplaceAll(field, "\"\"", "\"") {
+				t.Fatalf("wrong row %d: %q", rows, record)
+			}
+		}
+	}
+	if rows != len(sections) {
+		t.Fatalf("got %d rows, want %d", rows, len(sections))
+	}
+	sections[0].Text = strings.Repeat("x", 4000)
+	if _, err := Prepare("en", task, sections[:1], budget); !errors.Is(err, ErrContextLimit) {
+		t.Fatalf("oversized record: %v", err)
+	}
+}
 func TestPromptAndEstimate(t *testing.T) {
 	if got := EstimateTokens("中文かな한글abcdefgh"); got != 9 {
 		t.Fatalf("tokens = %d", got)

@@ -46,11 +46,19 @@ func (a workbookAI) eligible(op ai.Operation) bool {
 	case ai.ExplainFormula:
 		ws, view := a.x.current()
 		at := view.Active()
-		return ws.Cell(at.Row, at.Col).Formula != ""
+		return a.visibleFormula(ws, at) != ""
 	case ai.AnalyzeRange:
 		return true
 	}
 	return false
+}
+
+func (a workbookAI) visibleFormula(ws *sheet.Sheet, at sheet.Ref) string {
+	cell := ws.Cell(at.Row, at.Col)
+	if ws.Protected() && a.x.book.Style(cell.StyleID).FormulaHidden {
+		return ""
+	}
+	return cell.Formula
 }
 
 func (a workbookAI) canWriteCell(ws *sheet.Sheet, at sheet.Ref) bool {
@@ -69,6 +77,17 @@ func (a workbookAI) capture(op ai.Operation, arg string) (aiInput, error) {
 	book, name, at := x.book, ws.Name(), view.Active()
 	source := book.AISource()
 	input := aiInput{task: ai.Task{Operation: op}}
+	input.sourceCurrent = source.Current
+	input.recapture = func() (aiInput, error) {
+		if a.shell.ws.Active() != x.doc || x.book != book {
+			return aiInput{}, sheet.ErrAISourceChanged
+		}
+		retryArg := arg
+		if op == ai.ExplainFormula && book.ActiveSheet() != ws {
+			retryArg = ""
+		}
+		return a.capture(op, retryArg)
+	}
 	available := func() bool {
 		return a.shell.aiEnabled() && a.shell.ws.Active() == x.doc && x.book == book && !x.calculating && x.edit == nil
 	}
@@ -116,7 +135,7 @@ func (a workbookAI) capture(op ai.Operation, arg string) (aiInput, error) {
 				return aiInput{}, ai.ErrRequest
 			}
 		}
-		expression := ws.Cell(at.Row, at.Col).Formula
+		expression := a.visibleFormula(ws, at)
 		if expression == "" {
 			return aiInput{}, ai.ErrRequest
 		}
@@ -212,21 +231,37 @@ func xlsAIExplanationContext(ctx context.Context, source sheet.AISource, name st
 }
 
 func xlsAIAnalysisContext(ctx context.Context, source sheet.AISource, name string, ranges []sheet.Range, truncated bool) ([]ai.Section, error) {
-	var out strings.Builder
-	fmt.Fprintf(&out, "Worksheet: %q\n", name)
+	prefix := fmt.Sprintf("Worksheet: %q\n", name)
 	if truncated {
-		fmt.Fprintf(&out, "Selection truncated to the first %d cells in row order.\n", xlsAISelectionLimit)
+		prefix += fmt.Sprintf("Selection truncated to the first %d cells in row order.\n", xlsAISelectionLimit)
 	}
+	var sections []ai.Section
 	left := xlsAISelectionLimit
 	for _, rng := range ranges {
-		fmt.Fprintf(&out, "Selected range: %s\nCSV:\n", xlsAIAddress(rng))
-		count, err := xlsAIWriteCSV(ctx, &out, source, name, rng, left, false)
-		if err != nil {
-			return nil, err
+		metadata := prefix + fmt.Sprintf("Selected range: %s\nCSV (worksheet row number, then values from the first column of the range):", xlsAIAddress(rng))
+		top, col, bottom, right := rng.Limits()
+		width := right - col + 1
+		var out strings.Builder
+		writer := csv.NewWriter(&out)
+		for row := top; row <= bottom && left > 0; row++ {
+			n := min(width, left)
+			cells := make([]sheet.Cell, n)
+			if err := source.ReadRow(ctx, name, row, col, cells); err != nil {
+				return nil, err
+			}
+			values := make([]string, n+1)
+			values[0] = strconv.Itoa(row + 1)
+			for i, cell := range cells {
+				values[i+1] = sheetview.EditText(sheet.Cell{Value: cell.Value}, nil)
+			}
+			_ = writer.Write(values)
+			writer.Flush()
+			sections = append(sections, ai.Section{Text: out.String(), CSVPrefix: metadata})
+			out.Reset()
+			left -= n
 		}
-		left -= count
 	}
-	return []ai.Section{{Text: out.String()}}, nil
+	return sections, nil
 }
 
 func xlsAIAddress(rng sheet.Range) string {
@@ -301,12 +336,12 @@ func xlsAITextRow(text string) []sheet.Cell {
 	return []sheet.Cell{{Value: sheet.Value{Kind: sheet.String, Str: text}}}
 }
 
-func reviewAIFormula(ctx context.Context, client ai.Client, plan ai.Plan, input aiInput, progress func(int, int), sent func()) (string, string, error) {
+func reviewAIFormula(ctx context.Context, stream ai.StreamFunc, budget int, plan ai.Plan, input aiInput, progress func(int, int), sent func()) (string, string, error) {
 	const maxFormulaBytes = 8192
 	for attempt := 1; attempt <= 2; attempt++ {
 		progress(attempt, 2)
 		var response strings.Builder
-		err := plan.Run(ctx, client.Stream, nil, func(delta string) {
+		err := plan.Run(ctx, stream, nil, func(delta string) {
 			sent()
 			response.WriteString(delta[:min(len(delta), maxFormulaBytes+1-response.Len())])
 		})
@@ -328,7 +363,7 @@ func reviewAIFormula(ctx context.Context, client ai.Client, plan ai.Plan, input 
 		}
 		task := input.task
 		task.FormulaFeedback = err.Error()
-		plan, err = ai.Prepare(input.locale, task, input.sections, client.Provider.ContextTokens)
+		plan, err = ai.Prepare(input.locale, task, input.sections, budget)
 		if err != nil {
 			return "", "", err
 		}
@@ -381,7 +416,8 @@ func (s *Shell) xlsAIContextItems(x *xlsDocument, at *sheet.Ref) []widget.MenuIt
 	}
 	ws, _ := x.current()
 	items := []widget.MenuItem{{Separator: true}}
-	if at != nil && ws.Cell(at.Row, at.Col).Formula != "" {
+	format := workbookAI{shell: s, x: x}
+	if at != nil && format.visibleFormula(ws, *at) != "" {
 		items = append(items, widget.MenuItem{Label: aiOperationLabel(ai.ExplainFormula), Icon: "ai", Disabled: x.calculating,
 			Run: func() { s.beginAI(ai.ExplainFormula, sheet.FormatRef(*at)) }})
 	}
