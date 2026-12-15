@@ -11,5 +11,6 @@
   "segment": "Summarize this section concisely for inclusion in a larger summary.",
   "merge": "Combine these section summaries into one coherent summary.",
   "question": "Answer the question using the document material.",
+  "questionPages": "Cite the supporting page for each factual claim, preserving the exact [第 n 页] notation. Use only page numbers found in the supplied material. If the material cannot answer the question, say so and cite the closest relevant supplied page.",
   "formula": "Generate a formula that fulfills the user's instruction."
 }

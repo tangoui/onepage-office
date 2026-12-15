@@ -24,15 +24,17 @@ const (
 
 	summarizeSection Operation = "segment"
 	mergeSummaries   Operation = "merge"
+	questionPages    Operation = "questionPages"
 )
 
 // Task describes the operation, an optional user instruction (required for a
 // question, custom edit, formula or translation target), and reference text
 // surrounding the excerpt. The instruction is separate from document data.
 type Task struct {
-	Operation   Operation
-	Instruction string
-	Context     string
+	Operation     Operation
+	Instruction   string
+	Context       string
+	pageCitations bool
 }
 
 //go:embed prompts/*.json
@@ -60,6 +62,9 @@ var escapeBlocks = strings.NewReplacer(
 
 func promptRequest(templates map[Operation]string, task Task, source string, maxTokens int) Request {
 	user := templates[task.Operation]
+	if task.pageCitations {
+		user += "\n" + templates[questionPages]
+	}
 	if task.Instruction != "" {
 		user += "\n" + task.Instruction
 	}

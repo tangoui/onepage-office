@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -48,6 +49,8 @@ type Plan struct {
 	requests     []Request
 	templates    map[Operation]string
 	pages        []int
+	retrieved    bool
+	preview      string
 	mergeFanout  int
 	summaryLimit int
 	characters   int
@@ -63,7 +66,7 @@ func Prepare(locale string, task Task, sections []Section, contextLimit int) (Pl
 	} else {
 		plan.templates = englishPrompts()
 	}
-	if plan.templates[task.Operation] == "" || task.Operation == summarizeSection || task.Operation == mergeSummaries {
+	if plan.templates[task.Operation] == "" || task.Operation == summarizeSection || task.Operation == mergeSummaries || task.Operation == questionPages {
 		return Plan{}, ErrRequest
 	}
 	switch task.Operation {
@@ -84,6 +87,16 @@ func Prepare(locale string, task Task, sections []Section, contextLimit int) (Pl
 	})
 	if len(sections) == 0 && task.Operation != Formula && task.Operation != Continue {
 		return Plan{}, ErrRequest
+	}
+	if task.Operation == Question || task.Operation == Translate {
+		plan.pages = sourcePages(sections)
+	}
+	task.pageCitations = task.Operation == Question && len(plan.pages) > 0
+	// Translation may grow in the target language. Leave extra space
+	// for the output when the caller supplies PDF pages.
+	if task.Operation == Translate && len(plan.pages) > 0 {
+		plan.pages = nil
+		return plan.prepareTranslation(task, sections, min(budget, reservedTokens/2))
 	}
 	full := joinSections(sections)
 	request := promptRequest(plan.templates, task, full, reservedTokens)
@@ -116,9 +129,33 @@ func joinSections(sections []Section) string {
 		if i != 0 {
 			out.WriteString("\n\n")
 		}
+		if section.Page > 0 {
+			out.WriteString(pageMarker(section.Page))
+		}
 		out.WriteString(section.Text)
 	}
 	return out.String()
+}
+
+func pageMarker(page int) string { return "[第 " + strconv.Itoa(page) + " 页]\n" }
+
+func sourcePages(sections []Section) []int {
+	var pages []int
+	for _, section := range sections {
+		if section.Page > 0 {
+			pages = append(pages, section.Page)
+		}
+	}
+	slices.Sort(pages)
+	return slices.Compact(pages)
+}
+
+func sectionWeight(section Section) int {
+	weight := tokenWeight(section.Text)
+	if section.Page > 0 {
+		weight += tokenWeight(pageMarker(section.Page))
+	}
+	return weight
 }
 
 // splitSections uses a token-weight budget that leaves room for the prompt
@@ -127,8 +164,15 @@ func joinSections(sections []Section) string {
 func splitSections(sections []Section, weightLimit int) []Section {
 	var result []Section
 	for _, section := range sections {
+		markerWeight := 0
+		if section.Page > 0 {
+			markerWeight = tokenWeight(pageMarker(section.Page))
+		}
+		if weightLimit-markerWeight < 4 {
+			return nil
+		}
 		for section.Text != "" {
-			end, weight, paragraphEnd := 0, 0, 0
+			end, weight, paragraphEnd := 0, markerWeight, 0
 			for offset := 0; offset < len(section.Text); {
 				r, size := utf8.DecodeRuneInString(section.Text[offset:])
 				weight += runeWeight(r)
@@ -163,7 +207,20 @@ func (p Plan) prepareSummary(task Task, sections []Section, budget int) (Plan, e
 	}
 	p.summaryLimit = min(128, mergeBudget/4)
 	p.mergeFanout = mergeBudget / (p.summaryLimit + 1)
+	return p.prepareBatches(part, sections, weightLimit, p.summaryLimit)
+}
 
+func (p Plan) prepareTranslation(task Task, sections []Section, budget int) (Plan, error) {
+	empty := promptRequest(p.templates, task, "", 0)
+	weightLimit := (budget - requestTokens(empty)) * 40 / 11
+	return p.prepareBatches(task, sections, weightLimit, reservedTokens)
+}
+
+func (p Plan) prepareBatches(task Task, sections []Section, weightLimit, outputLimit int) (Plan, error) {
+	parts := splitSections(sections, weightLimit)
+	if len(parts) == 0 {
+		return Plan{}, ErrContextLimit
+	}
 	var batch []Section
 	var weight int
 	flush := func() {
@@ -171,12 +228,12 @@ func (p Plan) prepareSummary(task Task, sections []Section, budget int) (Plan, e
 			return
 		}
 		source := joinSections(batch)
-		p.requests = append(p.requests, promptRequest(p.templates, part, source, p.summaryLimit))
+		p.requests = append(p.requests, promptRequest(p.templates, task, source, outputLimit))
 		p.characters += utf8.RuneCountInString(source) + utf8.RuneCountInString(task.Context)
 		batch, weight = batch[:0], 0
 	}
-	for _, section := range splitSections(sections, weightLimit) {
-		n := tokenWeight(section.Text)
+	for _, section := range parts {
+		n := sectionWeight(section)
 		if len(batch) > 0 && weight+2+n > weightLimit {
 			flush()
 		}
@@ -210,7 +267,21 @@ func (p Plan) Characters() int { return p.characters }
 
 // Pages returns the unique sorted source pages for a retrieved answer. It
 // returns no page citations when the full document was used or pages are absent.
-func (p Plan) Pages() []int { return slices.Clone(p.pages) }
+func (p Plan) Pages() []int {
+	if !p.retrieved {
+		return nil
+	}
+	return p.SourcePages()
+}
+
+// SourcePages lists the pages included in a question request.
+func (p Plan) SourcePages() []int { return slices.Clone(p.pages) }
+
+// Retrieved reports whether a question used excerpts to fit the context.
+func (p Plan) Retrieved() bool { return p.retrieved }
+
+// RetrievalPreview returns the first excerpt actually selected for a question.
+func (p Plan) RetrievalPreview() string { return p.preview }
 
 // StreamFunc streams one completion. Client.Stream implements this signature.
 type StreamFunc func(context.Context, Request, func(string)) (Usage, error)
@@ -235,7 +306,30 @@ func (p Plan) Run(ctx context.Context, stream StreamFunc, progress func(current,
 		return err
 	}
 	if p.summaryLimit == 0 {
-		return send(p.requests[0], delta)
+		if len(p.requests) == 1 {
+			return send(p.requests[0], delta)
+		}
+		for i, request := range p.requests {
+			hasText := false
+			err := send(request, func(chunk string) {
+				if !hasText && strings.TrimSpace(chunk) != "" {
+					hasText = true
+					if i != 0 && delta != nil {
+						delta("\n\n")
+					}
+				}
+				if hasText && delta != nil {
+					delta(chunk)
+				}
+			})
+			if err != nil {
+				return err
+			}
+			if !hasText {
+				return ErrProtocol
+			}
+		}
+		return nil
 	}
 	summarize := func(request Request) (Section, error) {
 		var output strings.Builder

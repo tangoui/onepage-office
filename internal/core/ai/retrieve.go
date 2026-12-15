@@ -17,6 +17,9 @@ func (p Plan) prepareQuestion(task Task, sections []Section, budget int) (Plan, 
 	terms := keywords(task.Instruction)
 	type candidate struct{ position, score int }
 	parts := splitSections(sections, weightLimit)
+	if len(parts) == 0 {
+		return Plan{}, ErrContextLimit
+	}
 	ranked := make([]candidate, len(parts))
 	for i, section := range parts {
 		score := 0
@@ -34,7 +37,7 @@ func (p Plan) prepareQuestion(task Task, sections []Section, budget int) (Plan, 
 		if len(indices) > 0 && item.score == 0 {
 			break
 		}
-		cost := tokenWeight(parts[item.position].Text)
+		cost := sectionWeight(parts[item.position])
 		if len(indices) > 0 {
 			cost += 2
 		}
@@ -46,14 +49,11 @@ func (p Plan) prepareQuestion(task Task, sections []Section, budget int) (Plan, 
 	slices.Sort(indices)
 	selected := make([]Section, 0, len(indices))
 	for _, index := range indices {
-		section := parts[index]
-		selected = append(selected, section)
-		if section.Page > 0 {
-			p.pages = append(p.pages, section.Page)
-		}
+		selected = append(selected, parts[index])
 	}
-	slices.Sort(p.pages)
-	p.pages = slices.Compact(p.pages)
+	p.retrieved = true
+	p.pages = sourcePages(selected)
+	p.preview = joinSections(selected[:1])
 	source := joinSections(selected)
 	p.requests = []Request{promptRequest(p.templates, task, source, reservedTokens)}
 	p.characters = utf8.RuneCountInString(source) + utf8.RuneCountInString(task.Context)
