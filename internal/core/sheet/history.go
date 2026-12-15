@@ -63,6 +63,10 @@ func (w *Workbook) applyBatch(ops []Op) ([]Op, []Change, error) {
 	if w.history.changes != nil {
 		return nil, nil, errors.New("nested workbook edit")
 	}
+	w.modelMu.Lock()
+	defer w.modelMu.Unlock()
+	// A failed operation can also restore worksheet models.
+	w.modelVersion.Add(1)
 	var changes []Change
 	w.history.changes = &changes
 	defer func() { w.history.changes = nil }()

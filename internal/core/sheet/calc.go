@@ -70,7 +70,7 @@ func (w *Workbook) CalculationDiagnostics(ctx context.Context) (int, []Ref, erro
 }
 
 type calculation struct {
-	mu        sync.Mutex
+	mu        sync.RWMutex
 	graph     *formula.Graph
 	circular  map[Ref]bool
 	evaluated int
@@ -145,6 +145,7 @@ func (w *Workbook) RecalcSheet(ctx context.Context, name string) error {
 func (w *Workbook) recalc(ctx context.Context, dirty []Ref, scope string) error {
 	w.calc.mu.Lock()
 	defer w.calc.mu.Unlock()
+	w.modelVersion.Add(1)
 	w.calc.evaluated = 0
 	if err := ctx.Err(); err != nil {
 		return err

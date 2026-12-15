@@ -90,7 +90,11 @@ type arrayParser struct {
 
 func parseArrayFormula(expression string) *arrayNode {
 	parser := efp.ExcelParser()
-	p := arrayParser{tokens: parser.Parse("=" + replaceSpillRefs(expression))}
+	return parseArrayTokens(parser.Parse("=" + replaceSpillRefs(expression)))
+}
+
+func parseArrayTokens(tokens []efp.Token) *arrayNode {
+	p := arrayParser{tokens: tokens}
 	node := p.expression(1, 0)
 	if p.index != len(p.tokens) {
 		return nil

@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 
 	"github.com/xuri/excelize/v2"
 
@@ -28,6 +30,8 @@ type Workbook struct {
 	active          int
 	history         history
 	calc            calculation
+	modelMu         sync.RWMutex // Protects bounded background reads from edits and history restores.
+	modelVersion    atomic.Uint64
 }
 
 // NewWorkbook returns a blank workbook with one worksheet.
