@@ -3087,5 +3087,18 @@
   "ai.pdfChanged": "PDF が変更されました。リクエストを準備し直してください。",
   "ai.pdfMissingCitation": "回答には送信したページの引用が必要です。",
   "ai.pdfOCRError": "スキャンされた PDF の文字を認識できませんでした。",
-  "ai.pdfSummarize": "選択したページを要約"
+  "ai.pdfSummarize": "選択したページを要約",
+  "ai.explainFormula": "数式を説明",
+  "ai.analyzeRange": "選択範囲を分析",
+  "ai.xlsFormulaBar": "AI で数式を生成",
+  "ai.xlsFormulaInstruction": "必要な数式を一文で入力",
+  "ai.xlsFormulaRetrying": "数式の検証に失敗しました。再試行しています",
+  "ai.xlsInvalidFormula": "数式のローカル検証に失敗しました。",
+  "ai.xlsSourceChanged": "シートのデータが変更されました。リクエストを作り直してください。",
+  "ai.xlsSelectionTruncated": "選択範囲の先頭 {count} セルのみ送信します。",
+  "ai.xlsWriteFormula": "数式を書き込む",
+  "ai.xlsInsertSheet": "新しいシートに挿入",
+  "ai.xlsAnalysisSheet": "AI 分析",
+  "ai.xlsFormulaResult": "{cell} の計算結果：{value}",
+  "ai.xlsEmptyResult": "（空白）"
 }

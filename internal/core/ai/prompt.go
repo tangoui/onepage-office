@@ -11,30 +11,35 @@ import (
 type Operation string
 
 const (
-	Rewrite   Operation = "rewrite"
-	Polish    Operation = "polish"
-	Shorten   Operation = "shorten"
-	Expand    Operation = "expand"
-	Translate Operation = "translate"
-	Continue  Operation = "continue"
-	Custom    Operation = "custom"
-	Summarize Operation = "summarize"
-	Question  Operation = "question"
-	Formula   Operation = "formula"
+	Rewrite        Operation = "rewrite"
+	Polish         Operation = "polish"
+	Shorten        Operation = "shorten"
+	Expand         Operation = "expand"
+	Translate      Operation = "translate"
+	Continue       Operation = "continue"
+	Custom         Operation = "custom"
+	Summarize      Operation = "summarize"
+	Question       Operation = "question"
+	Formula        Operation = "formula"
+	ExplainFormula Operation = "explainFormula"
+	AnalyzeRange   Operation = "analyzeRange"
 
 	summarizeSection Operation = "segment"
 	mergeSummaries   Operation = "merge"
 	questionPages    Operation = "questionPages"
+	analyzeSection   Operation = "analyzeSection"
+	mergeAnalyses    Operation = "mergeAnalyses"
 )
 
 // Task describes the operation, an optional user instruction (required for a
 // question, custom edit, formula or translation target), and reference text
 // surrounding the excerpt. The instruction is separate from document data.
 type Task struct {
-	Operation     Operation
-	Instruction   string
-	Context       string
-	pageCitations bool
+	Operation       Operation
+	Instruction     string
+	Context         string
+	FormulaFeedback string
+	pageCitations   bool
 }
 
 //go:embed prompts/*.json
@@ -67,6 +72,9 @@ func promptRequest(templates map[Operation]string, task Task, source string, max
 	}
 	if task.Instruction != "" {
 		user += "\n" + task.Instruction
+	}
+	if task.Operation == Formula && task.FormulaFeedback != "" {
+		user += "\n" + templates["formulaFeedback"] + " " + task.FormulaFeedback
 	}
 	if task.Context != "" {
 		user += "\n<context>\n" + escapeBlocks.Replace(task.Context) + "\n</context>"

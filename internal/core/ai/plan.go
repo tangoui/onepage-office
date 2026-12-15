@@ -53,6 +53,7 @@ type Plan struct {
 	preview      string
 	mergeFanout  int
 	summaryLimit int
+	mergeTask    Task
 	characters   int
 }
 
@@ -66,7 +67,8 @@ func Prepare(locale string, task Task, sections []Section, contextLimit int) (Pl
 	} else {
 		plan.templates = englishPrompts()
 	}
-	if plan.templates[task.Operation] == "" || task.Operation == summarizeSection || task.Operation == mergeSummaries || task.Operation == questionPages {
+	if plan.templates[task.Operation] == "" || task.Operation == summarizeSection || task.Operation == mergeSummaries ||
+		task.Operation == questionPages || task.Operation == analyzeSection || task.Operation == mergeAnalyses {
 		return Plan{}, ErrRequest
 	}
 	switch task.Operation {
@@ -106,7 +108,7 @@ func Prepare(locale string, task Task, sections []Section, contextLimit int) (Pl
 		return plan, nil
 	}
 	switch task.Operation {
-	case Summarize:
+	case Summarize, AnalyzeRange:
 		return plan.prepareSummary(task, sections, budget)
 	case Question:
 		return plan.prepareQuestion(task, sections, budget)
@@ -198,9 +200,14 @@ func splitSections(sections []Section, weightLimit int) []Section {
 func (p Plan) prepareSummary(task Task, sections []Section, budget int) (Plan, error) {
 	part := task
 	part.Operation = summarizeSection
+	p.mergeTask = Task{Operation: mergeSummaries}
+	if task.Operation == AnalyzeRange {
+		part.Operation = analyzeSection
+		p.mergeTask.Operation = mergeAnalyses
+	}
 	empty := promptRequest(p.templates, part, "", 0)
 	weightLimit := (budget - requestTokens(empty)) * 40 / 11
-	merge := promptRequest(p.templates, Task{Operation: mergeSummaries}, "", 0)
+	merge := promptRequest(p.templates, p.mergeTask, "", 0)
 	mergeBudget := budget - requestTokens(merge)
 	if weightLimit < 4 || mergeBudget < 24 {
 		return Plan{}, ErrContextLimit
@@ -356,11 +363,10 @@ func (p Plan) Run(ctx context.Context, stream StreamFunc, progress func(current,
 		}
 		summaries = append(summaries, summary)
 	}
-	merge := Task{Operation: mergeSummaries}
 	for len(summaries) > p.mergeFanout {
 		var merged []Section
 		for batch := range slices.Chunk(summaries, p.mergeFanout) {
-			summary, err := summarize(promptRequest(p.templates, merge, joinSections(batch), p.summaryLimit))
+			summary, err := summarize(promptRequest(p.templates, p.mergeTask, joinSections(batch), p.summaryLimit))
 			if err != nil {
 				return err
 			}
@@ -368,5 +374,5 @@ func (p Plan) Run(ctx context.Context, stream StreamFunc, progress func(current,
 		}
 		summaries = merged
 	}
-	return send(promptRequest(p.templates, merge, joinSections(summaries), reservedTokens), delta)
+	return send(promptRequest(p.templates, p.mergeTask, joinSections(summaries), reservedTokens), delta)
 }

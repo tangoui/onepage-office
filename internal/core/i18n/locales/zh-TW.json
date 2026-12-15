@@ -3087,5 +3087,18 @@
   "ai.pdfChanged": "PDF 已變更，請重新準備請求。",
   "ai.pdfMissingCitation": "回答需要引用已傳送的頁碼。",
   "ai.pdfOCRError": "無法辨識掃描版 PDF 中的文字。",
-  "ai.pdfSummarize": "摘要選取的頁面"
+  "ai.pdfSummarize": "摘要選取的頁面",
+  "ai.explainFormula": "解釋公式",
+  "ai.analyzeRange": "分析選取範圍",
+  "ai.xlsFormulaBar": "AI 產生公式",
+  "ai.xlsFormulaInstruction": "用一句話描述需要的公式",
+  "ai.xlsFormulaRetrying": "公式未通過驗證，正在重試",
+  "ai.xlsInvalidFormula": "公式未通過本機驗證。",
+  "ai.xlsSourceChanged": "工作表資料已變更，請重新準備請求。",
+  "ai.xlsSelectionTruncated": "選取範圍過大，只傳送前 {count} 個儲存格。",
+  "ai.xlsWriteFormula": "寫入公式",
+  "ai.xlsInsertSheet": "插入新工作表",
+  "ai.xlsAnalysisSheet": "AI 分析",
+  "ai.xlsFormulaResult": "{cell} 計算結果：{value}",
+  "ai.xlsEmptyResult": "（空白）"
 }

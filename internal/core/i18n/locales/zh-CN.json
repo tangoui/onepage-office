@@ -3087,5 +3087,18 @@
   "ai.pdfChanged": "PDF 已更改，请重新准备请求。",
   "ai.pdfMissingCitation": "回答需要引用已发送的页码。",
   "ai.pdfOCRError": "无法识别扫描版 PDF 中的文字。",
-  "ai.pdfSummarize": "总结所选页"
+  "ai.pdfSummarize": "总结所选页",
+  "ai.explainFormula": "解释公式",
+  "ai.analyzeRange": "分析所选区域",
+  "ai.xlsFormulaBar": "AI 生成公式",
+  "ai.xlsFormulaInstruction": "用一句话描述需要的公式",
+  "ai.xlsFormulaRetrying": "公式未通过校验，正在重试",
+  "ai.xlsInvalidFormula": "公式没有通过本地校验。",
+  "ai.xlsSourceChanged": "工作表数据已变化，请重新准备请求。",
+  "ai.xlsSelectionTruncated": "选区过大，只发送前 {count} 个单元格。",
+  "ai.xlsWriteFormula": "写入公式",
+  "ai.xlsInsertSheet": "插入到新工作表",
+  "ai.xlsAnalysisSheet": "AI 分析",
+  "ai.xlsFormulaResult": "{cell} 计算结果：{value}",
+  "ai.xlsEmptyResult": "（空）"
 }

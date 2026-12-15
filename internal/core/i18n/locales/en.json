@@ -3088,5 +3088,18 @@
   "ai.pdfChanged": "The PDF changed. Prepare a new request.",
   "ai.pdfMissingCitation": "The answer needs citations to the supplied pages.",
   "ai.pdfOCRError": "Could not recognize text in the scanned PDF.",
-  "ai.pdfSummarize": "Summarize selected pages"
+  "ai.pdfSummarize": "Summarize selected pages",
+  "ai.explainFormula": "Explain formula",
+  "ai.analyzeRange": "Analyze selection",
+  "ai.xlsFormulaBar": "Generate formula with AI",
+  "ai.xlsFormulaInstruction": "Describe the formula you need",
+  "ai.xlsFormulaRetrying": "Validation failed. Retrying…",
+  "ai.xlsInvalidFormula": "The formula failed local validation.",
+  "ai.xlsSourceChanged": "The worksheet data changed. Prepare a new request.",
+  "ai.xlsSelectionTruncated": "Only the first {count} cells in the selection will be sent.",
+  "ai.xlsWriteFormula": "Write formula",
+  "ai.xlsInsertSheet": "Insert into new sheet",
+  "ai.xlsAnalysisSheet": "AI Analysis",
+  "ai.xlsFormulaResult": "Calculated value for {cell}: {value}",
+  "ai.xlsEmptyResult": "(blank)"
 }

@@ -34,7 +34,7 @@ func (s *Shell) drawAISidebar(c *ui.Context, doc *workspace.Doc, width float32) 
 				chat.markdown = false
 				c.Invalidate()
 			}
-			if !isPDF && ui.Button(c, i18n.T("ai.markdownTab")).Text().Disabled(chat.markdown).Clicked() {
+			if doc.Kind == kind.DOC && ui.Button(c, i18n.T("ai.markdownTab")).Text().Disabled(chat.markdown).Clicked() {
 				s.openMarkdownSidebar(doc)
 				c.Invalidate()
 			}
@@ -82,6 +82,10 @@ func (s *Shell) drawAISidebar(c *ui.Context, doc *workspace.Doc, width float32) 
 		}
 		ui.Row(c, func() {
 			format := s.aiFor(doc)
+			if doc.Kind == kind.XLS {
+				s.drawXLSAIActions(c, format)
+				return
+			}
 			if format != nil && format.eligible(ai.Summarize) && ui.Button(c, i18n.T("ai.summarize")).Primary().Clicked() {
 				s.beginAI(ai.Summarize, "")
 				c.Invalidate()
@@ -145,6 +149,8 @@ func (s *Shell) drawAIDraft(c *ui.Context, chat *aiConversation) {
 			key := "ai.instruction"
 			if draft.operation == ai.Question {
 				key = "ai.pdfQuestion"
+			} else if draft.operation == ai.Formula {
+				key = "ai.xlsFormulaInstruction"
 			}
 			ui.TextArea(c, &draft.instruction).Rows(3).A11yLabel(i18n.T(key)).
 				Placeholder(i18n.T(key)).Layout(layout.MinW(0)).Changed()
@@ -171,6 +177,9 @@ func (s *Shell) drawAIDraft(c *ui.Context, chat *aiConversation) {
 			}
 			if source := aiPreviewText(draft.input.sample); source != "" {
 				ui.Text(c, source).Size(12).Color(p.Ink2).Layout(layout.MinW(0))
+			}
+			if draft.input.notice != "" {
+				ui.Text(c, draft.input.notice).Size(12).Color(p.Warn).Layout(layout.MinW(0))
 			}
 			if !ai.IsLocal(draft.provider.Endpoint) && !slices.Contains(s.st.Settings().AI.TrustedIDs, draft.provider.ID) {
 				ui.Text(c, i18n.T("ai.firstSend", "host", target.Hostname())).Size(12).Color(p.Warn).Layout(layout.MinW(0))
@@ -203,6 +212,9 @@ func (s *Shell) drawAIResult(c *ui.Context, chat *aiConversation, entry *aiResul
 		label(c, title, 13, p.Ink).Weight(text.Weight(600))
 		if chat.active == entry {
 			status := i18n.T("ai.generating")
+			if entry.operation == ai.Formula && entry.current == 2 {
+				status = i18n.T("ai.xlsFormulaRetrying")
+			}
 			if entry.total > 1 && entry.current > 0 {
 				status = i18n.T("ai.segmentProgress", "current", i18n.FormatNumber(entry.current), "total", i18n.FormatNumber(entry.total))
 			}
@@ -215,6 +227,12 @@ func (s *Shell) drawAIResult(c *ui.Context, chat *aiConversation, entry *aiResul
 			} else {
 				ui.Text(c, output).Size(13).Color(p.Ink).Layout(layout.MinW(0))
 			}
+		}
+		if entry.complete && entry.operation == ai.Formula {
+			s.drawXLSAIPreview(c, entry)
+		}
+		if entry.input.notice != "" {
+			ui.Text(c, entry.input.notice).Size(12).Color(p.Warn).Layout(layout.MinW(0))
 		}
 		if entry.errorKey != "" {
 			ui.Text(c, i18n.T(entry.errorKey)).Size(12).Color(p.Warn).Layout(layout.MinW(0))
@@ -233,12 +251,16 @@ func (s *Shell) drawAIResult(c *ui.Context, chat *aiConversation, entry *aiResul
 					}
 				}
 				if entry.input.pdf == nil {
-					action("ai.replace", write.replace)
+					if !isWorkbookAIOperation(entry.operation) {
+						action("ai.replace", write.replace)
+					}
 					insert := write.insertLabel
 					if insert == "" {
 						insert = "ai.insert"
 					}
-					action(insert, write.insert)
+					if write.insert != nil || !isWorkbookAIOperation(entry.operation) {
+						action(insert, write.insert)
+					}
 				}
 				if ui.Button(c, i18n.T("ai.copy")).Text().Small().Disabled(output == "").Clicked() {
 					c.Window().WriteClipboard(output)

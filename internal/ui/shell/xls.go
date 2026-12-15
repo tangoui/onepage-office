@@ -316,41 +316,52 @@ func (s *Shell) drawSheet(c *ui.Context, d *workspace.Doc) {
 	x.calcPost = s.pdf.post
 	s.xlsEditCommands(c, x)
 	ui.ConfigProvider(c).Dark(s.palette().Panel.R < 100).PrimaryColor(s.palette().XLS).Body(func() {
-		ui.Key(c, d.ID, func() {
-			x.warmXLSEditor(c)
-			if x.pendingFormula != "" {
-				value := x.pendingFormula
-				x.pendingFormula = ""
-				s.beginXLSEdit(c, x, &value, false)
-			}
-			s.drawXLSFind(c, x)
-			s.drawXLSSpeech(c, x)
-			if !x.hideFormulaBar {
-				s.drawXLSFormulaBar(c, x)
-			}
-			s.drawXLSGrid(c, x)
-			s.drawXLSTabs(c, x)
-			s.drawXLSFunctions(c, x)
-			s.drawXLSPaste(c, x)
-			s.drawXLSSeries(c, x)
-			s.drawXLSFormat(c, x)
-			s.drawXLSSort(c, x)
-			s.drawXLSFilter(c, x)
-			s.drawXLSConditions(c, x)
-			s.drawXLSSize(c, x)
-			s.drawXLSStructure(c, x)
-			s.drawXLSAdvanced(c, x)
-			s.drawXLSProofingLanguage(c, x)
-			s.drawXLSReadingColor(c, x)
-			s.drawXLSTableBatch(c, x)
-			s.drawXLSOutlineSettings(c, x)
-			s.drawXLSChartDialog(c, x)
-			s.drawXLSObjectDialog(c, x)
-			s.drawXLSShapeGallery(c, x)
-			s.drawXLSProtection(c, x)
-			s.drawXLSTextColumns(c, x)
-			s.drawXLSTrace(c, x)
-		})
+		if width := s.aiSidebarWidth(c, d); width > 0 {
+			ui.Row(c, func() {
+				ui.Column(c, func() { s.drawXLSBody(c, x) }, layout.Grow(1), layout.MinW(0), layout.MinH(0))
+				s.drawAISidebar(c, d, width)
+			}, layout.Grow(1), layout.MinH(0))
+			return
+		}
+		s.drawXLSBody(c, x)
+	})
+}
+
+func (s *Shell) drawXLSBody(c *ui.Context, x *xlsDocument) {
+	ui.Key(c, x.doc.ID, func() {
+		x.warmXLSEditor(c)
+		if x.pendingFormula != "" {
+			value := x.pendingFormula
+			x.pendingFormula = ""
+			s.beginXLSEdit(c, x, &value, false)
+		}
+		s.drawXLSFind(c, x)
+		s.drawXLSSpeech(c, x)
+		if !x.hideFormulaBar {
+			s.drawXLSFormulaBar(c, x)
+		}
+		s.drawXLSGrid(c, x)
+		s.drawXLSTabs(c, x)
+		s.drawXLSFunctions(c, x)
+		s.drawXLSPaste(c, x)
+		s.drawXLSSeries(c, x)
+		s.drawXLSFormat(c, x)
+		s.drawXLSSort(c, x)
+		s.drawXLSFilter(c, x)
+		s.drawXLSConditions(c, x)
+		s.drawXLSSize(c, x)
+		s.drawXLSStructure(c, x)
+		s.drawXLSAdvanced(c, x)
+		s.drawXLSProofingLanguage(c, x)
+		s.drawXLSReadingColor(c, x)
+		s.drawXLSTableBatch(c, x)
+		s.drawXLSOutlineSettings(c, x)
+		s.drawXLSChartDialog(c, x)
+		s.drawXLSObjectDialog(c, x)
+		s.drawXLSShapeGallery(c, x)
+		s.drawXLSProtection(c, x)
+		s.drawXLSTextColumns(c, x)
+		s.drawXLSTrace(c, x)
 	})
 }
 
@@ -414,6 +425,7 @@ func (s *Shell) drawXLSFormulaBar(c *ui.Context, x *xlsDocument) {
 			ui.Div(c, layout.Size(1, 22)).Bg(p.Line)
 		}, layout.Gap(1), layout.PadVH(0, 4), layout.Middle())
 		s.drawXLSFormulaField(c, x, ws, view)
+		s.drawXLSAIFormulaButton(c, x)
 	}, layout.H(34), layout.Shrink(0), layout.Middle(), layout.Gap(6), layout.PadVH(0, 8)).
 		Bg(p.Panel).PaintOver(func(l *paint.List, r geom.Rect) {
 		l.Fill(geom.R(r.X, r.Bottom()-1, r.W, 1), geom.Rad(0), p.Line)

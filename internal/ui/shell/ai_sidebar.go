@@ -32,12 +32,16 @@ type aiInput struct {
 	sample   string
 	write    aiWriteback
 	pdf      *pdfAIInput
+	review   func(context.Context, string) (string, error)
+	notice   string
+	locale   string
 }
 
 type aiWriteback struct {
 	valid           func() bool
 	replace, insert func(string) bool
 	insertLabel     string
+	target          string
 }
 
 type aiConversation struct {
@@ -77,6 +81,7 @@ type aiResult struct {
 	complete       bool
 	written        bool
 	pages          []int
+	preview        string
 }
 
 func (s *Shell) aiEnabled() bool { return !s.st.Policy().DisableAI }
@@ -93,6 +98,10 @@ func (s *Shell) aiFor(doc *workspace.Doc) aiFormat {
 	case kind.PDF:
 		if view, ok := doc.Payload.(*pdfDocument); ok && view.Session != nil && !view.closed && len(view.Sizes) > 0 {
 			return pdfAI{shell: s, doc: doc, view: view}
+		}
+	case kind.XLS:
+		if x, ok := doc.Payload.(*xlsDocument); ok && x.book != nil && !doc.PartialContent {
+			return workbookAI{shell: s, x: x}
 		}
 	}
 	return nil
@@ -128,7 +137,8 @@ func (s *Shell) closeAIConversation(doc *workspace.Doc) {
 func (s *Shell) beginAI(operation ai.Operation, arg string) {
 	doc := s.ws.Active()
 	format := s.aiFor(doc)
-	if format == nil || operation != "" && !format.eligible(operation) {
+	fromCellMenu := operation == ai.ExplainFormula && arg != ""
+	if format == nil || operation != "" && !fromCellMenu && !format.eligible(operation) {
 		return
 	}
 	chat := s.openAIConversation(doc)
@@ -145,7 +155,7 @@ func (s *Shell) beginAI(operation ai.Operation, arg string) {
 }
 
 func aiNeedsInstruction(operation ai.Operation) bool {
-	return operation == ai.Custom || operation == ai.Question
+	return operation == ai.Custom || operation == ai.Question || operation == ai.Formula
 }
 
 func (s *Shell) prepareAIDraft(chat *aiConversation) {
@@ -206,6 +216,7 @@ func (s *Shell) prepareAIDraft(chat *aiConversation) {
 }
 
 func prepareAIInput(ctx context.Context, input aiInput, locale string, budget int) (aiInput, ai.Plan, error) {
+	input.locale = locale
 	if input.load != nil {
 		sections, err := input.load(ctx)
 		if err != nil {
@@ -314,7 +325,8 @@ func runAIChat(ctx context.Context, post func(func()), chat *aiConversation, ent
 	var scheduled bool
 	var current int
 	var sent, done, hasOutput bool
-	var failure string
+	var failure, preview string
+	var reviewedValue string
 	var answer strings.Builder
 	citePDF := entry.input.pdf != nil && entry.operation == ai.Question
 	pages := plan.Pages()
@@ -337,7 +349,7 @@ func runAIChat(ctx context.Context, post func(func()), chat *aiConversation, ent
 		}
 		post(func() {
 			mu.Lock()
-			output, step, finished, errorKey, dispatched := pending.String(), current, done, failure, sent
+			output, step, finished, errorKey, dispatched, value := pending.String(), current, done, failure, sent, preview
 			pending.Reset()
 			scheduled = false
 			mu.Unlock()
@@ -351,6 +363,7 @@ func runAIChat(ctx context.Context, post func(func()), chat *aiConversation, ent
 			entry.current = step
 			if finished {
 				entry.complete, entry.errorKey = errorKey == "", errorKey
+				entry.preview = value
 				chat.cancel()
 				chat.active, chat.cancel = nil, nil
 			}
@@ -366,9 +379,10 @@ func runAIChat(ctx context.Context, post func(func()), chat *aiConversation, ent
 				}
 			}})
 		}
-		err = plan.Run(ctx, client.Stream, func(step, _ int) {
+		progress := func(step, _ int) {
 			update(func() { current = step })
-		}, func(delta string) {
+		}
+		receive := func(delta string) {
 			if citePDF {
 				answer.WriteString(delta)
 			}
@@ -377,7 +391,18 @@ func runAIChat(ctx context.Context, post func(func()), chat *aiConversation, ent
 				sent = true
 				pending.WriteString(delta)
 			})
-		})
+		}
+		if entry.input.review == nil {
+			err = plan.Run(ctx, client.Stream, progress, receive)
+		} else {
+			var output string
+			output, reviewedValue, err = reviewAIFormula(ctx, client, plan, entry.input, progress, func() {
+				update(func() { sent = true })
+			})
+			if err == nil {
+				receive(output)
+			}
+		}
 		if err == nil && !hasOutput {
 			err = ai.ErrProtocol
 		}
@@ -393,6 +418,7 @@ func runAIChat(ctx context.Context, post func(func()), chat *aiConversation, ent
 	update(func() {
 		done = true
 		if err == nil {
+			preview = reviewedValue
 			pending.WriteString(citation)
 		}
 		failure = resultError
@@ -400,6 +426,9 @@ func runAIChat(ctx context.Context, post func(func()), chat *aiConversation, ent
 }
 
 func aiChatError(err error) string {
+	if key := workbookAIError(err); key != "" {
+		return key
+	}
 	switch {
 	case errors.Is(err, errAIPDFChanged):
 		return "ai.pdfChanged"

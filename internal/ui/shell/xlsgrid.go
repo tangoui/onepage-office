@@ -134,7 +134,11 @@ func (s *Shell) drawXLSGridBody(c *ui.Context, x *xlsDocument) {
 			view.Select(ws, row, col, area, false, false)
 			x.updateSelection()
 		}
-		s.xlsGridMenu(c, x, pos)
+		var cell *sheet.Ref
+		if area == sheetview.Cell {
+			cell = &sheet.Ref{Row: row, Col: col}
+		}
+		s.xlsGridMenu(c, x, pos, cell)
 	}
 	box.Paint(func(l *paint.List, bounds geom.Rect) {
 		view.grid = view.Layout(ws, bounds.Size(), zoom).WithFillHandle(view.Primary())

@@ -527,7 +527,7 @@ func (x *xlsDocument) fillSelected(direction sheet.Dir) error {
 	return x.fillWith(source, direction, count, sheet.FillCopies)
 }
 
-func (s *Shell) xlsGridMenu(c *ui.Context, x *xlsDocument, at geom.Point) {
+func (s *Shell) xlsGridMenu(c *ui.Context, x *xlsDocument, at geom.Point, cell *sheet.Ref) {
 	items := []widget.MenuItem{
 		{Label: i18n.T("ribbon.toolbar.cut"), Icon: "cut", Shortcut: "⌘X", Run: func() { s.copyXLS(c, x, true) }},
 		{Label: i18n.T("ribbon.toolbar.copy"), Icon: "copy", Shortcut: "⌘C", Run: func() { s.copyXLS(c, x, false) }},
@@ -538,5 +538,6 @@ func (s *Shell) xlsGridMenu(c *ui.Context, x *xlsDocument, at geom.Point) {
 		{Label: i18n.T("sheet.menus.clearContents"), Run: func() { xlsToast(x.deleteValues()) }},
 		{Label: i18n.T("sheet.menus.formatCells"), Icon: "grid", Run: func() { x.openFormat(0) }},
 	}
+	items = append(items, s.xlsAIContextItems(x, cell)...)
 	widget.OpenMenu(c, "xls-grid-menu", s.xlsObjectCellMenu(x, x.xlsValidationChoicesMenu(items)), at)
 }

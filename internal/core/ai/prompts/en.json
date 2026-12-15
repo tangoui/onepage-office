@@ -12,5 +12,10 @@
   "merge": "Combine these section summaries into one coherent summary.",
   "question": "Answer the question using the document material.",
   "questionPages": "Cite the supporting page for each factual claim, preserving the exact [第 n 页] notation. Use only page numbers found in the supplied material. If the material cannot answer the question, say so and cite the closest relevant supplied page.",
-  "formula": "Generate a formula that fulfills the user's instruction."
+  "formula": "Generate a formula that fulfills the user's instruction. Start with =. Use local A1 references and built-in calculation functions. Avoid referencing the target cell.",
+  "formulaFeedback": "The previous formula failed validation. Correct it using this error:",
+  "explainFormula": "Explain what the spreadsheet formula does, using the provided reference values. State when a referenced value is unavailable.",
+  "analyzeRange": "Analyze the supplied spreadsheet CSV. Describe relevant patterns and anomalies. Ground conclusions in the supplied cells and qualify findings if the selection was truncated.",
+  "analyzeSection": "Analyze this portion of the spreadsheet CSV and summarize evidence for the final analysis. Keep any counts or patterns scoped to the data shown.",
+  "mergeAnalyses": "Combine these spreadsheet analyses. Preserve relevant evidence, identify recurring patterns, and qualify conclusions about partial data."
 }

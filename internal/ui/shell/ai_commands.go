@@ -48,6 +48,7 @@ func (s *Shell) registerAICommands(add func(command.Command)) {
 			return format != nil && format.eligible(ai.Question)
 		},
 		Run: func(string) { s.beginAI(ai.Question, "") }})
+	s.registerXLSAICommands(add)
 	add(command.Command{ID: "ai", Label: i18n.T("ribbon.toolbar.markdownForAi"), Keywords: "Markdown ai:markdown",
 		Enabled: s.aiEnabled, Run: func(string) { s.openAI() }})
 }
@@ -63,6 +64,9 @@ func (s *Shell) aiRibbon(doc *workspace.Doc) []ribbon.Item {
 			ribbon.B(pdfAIOperationLabel(ai.Summarize), "ai", "ai:summarize"),
 			ribbon.B(aiOperationLabel(ai.Question), "ai", "ai:question"), more}
 	}
+	if doc.Kind == kind.XLS {
+		return []ribbon.Item{ribbon.Sep(), workbookAIRibbonButton(ai.Formula), workbookAIRibbonButton(ai.AnalyzeRange), more}
+	}
 	return []ribbon.Item{ribbon.Sep(),
 		ribbon.B(aiOperationLabel(ai.Polish), "ai", "ai:polish"),
 		ribbon.B(aiOperationLabel(ai.Summarize), "ai", "ai:summarize"), more}
@@ -70,11 +74,14 @@ func (s *Shell) aiRibbon(doc *workspace.Doc) []ribbon.Item {
 
 func (s *Shell) openAIOverflow(c *ui.Context, bounds geom.Rect) {
 	items := []widget.MenuItem{{Label: i18n.T("ai.assistant"), Icon: "ai", Run: func() { s.beginAI("", "") }}}
-	operations := wordAIOperations
-	if s.ws.Active().Kind == kind.PDF {
-		operations = []ai.Operation{ai.Translate}
+	switch s.ws.Active().Kind {
+	case kind.XLS:
+		items = append(items, s.workbookAIMenu(ai.ExplainFormula)...)
+	case kind.PDF:
+		items = append(items, s.wordAIMenu([]ai.Operation{ai.Translate})...)
+	default:
+		items = append(items, s.wordAIMenu(wordAIOperations)...)
 	}
-	items = append(items, s.wordAIMenu(operations)...)
 	widget.OpenMenu(c, i18n.T("ai.tab"), items, geom.Pt(bounds.X, bounds.Bottom()))
 }
 

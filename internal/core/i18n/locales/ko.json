@@ -3087,5 +3087,18 @@
   "ai.pdfChanged": "PDF가 변경되었습니다. 요청을 다시 준비하세요.",
   "ai.pdfMissingCitation": "답변에는 전송된 페이지를 인용해야 합니다.",
   "ai.pdfOCRError": "스캔된 PDF의 텍스트를 인식할 수 없습니다.",
-  "ai.pdfSummarize": "선택한 페이지 요약"
+  "ai.pdfSummarize": "선택한 페이지 요약",
+  "ai.explainFormula": "수식 설명",
+  "ai.analyzeRange": "선택 범위 분석",
+  "ai.xlsFormulaBar": "AI로 수식 생성",
+  "ai.xlsFormulaInstruction": "필요한 수식을 한 문장으로 설명하세요",
+  "ai.xlsFormulaRetrying": "수식 검증에 실패하여 다시 시도 중입니다",
+  "ai.xlsInvalidFormula": "수식이 로컬 검증을 통과하지 못했습니다.",
+  "ai.xlsSourceChanged": "워크시트 데이터가 변경되었습니다. 요청을 다시 준비하세요.",
+  "ai.xlsSelectionTruncated": "선택 범위의 처음 {count}개 셀만 전송합니다.",
+  "ai.xlsWriteFormula": "수식 쓰기",
+  "ai.xlsInsertSheet": "새 시트에 삽입",
+  "ai.xlsAnalysisSheet": "AI 분석",
+  "ai.xlsFormulaResult": "{cell} 계산 결과: {value}",
+  "ai.xlsEmptyResult": "(빈 값)"
 }
