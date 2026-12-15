@@ -18,15 +18,17 @@ import (
 )
 
 // aiFormat binds the shared sidebar to the active document. Capture runs on
-// the UI thread and returns immutable source text and optional write actions.
+// the UI thread and returns source text or a loader that owns its captured
+// inputs. Only the UI thread may invoke the write actions.
 type aiFormat interface {
 	eligible(ai.Operation) bool
-	capture(context.Context, ai.Operation, string) (aiInput, error)
+	capture(ai.Operation, string) (aiInput, error)
 }
 
 type aiInput struct {
 	task     ai.Task
 	sections []ai.Section
+	load     func(context.Context) ([]ai.Section, error)
 	sample   string
 	write    aiWriteback
 }
@@ -51,15 +53,16 @@ type aiConversation struct {
 }
 
 type aiDraft struct {
-	format      aiFormat
-	operation   ai.Operation
-	instruction string
-	input       aiInput
-	provider    ai.Provider
-	plan        ai.Plan
-	ready       bool
-	trust       bool
-	errorKey    string
+	prepareCancel context.CancelFunc
+	format        aiFormat
+	operation     ai.Operation
+	instruction   string
+	input         aiInput
+	provider      ai.Provider
+	plan          ai.Plan
+	ready         bool
+	trust         bool
+	errorKey      string
 }
 
 type aiResult struct {
@@ -104,6 +107,7 @@ func (s *Shell) openAIConversation(doc *workspace.Doc) *aiConversation {
 func (s *Shell) closeAIConversation(doc *workspace.Doc) {
 	if chat := s.aiChats[doc]; chat != nil {
 		chat.stop()
+		chat.discardDraft()
 		if view := chat.markdownView; view != nil && view.cancel != nil {
 			view.cancel()
 		}
@@ -125,14 +129,19 @@ func (s *Shell) beginAI(operation ai.Operation, arg string) {
 	if operation == "" || chat.active != nil {
 		return
 	}
+	chat.discardDraft()
 	chat.draft = &aiDraft{format: format, operation: operation, instruction: arg}
 	if operation != ai.Custom {
-		s.prepareAIDraft(chat.draft)
+		s.prepareAIDraft(chat)
 	}
 	chat.scrollEnd = true
 }
 
-func (s *Shell) prepareAIDraft(draft *aiDraft) {
+func (s *Shell) prepareAIDraft(chat *aiConversation) {
+	draft := chat.draft
+	if draft.prepareCancel != nil {
+		return
+	}
 	draft.ready, draft.errorKey, draft.trust = false, "", false
 	provider := aiDefaultProvider(s.st.Settings().AI)
 	endpoint, err := ai.NormalizeEndpoint(provider.Endpoint)
@@ -142,26 +151,79 @@ func (s *Shell) prepareAIDraft(draft *aiDraft) {
 	draft.provider = provider
 	draft.provider.Endpoint = endpoint
 	if draft.input.task.Operation == "" {
-		draft.input, err = draft.format.capture(context.Background(), draft.operation, draft.instruction)
+		draft.input, err = draft.format.capture(draft.operation, draft.instruction)
 		if err != nil {
 			draft.errorKey = aiChatError(err)
 			return
 		}
 	}
-	draft.plan, err = ai.Prepare(i18n.Locale(), draft.input.task, draft.input.sections, provider.ContextTokens)
-	if err != nil {
-		draft.errorKey = aiChatError(err)
+	locale := i18n.Locale()
+	apply := func(input aiInput, plan ai.Plan, err error) {
+		if err != nil {
+			draft.errorKey = aiChatError(err)
+			return
+		}
+		draft.input, draft.plan, draft.ready = input, plan, true
+	}
+	input := draft.input
+	if input.load != nil && s.pdf.post != nil {
+		parent := s.aiServices.window
+		if parent == nil {
+			parent = context.Background()
+		}
+		ctx, cancel := context.WithCancel(parent)
+		draft.prepareCancel = cancel
+		post := s.pdf.post
+		go func() {
+			input, plan, err := prepareAIInput(ctx, input, locale, provider.ContextTokens)
+			post(func() {
+				if chat.draft != draft || ctx.Err() != nil {
+					return
+				}
+				cancel()
+				draft.prepareCancel = nil
+				apply(input, plan, err)
+			})
+		}()
 		return
 	}
-	draft.ready = true
+	input, plan, err := prepareAIInput(context.Background(), input, locale, provider.ContextTokens)
+	apply(input, plan, err)
+}
+
+func prepareAIInput(ctx context.Context, input aiInput, locale string, budget int) (aiInput, ai.Plan, error) {
+	if input.load != nil {
+		sections, err := input.load(ctx)
+		if err != nil {
+			return input, ai.Plan{}, err
+		}
+		input.sections = sections
+		input.load = nil
+		if len(sections) > 0 {
+			input.sample = sections[0].Text
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return input, ai.Plan{}, err
+	}
+	plan, err := ai.Prepare(locale, input.task, input.sections, budget)
+	return input, plan, err
+}
+
+func (chat *aiConversation) discardDraft() {
+	if chat.draft != nil && chat.draft.prepareCancel != nil {
+		chat.draft.prepareCancel()
+	}
+	chat.draft = nil
 }
 
 func (s *Shell) retryAI(chat *aiConversation, result *aiResult) {
 	if chat.active != nil {
 		return
 	}
+	chat.discardDraft()
 	chat.draft = &aiDraft{operation: result.operation, input: result.input}
-	s.prepareAIDraft(chat.draft)
+	s.prepareAIDraft(chat)
 	chat.scrollEnd = true
 }
 
@@ -177,7 +239,7 @@ func (s *Shell) sendAI(chat *aiConversation) {
 		current.Endpoint = endpoint
 	}
 	if current != draft.provider {
-		s.prepareAIDraft(draft)
+		s.prepareAIDraft(chat)
 		return
 	}
 	remote := !ai.IsLocal(current.Endpoint)

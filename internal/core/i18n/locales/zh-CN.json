@@ -3058,6 +3058,7 @@
   "ai.send": "发送",
   "ai.sentTo": "已发送到 {host}",
   "ai.stop": "停止",
+  "ai.preparing": "正在准备内容…",
   "ai.generating": "生成中…",
   "ai.segmentProgress": "正在发送第 {current} 段，共 {total} 段",
   "ai.replace": "替换",

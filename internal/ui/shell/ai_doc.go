@@ -34,7 +34,7 @@ func (w wordAI) eligible(op ai.Operation) bool {
 	return op == ai.Continue || op == ai.Custom || !e.Selection.Empty()
 }
 
-func (w wordAI) capture(ctx context.Context, op ai.Operation, arg string) (aiInput, error) {
+func (w wordAI) capture(op ai.Operation, arg string) (aiInput, error) {
 	e := w.view.editor
 	selection := e.Selection
 	_, end := selection.Ordered()
@@ -71,12 +71,17 @@ func (w wordAI) capture(ctx context.Context, op ai.Operation, arg string) (aiInp
 		input.sections = []ai.Section{{Text: e.TextInRange(selection)}}
 		input.write.replace, input.write.insert = apply(selection, "", ""), apply(insert, prefix, "")
 	case ai.Summarize:
-		sections, err := markdown.WordSections(ctx, e.Document, markdown.Options{OmitImages: true})
-		if err != nil {
-			return aiInput{}, err
-		}
-		for _, section := range sections {
-			input.sections = append(input.sections, ai.Section{Text: section})
+		convert := markdown.SnapshotWordSections(e.Document, markdown.Options{OmitImages: true})
+		input.load = func(ctx context.Context) ([]ai.Section, error) {
+			sections, err := convert(ctx)
+			if err != nil {
+				return nil, err
+			}
+			result := make([]ai.Section, len(sections))
+			for i, section := range sections {
+				result[i] = ai.Section{Text: section}
+			}
+			return result, nil
 		}
 		input.write.insert = func(text string) bool {
 			if !input.write.valid() || !e.InsertTextAtStart(revision, text) {

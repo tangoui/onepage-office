@@ -3058,6 +3058,7 @@
   "ai.send": "送信",
   "ai.sentTo": "{host} に送信済み",
   "ai.stop": "停止",
+  "ai.preparing": "内容を準備中…",
   "ai.generating": "生成中…",
   "ai.segmentProgress": "送信中 {current} / {total}",
   "ai.replace": "置換",

@@ -105,11 +105,22 @@ func (s *Shell) drawAIDraft(c *ui.Context, chat *aiConversation) {
 	draft := chat.draft
 	p := s.palette()
 	ui.Div(c, layout.H(1)).Bg(p.Line)
+
 	if !s.drawAISetup(c) {
 		return
 	}
 	if !draft.ready && draft.errorKey == "" && (draft.operation != ai.Custom || draft.input.task.Operation != "") {
-		s.prepareAIDraft(draft)
+		s.prepareAIDraft(chat)
+	}
+	if draft.prepareCancel != nil {
+		ui.Row(c, func() {
+			label(c, i18n.T("ai.preparing"), 12, p.Ink2)
+			if ui.Button(c, i18n.T("ai.stop")).Clicked() {
+				chat.discardDraft()
+				c.Invalidate()
+			}
+		}, layout.Pad(12), layout.Gap(8), layout.Middle())
+		return
 	}
 	ui.Column(c, func() {
 		label(c, aiOperationLabel(draft.operation), 13, p.Ink).Weight(text.Weight(600))
@@ -117,7 +128,7 @@ func (s *Shell) drawAIDraft(c *ui.Context, chat *aiConversation) {
 			ui.TextArea(c, &draft.instruction).Rows(3).A11yLabel(i18n.T("ai.instruction")).
 				Placeholder(i18n.T("ai.instruction")).Layout(layout.MinW(0)).Changed()
 			if ui.Button(c, i18n.T("ai.preview")).Disabled(strings.TrimSpace(draft.instruction) == "").Clicked() {
-				s.prepareAIDraft(draft)
+				s.prepareAIDraft(chat)
 				c.Invalidate()
 			}
 		}
@@ -148,7 +159,7 @@ func (s *Shell) drawAIDraft(c *ui.Context, chat *aiConversation) {
 				c.Invalidate()
 			}
 			if ui.Button(c, i18n.T("ai.cancel")).Text().Clicked() {
-				chat.draft = nil
+				chat.discardDraft()
 				c.Invalidate()
 			}
 		}, layout.Gap(5))
