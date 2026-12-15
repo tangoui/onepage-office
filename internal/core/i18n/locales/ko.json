@@ -3078,5 +3078,14 @@
   "ai.language.korean": "한국어",
   "ai.language.french": "프랑스어",
   "ai.language.german": "독일어",
-  "ai.language.spanish": "스페인어"
+  "ai.language.spanish": "스페인어",
+  "ai.pdfQuestion": "문서에 대해 질문",
+  "ai.pdfOCR": "먼저 텍스트를 인식합니다.",
+  "ai.pdfRetrieved": "문서가 모델의 컨텍스트 한도를 초과하여 관련 발췌문만 전송합니다.",
+  "ai.pdfExport": "DOCX 내보내기",
+  "ai.pdfExportError": "AI 결과를 내보낼 수 없습니다.",
+  "ai.pdfChanged": "PDF가 변경되었습니다. 요청을 다시 준비하세요.",
+  "ai.pdfMissingCitation": "답변에는 전송된 페이지를 인용해야 합니다.",
+  "ai.pdfOCRError": "스캔된 PDF의 텍스트를 인식할 수 없습니다.",
+  "ai.pdfSummarize": "선택한 페이지 요약"
 }

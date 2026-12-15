@@ -472,6 +472,12 @@ func (s *Shell) drawPDF(c *ui.Context, doc *workspace.Doc, view *pdfDocument) {
 	view.annotationFieldFocused = false
 	p := s.palette()
 	left, right, _ := s.paperGeometry(c.Size().W, doc.Kind)
+	sidebar := s.aiSidebarWidth(c, doc)
+	width := c.Size().W
+	if sidebar > 0 {
+		width -= sidebar + 1
+		right = 0
+	}
 	height := c.Size().H - theme.TabBarHeight - theme.MenuBarHeight - theme.StatusBarHeight
 	if !s.collapsed {
 		height -= theme.RibbonHeight
@@ -487,11 +493,14 @@ func (s *Shell) drawPDF(c *ui.Context, doc *workspace.Doc, view *pdfDocument) {
 				s.drawPDFOriginalTextBar(c, view)
 			}
 			ui.StackBox(c, func() {
-				s.drawPDFDesk(c, view, c.Size().W-left-right, deskHeight, doc.Zoom, view.Dual)
+				s.drawPDFDesk(c, view, width-left-right, deskHeight, doc.Zoom, view.Dual)
 			}, layout.Grow(1), layout.MinW(0), layout.MinH(0))
 		}, layout.Grow(1), layout.MinW(0), layout.MinH(0))
 		if right > 0 {
 			s.drawPDFProperties(c, view, right)
+		}
+		if sidebar > 0 {
+			s.drawAISidebar(c, doc, sidebar)
 		}
 	}, layout.Grow(1), layout.MinH(0)).Bg(p.Panel)
 	s.drawPDFAnnotDialog(c, view)

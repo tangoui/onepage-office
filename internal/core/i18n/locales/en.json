@@ -3079,5 +3079,14 @@
   "ai.language.korean": "Korean",
   "ai.language.french": "French",
   "ai.language.german": "German",
-  "ai.language.spanish": "Spanish"
+  "ai.language.spanish": "Spanish",
+  "ai.pdfQuestion": "Ask about the document",
+  "ai.pdfOCR": "Text will be recognized first.",
+  "ai.pdfRetrieved": "Only relevant excerpts will be sent because the document exceeds the model’s context limit.",
+  "ai.pdfExport": "Export DOCX",
+  "ai.pdfExportError": "Could not export the AI result.",
+  "ai.pdfChanged": "The PDF changed. Prepare a new request.",
+  "ai.pdfMissingCitation": "The answer needs citations to the supplied pages.",
+  "ai.pdfOCRError": "Could not recognize text in the scanned PDF.",
+  "ai.pdfSummarize": "Summarize selected pages"
 }

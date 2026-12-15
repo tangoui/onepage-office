@@ -31,6 +31,7 @@ type aiInput struct {
 	load     func(context.Context) ([]ai.Section, error)
 	sample   string
 	write    aiWriteback
+	pdf      *pdfAIInput
 }
 
 type aiWriteback struct {
@@ -50,6 +51,7 @@ type aiConversation struct {
 	cancel       context.CancelFunc
 	host         string
 	scrollEnd    bool
+	question     string
 }
 
 type aiDraft struct {
@@ -74,6 +76,7 @@ type aiResult struct {
 	current, total int
 	complete       bool
 	written        bool
+	pages          []int
 }
 
 func (s *Shell) aiEnabled() bool { return !s.st.Policy().DisableAI }
@@ -86,6 +89,10 @@ func (s *Shell) aiFor(doc *workspace.Doc) aiFormat {
 	case kind.DOC:
 		if view := s.activeDocument(); view != nil && view.editor != nil && !doc.PartialContent {
 			return wordAI{shell: s, doc: doc, view: view}
+		}
+	case kind.PDF:
+		if view, ok := doc.Payload.(*pdfDocument); ok && view.Session != nil && !view.closed && len(view.Sizes) > 0 {
+			return pdfAI{shell: s, doc: doc, view: view}
 		}
 	}
 	return nil
@@ -131,10 +138,14 @@ func (s *Shell) beginAI(operation ai.Operation, arg string) {
 	}
 	chat.discardDraft()
 	chat.draft = &aiDraft{format: format, operation: operation, instruction: arg}
-	if operation != ai.Custom {
+	if !aiNeedsInstruction(operation) || strings.TrimSpace(arg) != "" {
 		s.prepareAIDraft(chat)
 	}
 	chat.scrollEnd = true
+}
+
+func aiNeedsInstruction(operation ai.Operation) bool {
+	return operation == ai.Custom || operation == ai.Question
 }
 
 func (s *Shell) prepareAIDraft(chat *aiConversation) {
@@ -187,6 +198,9 @@ func (s *Shell) prepareAIDraft(chat *aiConversation) {
 		}()
 		return
 	}
+	if input.pdf != nil && input.load != nil {
+		return
+	}
 	input, plan, err := prepareAIInput(context.Background(), input, locale, provider.ContextTokens)
 	apply(input, plan, err)
 }
@@ -207,6 +221,9 @@ func prepareAIInput(ctx context.Context, input aiInput, locale string, budget in
 		return input, ai.Plan{}, err
 	}
 	plan, err := ai.Prepare(locale, input.task, input.sections, budget)
+	if input.pdf != nil && plan.Retrieved() {
+		input.sample = plan.RetrievalPreview()
+	}
 	return input, plan, err
 }
 
@@ -231,6 +248,10 @@ func (s *Shell) sendAI(chat *aiConversation) {
 	draft := chat.draft
 	post := s.pdf.post
 	if !s.aiEnabled() || chat.active != nil || draft == nil || !draft.ready || post == nil {
+		return
+	}
+	if draft.input.pdf != nil && !draft.input.pdf.valid() {
+		draft.ready, draft.errorKey = false, "ai.pdfChanged"
 		return
 	}
 	settings := s.st.Settings().AI
@@ -264,7 +285,8 @@ func (s *Shell) sendAI(chat *aiConversation) {
 		parent = context.Background()
 	}
 	ctx, cancel := context.WithCancel(parent)
-	entry := &aiResult{sequence: len(chat.entries) + 1, operation: draft.operation, input: draft.input, total: draft.plan.RequestCount()}
+	entry := &aiResult{sequence: len(chat.entries) + 1, operation: draft.operation, input: draft.input,
+		total: draft.plan.RequestCount(), pages: draft.plan.SourcePages()}
 	chat.entries = append(chat.entries, entry)
 	chat.active, chat.cancel, chat.draft, chat.scrollEnd = entry, cancel, nil, true
 	services, plan := s.aiServices, draft.plan
@@ -293,6 +315,8 @@ func runAIChat(ctx context.Context, post func(func()), chat *aiConversation, ent
 	var current int
 	var sent, done, hasOutput bool
 	var failure string
+	var answer strings.Builder
+	citePDF := entry.input.pdf != nil && entry.operation == ai.Question
 	pages := plan.Pages()
 	var citation string
 	if len(pages) > 0 {
@@ -345,6 +369,9 @@ func runAIChat(ctx context.Context, post func(func()), chat *aiConversation, ent
 		err = plan.Run(ctx, client.Stream, func(step, _ int) {
 			update(func() { current = step })
 		}, func(delta string) {
+			if citePDF {
+				answer.WriteString(delta)
+			}
 			hasOutput = hasOutput || strings.TrimSpace(delta) != ""
 			update(func() {
 				sent = true
@@ -355,17 +382,32 @@ func runAIChat(ctx context.Context, post func(func()), chat *aiConversation, ent
 			err = ai.ErrProtocol
 		}
 	}
+	var resultError string
+	if err != nil {
+		resultError = aiChatError(err)
+	} else if citePDF {
+		if _, valid := pdfAIAnswerSpans(answer.String(), entry.pages, false); !valid {
+			resultError = "ai.pdfMissingCitation"
+		}
+	}
 	update(func() {
 		done = true
 		if err == nil {
 			pending.WriteString(citation)
-		} else {
-			failure = aiChatError(err)
 		}
+		failure = resultError
 	})
 }
 
 func aiChatError(err error) string {
+	switch {
+	case errors.Is(err, errAIPDFChanged):
+		return "ai.pdfChanged"
+	case errors.Is(err, errAIPDFCopy):
+		return "pdf.find.thisDocumentDoesNotAllowCopying"
+	case errors.Is(err, errAIPDFOCR):
+		return "ai.pdfOCRError"
+	}
 	if errors.Is(err, ai.ErrContextLimit) {
 		return "ai.errorContext"
 	}

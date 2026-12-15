@@ -8,6 +8,7 @@ import (
 
 	"onepage-office/internal/core/ai"
 	"onepage-office/internal/core/i18n"
+	"onepage-office/internal/core/kind"
 	"onepage-office/internal/core/workspace"
 	"onepage-office/internal/ui/command"
 	"onepage-office/internal/ui/ribbon"
@@ -24,7 +25,7 @@ func (s *Shell) registerAICommands(add func(command.Command)) {
 	}
 	add(command.Command{ID: "ai:markdown", Label: i18n.T("ribbon.toolbar.markdownForAi"), Keywords: "ai:markdown",
 		Enabled: s.aiEnabled, Run: func(string) { s.openAI() }})
-	for _, op := range wordAIOperations {
+	for _, op := range append(wordAIOperations[:len(wordAIOperations):len(wordAIOperations)], ai.Question) {
 		id := "ai:" + string(op)
 		enabled := func() bool {
 			format := s.aiFor(s.ws.Active())
@@ -51,6 +52,11 @@ func (s *Shell) aiRibbon(doc *workspace.Doc) []ribbon.Item {
 	}
 	more := ribbon.B(i18n.T("ai.tab"), "ai", "ai:more")
 	more.Dropdown = true
+	if doc.Kind == kind.PDF {
+		return []ribbon.Item{ribbon.Sep(),
+			ribbon.B(pdfAIOperationLabel(ai.Summarize), "ai", "ai:summarize"),
+			ribbon.B(aiOperationLabel(ai.Question), "ai", "ai:question"), more}
+	}
 	return []ribbon.Item{ribbon.Sep(),
 		ribbon.B(aiOperationLabel(ai.Polish), "ai", "ai:polish"),
 		ribbon.B(aiOperationLabel(ai.Summarize), "ai", "ai:summarize"), more}
@@ -58,7 +64,11 @@ func (s *Shell) aiRibbon(doc *workspace.Doc) []ribbon.Item {
 
 func (s *Shell) openAIOverflow(c *ui.Context, bounds geom.Rect) {
 	items := []widget.MenuItem{{Label: i18n.T("ai.assistant"), Icon: "ai", Run: func() { s.beginAI("", "") }}}
-	items = append(items, s.wordAIMenu(wordAIOperations)...)
+	operations := wordAIOperations
+	if s.ws.Active().Kind == kind.PDF {
+		operations = []ai.Operation{ai.Translate}
+	}
+	items = append(items, s.wordAIMenu(operations)...)
 	widget.OpenMenu(c, i18n.T("ai.tab"), items, geom.Pt(bounds.X, bounds.Bottom()))
 }
 

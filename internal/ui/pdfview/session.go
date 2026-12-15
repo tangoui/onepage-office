@@ -123,6 +123,16 @@ func (s *Session) WithDoc(fn func(engine.Doc) error) error {
 	return fn(s.doc)
 }
 
+// WithRevision calls fn only if the working document is still at revision.
+func (s *Session) WithRevision(revision int, fn func(engine.Doc) error) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.doc == nil || s.rev != revision {
+		return false, nil
+	}
+	return true, fn(s.doc)
+}
+
 func (s *Session) Rev() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -3,11 +3,43 @@ package engine
 import (
 	"context"
 	"math"
+	"strings"
 	"unicode"
 	"unicode/utf8"
 
 	"github.com/klippa-app/go-pdfium/requests"
 )
+
+// PageString extracts text without computing glyph positions.
+func PageString(ctx context.Context, doc Doc, page int) (string, error) {
+	d, ok := doc.(*pdfDoc)
+	if !ok {
+		text, err := doc.Text(ctx, page)
+		return string(text.Runes), err
+	}
+	release, err := d.acquire(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer release()
+	if err := d.validatePage(page); err != nil {
+		return "", err
+	}
+	t, err := d.worker.FPDFText_LoadPage(&requests.FPDFText_LoadPage{Page: d.page(page)})
+	if err != nil {
+		return "", err
+	}
+	defer d.worker.FPDFText_ClosePage(&requests.FPDFText_ClosePage{TextPage: t.TextPage})
+	count, err := d.worker.FPDFText_CountChars(&requests.FPDFText_CountChars{TextPage: t.TextPage})
+	if err != nil || count.Count == 0 {
+		return "", err
+	}
+	text, err := d.worker.FPDFText_GetText(&requests.FPDFText_GetText{TextPage: t.TextPage, Count: count.Count})
+	if err != nil {
+		return "", err
+	}
+	return strings.ReplaceAll(text.Text, "\r", ""), ctx.Err()
+}
 
 func (d *pdfDoc) Text(ctx context.Context, i int) (PageText, error) {
 	release, err := d.acquire(ctx)

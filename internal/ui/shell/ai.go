@@ -40,7 +40,7 @@ func (s *Shell) openAI() {
 		return
 	}
 	tab := s.ws.Active()
-	if s.aiFor(tab) != nil {
+	if tab.Kind == kind.DOC && s.aiFor(tab) != nil {
 		s.openMarkdownSidebar(tab)
 		return
 	}

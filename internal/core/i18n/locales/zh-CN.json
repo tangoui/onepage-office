@@ -3078,5 +3078,14 @@
   "ai.language.korean": "韩语",
   "ai.language.french": "法语",
   "ai.language.german": "德语",
-  "ai.language.spanish": "西班牙语"
+  "ai.language.spanish": "西班牙语",
+  "ai.pdfQuestion": "对文档提问",
+  "ai.pdfOCR": "将先识别文字。",
+  "ai.pdfRetrieved": "文档超出模型上下文上限，将只发送相关片段。",
+  "ai.pdfExport": "导出 DOCX",
+  "ai.pdfExportError": "无法导出 AI 结果。",
+  "ai.pdfChanged": "PDF 已更改，请重新准备请求。",
+  "ai.pdfMissingCitation": "回答需要引用已发送的页码。",
+  "ai.pdfOCRError": "无法识别扫描版 PDF 中的文字。",
+  "ai.pdfSummarize": "总结所选页"
 }

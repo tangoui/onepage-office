@@ -272,6 +272,7 @@ func (s *Shell) applyDocumentProtection(state *documentProtection) error {
 			return err
 		}
 		v.ownerPassword = owner
+		s.applyPDFPageOp(v, nil)
 		s.pdfSaved(doc, v, doc.Path)
 		widget.Toast(i18n.T("shell.protection.encrypted"))
 		return nil

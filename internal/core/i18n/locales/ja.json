@@ -3078,5 +3078,14 @@
   "ai.language.korean": "韓国語",
   "ai.language.french": "フランス語",
   "ai.language.german": "ドイツ語",
-  "ai.language.spanish": "スペイン語"
+  "ai.language.spanish": "スペイン語",
+  "ai.pdfQuestion": "文書について質問",
+  "ai.pdfOCR": "先に文字を認識します。",
+  "ai.pdfRetrieved": "文書がモデルのコンテキスト上限を超えているため、関連する抜粋のみ送信します。",
+  "ai.pdfExport": "DOCX に書き出す",
+  "ai.pdfExportError": "AI の結果を書き出せませんでした。",
+  "ai.pdfChanged": "PDF が変更されました。リクエストを準備し直してください。",
+  "ai.pdfMissingCitation": "回答には送信したページの引用が必要です。",
+  "ai.pdfOCRError": "スキャンされた PDF の文字を認識できませんでした。",
+  "ai.pdfSummarize": "選択したページを要約"
 }

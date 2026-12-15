@@ -128,9 +128,25 @@ func OpenDerived(ctx context.Context, source Doc, data []byte) (Doc, error) {
 
 // CopyDocument opens an independent copy of the working PDF for long jobs.
 func CopyDocument(ctx context.Context, source Doc) (Doc, error) {
+	open, err := SnapshotDocument(source)
+	if err != nil {
+		return nil, err
+	}
+	return open(ctx, nil)
+}
+
+// SnapshotDocument captures the current PDF source and credentials. The
+// returned opener is independent of the source document's lifetime.
+func SnapshotDocument(source Doc) (func(context.Context, Engine) (Doc, error), error) {
 	d, ok := source.(*pdfDoc)
 	if !ok {
 		return nil, errors.New("pdf: PDFium source required")
 	}
-	return d.engine.OpenBytes(ctx, d.source, d.password)
+	e, data, password := d.engine, d.source, d.password
+	return func(ctx context.Context, target Engine) (Doc, error) {
+		if target == nil {
+			target = e
+		}
+		return target.OpenBytes(ctx, data, password)
+	}, nil
 }

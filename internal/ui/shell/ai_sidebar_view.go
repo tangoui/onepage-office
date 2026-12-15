@@ -12,6 +12,7 @@ import (
 
 	"onepage-office/internal/core/ai"
 	"onepage-office/internal/core/i18n"
+	"onepage-office/internal/core/kind"
 	"onepage-office/internal/core/workspace"
 )
 
@@ -24,6 +25,7 @@ func (s *Shell) aiSidebarWidth(c *ui.Context, doc *workspace.Doc) float32 {
 
 func (s *Shell) drawAISidebar(c *ui.Context, doc *workspace.Doc, width float32) {
 	chat := s.aiChats[doc]
+	isPDF := doc.Kind == kind.PDF
 	p := s.palette()
 	ui.Div(c, layout.W(1), layout.Shrink(0)).Bg(p.Line)
 	ui.Column(c, func() {
@@ -32,7 +34,7 @@ func (s *Shell) drawAISidebar(c *ui.Context, doc *workspace.Doc, width float32) 
 				chat.markdown = false
 				c.Invalidate()
 			}
-			if ui.Button(c, i18n.T("ai.markdownTab")).Text().Disabled(chat.markdown).Clicked() {
+			if !isPDF && ui.Button(c, i18n.T("ai.markdownTab")).Text().Disabled(chat.markdown).Clicked() {
 				s.openMarkdownSidebar(doc)
 				c.Invalidate()
 			}
@@ -74,6 +76,10 @@ func (s *Shell) drawAISidebar(c *ui.Context, doc *workspace.Doc, width float32) 
 		if len(chat.entries) == 0 && !s.drawAISetup(c) {
 			return
 		}
+		if isPDF {
+			s.drawPDFAIActions(c, chat)
+			return
+		}
 		ui.Row(c, func() {
 			format := s.aiFor(doc)
 			if format != nil && format.eligible(ai.Summarize) && ui.Button(c, i18n.T("ai.summarize")).Primary().Clicked() {
@@ -109,24 +115,39 @@ func (s *Shell) drawAIDraft(c *ui.Context, chat *aiConversation) {
 	if !s.drawAISetup(c) {
 		return
 	}
-	if !draft.ready && draft.errorKey == "" && (draft.operation != ai.Custom || draft.input.task.Operation != "") {
+	needsInstruction := aiNeedsInstruction(draft.operation)
+	if !draft.ready && draft.errorKey == "" && (!needsInstruction || draft.input.task.Operation != "") {
 		s.prepareAIDraft(chat)
 	}
+	ocr := draft.input.pdf != nil && draft.input.pdf.ocr.Load()
 	if draft.prepareCancel != nil {
-		ui.Row(c, func() {
-			label(c, i18n.T("ai.preparing"), 12, p.Ink2)
-			if ui.Button(c, i18n.T("ai.stop")).Clicked() {
-				chat.discardDraft()
-				c.Invalidate()
+		ui.Column(c, func() {
+			ui.Row(c, func() {
+				label(c, i18n.T("ai.preparing"), 12, p.Ink2)
+				if ui.Button(c, i18n.T("ai.stop")).Clicked() {
+					chat.discardDraft()
+					c.Invalidate()
+				}
+			}, layout.Gap(8), layout.Middle())
+			if ocr {
+				label(c, i18n.T("ai.pdfOCR"), 12, p.Ink2).Layout(layout.MinW(0))
 			}
-		}, layout.Pad(12), layout.Gap(8), layout.Middle())
+		}, layout.Pad(12), layout.Gap(5))
 		return
 	}
 	ui.Column(c, func() {
-		label(c, aiOperationLabel(draft.operation), 13, p.Ink).Weight(text.Weight(600))
-		if draft.operation == ai.Custom && !draft.ready && draft.input.task.Operation == "" {
-			ui.TextArea(c, &draft.instruction).Rows(3).A11yLabel(i18n.T("ai.instruction")).
-				Placeholder(i18n.T("ai.instruction")).Layout(layout.MinW(0)).Changed()
+		title := aiOperationLabel(draft.operation)
+		if draft.input.pdf != nil {
+			title = pdfAIOperationLabel(draft.operation)
+		}
+		label(c, title, 13, p.Ink).Weight(text.Weight(600))
+		if needsInstruction && !draft.ready && draft.input.task.Operation == "" {
+			key := "ai.instruction"
+			if draft.operation == ai.Question {
+				key = "ai.pdfQuestion"
+			}
+			ui.TextArea(c, &draft.instruction).Rows(3).A11yLabel(i18n.T(key)).
+				Placeholder(i18n.T(key)).Layout(layout.MinW(0)).Changed()
 			if ui.Button(c, i18n.T("ai.preview")).Disabled(strings.TrimSpace(draft.instruction) == "").Clicked() {
 				s.prepareAIDraft(chat)
 				c.Invalidate()
@@ -142,6 +163,12 @@ func (s *Shell) drawAIDraft(c *ui.Context, chat *aiConversation) {
 			}
 			label(c, i18n.T(key, "count", i18n.FormatNumber(draft.plan.RequestCount()), "characters", i18n.FormatNumber(draft.plan.Characters())), 12, p.Ink2).
 				Layout(layout.MinW(0))
+			if draft.input.pdf != nil && draft.plan.Retrieved() {
+				ui.Text(c, i18n.T("ai.pdfRetrieved")).Size(12).Color(p.Warn).Layout(layout.MinW(0))
+			}
+			if ocr {
+				label(c, i18n.T("ai.pdfOCR"), 12, p.Ink2).Layout(layout.MinW(0))
+			}
 			if source := aiPreviewText(draft.input.sample); source != "" {
 				ui.Text(c, source).Size(12).Color(p.Ink2).Layout(layout.MinW(0))
 			}
@@ -169,7 +196,11 @@ func (s *Shell) drawAIDraft(c *ui.Context, chat *aiConversation) {
 func (s *Shell) drawAIResult(c *ui.Context, chat *aiConversation, entry *aiResult) {
 	p := s.palette()
 	ui.Column(c, func() {
-		label(c, aiOperationLabel(entry.operation), 13, p.Ink).Weight(text.Weight(600))
+		title := aiOperationLabel(entry.operation)
+		if entry.input.pdf != nil {
+			title = pdfAIOperationLabel(entry.operation)
+		}
+		label(c, title, 13, p.Ink).Weight(text.Weight(600))
 		if chat.active == entry {
 			status := i18n.T("ai.generating")
 			if entry.total > 1 && entry.current > 0 {
@@ -179,7 +210,11 @@ func (s *Shell) drawAIResult(c *ui.Context, chat *aiConversation, entry *aiResul
 		}
 		output := entry.output.String()
 		if output != "" {
-			ui.Text(c, output).Size(13).Color(p.Ink).Layout(layout.MinW(0))
+			if entry.input.pdf != nil && entry.operation == ai.Question {
+				entry.input.pdf.drawAnswer(c, output, entry.pages)
+			} else {
+				ui.Text(c, output).Size(13).Color(p.Ink).Layout(layout.MinW(0))
+			}
 		}
 		if entry.errorKey != "" {
 			ui.Text(c, i18n.T(entry.errorKey)).Size(12).Color(p.Warn).Layout(layout.MinW(0))
@@ -197,14 +232,20 @@ func (s *Shell) drawAIResult(c *ui.Context, chat *aiConversation, entry *aiResul
 						c.Invalidate()
 					}
 				}
-				action("ai.replace", write.replace)
-				insert := write.insertLabel
-				if insert == "" {
-					insert = "ai.insert"
+				if entry.input.pdf == nil {
+					action("ai.replace", write.replace)
+					insert := write.insertLabel
+					if insert == "" {
+						insert = "ai.insert"
+					}
+					action(insert, write.insert)
 				}
-				action(insert, write.insert)
 				if ui.Button(c, i18n.T("ai.copy")).Text().Small().Disabled(output == "").Clicked() {
 					c.Window().WriteClipboard(output)
+				}
+				if entry.input.pdf != nil && s.docSave.pick != nil && s.pdf.post != nil &&
+					ui.Button(c, i18n.T("ai.pdfExport")).Text().Small().Disabled(!entry.complete).Clicked() {
+					s.exportPDFAI(entry, output)
 				}
 				if ui.Button(c, i18n.T("ai.retry")).Text().Small().Disabled(chat.active != nil).Clicked() {
 					s.retryAI(chat, entry)
