@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
-	"sync"
+	"time"
 
 	"github.com/xuri/efp"
-	"github.com/xuri/excelize/v2"
 
 	"onepage-office/internal/core/sheet/formula"
 )
@@ -53,47 +53,60 @@ func (s AISource) read(ctx context.Context, name string, read func(*Sheet)) erro
 }
 
 func (s AISource) Bounds(ctx context.Context, name string) (rows, cols int, err error) {
-	err = s.read(ctx, name, func(ws *Sheet) { rows, cols = ws.Bounds() })
+	err = s.read(ctx, name, func(ws *Sheet) { rows, cols = ws.aiBounds() })
 	return
 }
 
+// The cached extent remains an upper bound after deletions. An AI sample
+// never needs to scan the full worksheet to trim empty cells.
+func (s *Sheet) aiBounds() (rows, cols int) {
+	s.guard.RLock()
+	defer s.guard.RUnlock()
+	return s.boundsRows, s.boundsCols
+}
+
 func (s AISource) ReadRow(ctx context.Context, name string, row, col int, cells []Cell) error {
+	return s.readRow(ctx, name, row, col, cells, false)
+}
+
+func (s AISource) readRow(ctx context.Context, name string, row, col int, cells []Cell, scalarOnly bool) error {
 	const batchSize = 128
 	for start := 0; start < len(cells); start += batchSize {
 		batch := cells[start:min(start+batchSize, len(cells))]
+		var spilled bool
 		if err := s.read(ctx, name, func(ws *Sheet) {
+			ws.guard.RLock()
+			defer ws.guard.RUnlock()
 			for i := range batch {
-				batch[i] = ws.Cell(row, col+start+i)
+				column := col + start + i
+				cell := ws.cells[row].get(column)
+				if value, ok := ws.spill[row][column]; ok && cell.Value.Kind == Empty && cell.Formula == "" {
+					spilled = true
+					cell.Value = value
+				}
+				batch[i] = cell
 			}
 		}); err != nil {
 			return err
+		}
+		if scalarOnly && spilled {
+			return fmt.Errorf("%w: use scalar cell references rather than spilled results", ErrAIFormula)
 		}
 	}
 	return nil
 }
 
-// Only built-in calculation functions can be generated. In particular, an
-// unknown name may be a VBA or XLM function in the user's workbook.
-var aiFormulaFunctions = sync.OnceValue(func() map[string]bool {
-	names := make(map[string]bool)
-	for _, fn := range formula.Functions() {
-		names[fn.Name] = true
-	}
-	for _, name := range strings.Fields(`
-		ADDRESS AGGREGATE AVERAGEIFS CEILING CHAR CHOOSE CLEAN
-		COLUMN COLUMNS CONCATENATE COUNTBLANK COUNTIFS DATE DATEDIF DATEVALUE DAY
-		DAYS EDATE EOMONTH EXACT FILTER FIND FLOOR HLOOKUP IFNA IFS INDEX
-		ISBLANK ISERROR ISLOGICAL ISNA ISNUMBER ISTEXT LARGE LOG LOG10 MATCH
-		MAXIFS MEDIAN MINIFS N NETWORKDAYS PI PROPER RANK.EQ REGEXEXTRACT
-		REGEXREPLACE REGEXTEST REPLACE REPT ROW ROWS SEARCH SEQUENCE SIGN SMALL
-		SORT SORTBY STDEV STDEV.S STDEV.P SUBSTITUTE SUBTOTAL SUMIFS SUMPRODUCT
-		SWITCH TEXT TEXTAFTER TEXTBEFORE TEXTJOIN TIME TRANSPOSE UNIQUE VALUE
-		WEEKDAY WORKDAY XMATCH
-	`) {
-		names[name] = true
-	}
-	return names
-})
+// Keep generated formulas to scalar functions with bounded inputs and
+// output. Names here must be supported by both Excelize and workbook Recalc.
+var aiFormulaFunctions = map[string]bool{
+	"ABS": true, "AND": true, "AVERAGE": true, "AVERAGEIF": true,
+	"COUNT": true, "COUNTA": true, "COUNTIF": true, "COUNTBLANK": true,
+	"IF": true, "IFERROR": true, "INT": true,
+	"ISBLANK": true, "ISERROR": true, "ISNUMBER": true, "ISTEXT": true,
+	"LEN": true, "MAX": true, "MIN": true, "MOD": true, "NOT": true,
+	"OR": true, "ROUND": true, "ROUNDDOWN": true, "ROUNDUP": true,
+	"SQRT": true, "SUM": true, "SUMIF": true, "SUMIFS": true, "VLOOKUP": true,
+}
 
 func aiFormulaSyntax(text string) ([]Range, error) {
 	if len(text) > 8192 || len(text) < 2 || text[0] != '=' || strings.ContainsAny(text, "\r\n\x00") {
@@ -109,13 +122,20 @@ func aiFormulaSyntax(text string) ([]Range, error) {
 		return nil, fmt.Errorf("%w: check operands, operators and parentheses", ErrAIFormula)
 	}
 	var refs []Range
+	remainingNodes := 128
 	var check func(*arrayNode) error
 	check = func(node *arrayNode) error {
+		remainingNodes--
+		if remainingNodes < 0 {
+			return fmt.Errorf("%w: use a shorter calculation", ErrAIFormula)
+		}
 		switch token := node.token; {
+		case token.TValue == "&" && token.TType == efp.TokenTypeOperatorInfix:
+			return fmt.Errorf("%w: use a bounded scalar calculation", ErrAIFormula)
 		case token.TType == "Invoke":
 			return fmt.Errorf("%w: use built-in functions directly", ErrAIFormula)
 		case token.TType == efp.TokenTypeFunction:
-			if !aiFormulaFunctions()[arrayName(token.TValue)] {
+			if !aiFormulaFunctions[strings.ToUpper(token.TValue)] {
 				return fmt.Errorf("%w: use supported built-in calculations only", ErrAIFormula)
 			}
 		case token.TSubType == efp.TokenSubTypeRange:
@@ -144,115 +164,203 @@ func aiFormulaSyntax(text string) ([]Range, error) {
 	return refs, check(tree)
 }
 
-// PreviewFormula validates an AI candidate and calculates it in a detached
-// workbook of literals. Existing formulas, macros and external links in the
-// user's workbook cannot be executed while populating the preview.
+// PreviewFormula calculates the candidate and its bounded dependency
+// closure using the regular workbook evaluator on a detached workbook.
 func (s AISource) PreviewFormula(ctx context.Context, name string, at Ref, text string) (string, error) {
-	refs, err := aiFormulaSyntax(text)
-	if err != nil {
-		return "", err
+	expression, ok := strings.CutPrefix(text, "=")
+	if !ok || expression == "" || !at.Valid() {
+		return "", fmt.Errorf("%w: return one line beginning with =", ErrAIFormula)
 	}
-	scratch := excelize.NewFile()
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	scratch := NewWorkbook()
 	defer scratch.Close()
-	if err := scratch.SetSheetName("Sheet1", name); err != nil {
+	if err := scratch.file.SetSheetName("Sheet1", name); err != nil {
 		return "", err
 	}
-	knownSheets := map[string]string{strings.ToLower(name): name}
-	remaining := 200_000
-	for _, rng := range refs {
-		target := rng.Start.Sheet
-		if target == "" {
-			target = name
+	scratch.sheets[0].name = name
+	preview := aiFormulaPreview{
+		source: s, book: scratch, remaining: 200_000, textBytes: 2 << 20,
+		pending: make(map[Ref]bool), copied: make(map[Ref]bool), footprint: make(map[*Sheet]Ref),
+	}
+	at = depKey(at, name)
+	if err := preview.copyCell(ctx, at, Cell{Formula: expression}); err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			return "", fmt.Errorf("%w: preview exceeded its time budget", ErrAIFormula)
 		}
-		rows, cols, err := s.Bounds(ctx, target)
-		if err != nil {
-			return "", err
+		return "", err
+	}
+	if err := scratch.Recalc(ctx, nil); err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			return "", fmt.Errorf("%w: preview exceeded its time budget", ErrAIFormula)
 		}
-		if canonical, ok := knownSheets[strings.ToLower(target)]; ok {
-			target = canonical
-		} else {
-			if _, err := scratch.NewSheet(target); err != nil {
-				return "", fmt.Errorf("%w: use valid worksheet names", ErrAIFormula)
-			}
-			knownSheets[strings.ToLower(target)] = target
-		}
-		top, left, bottom, right := rng.Limits()
-		if strings.EqualFold(name, target) && top <= at.Row && at.Row <= bottom && left <= at.Col && at.Col <= right {
-			return "", fmt.Errorf("%w: the formula references its target cell", ErrAIFormula)
-		}
-		// Excelize limits whole-column and whole-row calculations to its
-		// populated worksheet dimensions. Count blank coordinates in an
-		// explicit range too, because the evaluator allocates a matrix.
-		evalBottom, evalRight := bottom, right
-		if bottom == MaxRows-1 {
-			evalBottom = max(top, rows-1)
-		}
-		if right == MaxCols-1 {
-			evalRight = max(left, cols-1)
-		}
-		if strings.EqualFold(name, target) {
-			if bottom == MaxRows-1 {
-				evalBottom = max(evalBottom, at.Row)
-			}
-			if right == MaxCols-1 {
-				evalRight = max(evalRight, at.Col)
-			}
-		}
-		size := int64(evalBottom-top+1) * int64(evalRight-left+1)
-		if size > int64(remaining) {
-			return "", fmt.Errorf("%w: use a smaller reference range for preview", ErrAIFormula)
-		}
-		remaining -= int(size)
-		bottom, right = min(bottom, rows-1), min(right, cols-1)
-		if top > bottom || left > right {
-			if evalBottom != rng.End.Row || evalRight != rng.End.Col {
-				// Seed an empty in-scope cell so Excelize bounds a whole
-				// row/column instead of allocating the entire Excel grid.
-				_ = scratch.SetCellValue(target, FormatRef(Ref{Row: evalBottom, Col: evalRight}), nil)
-			}
-			continue
-		}
-		cells := make([]Cell, right-left+1)
-		for row := top; row <= bottom; row++ {
-			if err := s.ReadRow(ctx, target, row, left, cells); err != nil {
-				return "", err
-			}
-			for offset, cell := range cells {
-				axis := FormatRef(Ref{Row: row, Col: left + offset})
-				var err error
-				switch value := cell.Value; value.Kind {
-				case Number:
-					err = scratch.SetCellFloat(target, axis, value.Num, -1, 64)
-				case String:
-					err = scratch.SetCellStr(target, axis, value.Str)
-				case Bool:
-					err = scratch.SetCellBool(target, axis, value.Bool)
-				case Error:
-					err = scratch.SetCellDefault(target, axis, value.Str)
-				}
-				if err != nil {
-					return "", fmt.Errorf("%w: could not prepare referenced values", ErrAIFormula)
-				}
-			}
-		}
+		return "", err
 	}
 	if !s.Current() {
 		return "", ErrAISourceChanged
+	}
+	value := scratch.ActiveSheet().Cell(at.Row, at.Col).Value
+	switch value.Kind {
+	case Error:
+		return "", fmt.Errorf("%w: calculation returned %s", ErrAIFormula, value.Str)
+	case Number:
+		return strconv.FormatFloat(value.Num, 'f', -1, 64), nil
+	case Bool:
+		if value.Bool {
+			return "TRUE", nil
+		}
+		return "FALSE", nil
+	default:
+		return value.Str, nil
+	}
+}
+
+type aiFormulaPreview struct {
+	source              AISource
+	book                *Workbook
+	pending, copied     map[Ref]bool
+	footprint           map[*Sheet]Ref
+	remaining           int64
+	textBytes, formulas int
+}
+
+func (p *aiFormulaPreview) copyCell(ctx context.Context, at Ref, cell Cell) error {
+	if p.pending[at] {
+		return fmt.Errorf("%w: circular reference", ErrAIFormula)
+	}
+	if p.copied[at] || cell == (Cell{}) {
+		return nil
 	}
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return err
 	}
-	at.Sheet = ""
-	axis := FormatRef(at)
-	if err := scratch.SetCellFormula(name, axis, text); err != nil {
-		return "", fmt.Errorf("%w: the calculation engine could not read the formula", ErrAIFormula)
-	}
-	result, err := scratch.CalcCellValue(name, axis, excelize.Options{RawCellValue: true})
+	ws, err := p.worksheet(at.Sheet)
 	if err != nil {
-		return "", fmt.Errorf("%w: the calculation engine could not evaluate the formula", ErrAIFormula)
+		return err
 	}
-	if !s.Current() {
-		return "", ErrAISourceChanged
+	if err := p.reserve(ws, at); err != nil {
+		return err
 	}
-	return result, nil
+	p.textBytes -= len(cell.Formula) + len(cell.Value.Str)
+	if p.textBytes < 0 {
+		return fmt.Errorf("%w: referenced text is too large for preview", ErrAIFormula)
+	}
+	if cell.Formula != "" {
+		p.formulas++
+		if p.formulas > 128 || len(p.pending) >= 32 {
+			return fmt.Errorf("%w: too many linked formulas for preview", ErrAIFormula)
+		}
+		refs, err := aiFormulaSyntax("=" + cell.Formula)
+		if err != nil {
+			return err
+		}
+		p.pending[at] = true
+		defer delete(p.pending, at)
+		for _, rng := range refs {
+			if err := p.copyRange(ctx, at.Sheet, rng); err != nil {
+				return err
+			}
+		}
+	}
+	cell.StyleID = 0
+	if err := p.book.writeCell(ws, at.Row, at.Col, cell); err != nil {
+		return fmt.Errorf("%w: could not prepare referenced values", ErrAIFormula)
+	}
+	p.copied[at] = true
+	return nil
+}
+
+func (p *aiFormulaPreview) worksheet(name string) (*Sheet, error) {
+	if ws := p.book.Sheet(name); ws != nil {
+		return ws, nil
+	}
+	if _, err := p.book.file.NewSheet(name); err != nil {
+		return nil, fmt.Errorf("%w: invalid worksheet reference", ErrAIFormula)
+	}
+	ws := newSheet(name)
+	p.book.sheets = append(p.book.sheets, ws)
+	return ws, nil
+}
+
+// Excelize can allocate dense backing storage up to the farthest write.
+func (p *aiFormulaPreview) reserve(ws *Sheet, at Ref) error {
+	before := p.footprint[ws]
+	after := Ref{Row: max(before.Row, at.Row+1), Col: max(before.Col, at.Col+1)}
+	p.remaining -= int64(after.Row)*int64(after.Col) - int64(before.Row)*int64(before.Col)
+	if p.remaining < 0 {
+		return fmt.Errorf("%w: worksheet coordinates exceed the preview budget", ErrAIFormula)
+	}
+	p.footprint[ws] = after
+	return nil
+}
+
+func (p *aiFormulaPreview) copyRange(ctx context.Context, local string, rng Range) error {
+	name := rng.Start.Sheet
+	if name == "" {
+		name = local
+	}
+	var rows, cols int
+	if err := p.source.read(ctx, name, func(ws *Sheet) {
+		name = ws.name
+		rows, cols = ws.aiBounds()
+	}); err != nil {
+		return err
+	}
+	top, left, bottom, right := rng.Limits()
+	for at := range p.pending {
+		if at.Sheet == name && top <= at.Row && at.Row <= bottom && left <= at.Col && at.Col <= right {
+			return fmt.Errorf("%w: circular reference", ErrAIFormula)
+		}
+	}
+	wholeCol, wholeRow := bottom == MaxRows-1, right == MaxCols-1
+	if wholeCol {
+		bottom = max(top, rows-1)
+		for at := range p.pending {
+			if at.Sheet == name {
+				bottom = max(bottom, at.Row)
+			}
+		}
+	}
+	if wholeRow {
+		right = max(left, cols-1)
+		for at := range p.pending {
+			if at.Sheet == name {
+				right = max(right, at.Col)
+			}
+		}
+	}
+	p.remaining -= int64(bottom-top+1) * int64(right-left+1)
+	if p.remaining < 0 {
+		return fmt.Errorf("%w: use a smaller reference range for preview", ErrAIFormula)
+	}
+	cells := make([]Cell, right-left+1)
+	for row := top; row <= bottom; row++ {
+		if err := p.source.readRow(ctx, name, row, left, cells, true); err != nil {
+			return err
+		}
+		for i, cell := range cells {
+			if cell.Value.Kind == Empty && cell.Formula == "" {
+				continue
+			}
+			if err := p.copyCell(ctx, Ref{Sheet: name, Row: row, Col: left + i}, cell); err != nil {
+				return err
+			}
+		}
+	}
+	ws, err := p.worksheet(name)
+	if err != nil {
+		return err
+	}
+	// Seed row/column bounds for blank whole references so the evaluator
+	// never allocates a matrix covering an entire empty Excel grid.
+	if wholeCol || wholeRow {
+		at := Ref{Sheet: name, Row: bottom, Col: right}
+		if !p.copied[at] {
+			if err := p.reserve(ws, at); err != nil {
+				return err
+			}
+			return p.book.file.SetCellValue(name, FormatRef(depKey(at, "")), nil)
+		}
+	}
+	return nil
 }
