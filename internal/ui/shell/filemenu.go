@@ -79,7 +79,9 @@ func (s *Shell) fileExportItems() []widget.MenuItem {
 	items := []widget.MenuItem{
 		{Label: i18n.T("shell.filemenu.exportAsPdf"), Run: s.exportOfficePDF},
 		{Label: i18n.T("shell.filemenu.exportAsImages"), Run: func() { s.exportOfficeImages(doc) }},
-		{Label: i18n.T("shell.filemenu.exportAsMarkdownForAi"), Run: s.openAI},
+	}
+	if s.aiEnabled() {
+		items = append(items, widget.MenuItem{Label: i18n.T("shell.filemenu.exportAsMarkdownForAi"), Run: s.openAI})
 	}
 	if v := s.activePDF(); v != nil {
 		if v.fixed != nil {

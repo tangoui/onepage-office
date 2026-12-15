@@ -1,6 +1,7 @@
 package markdown
 
 import (
+	"onepage-office/internal/core/ooxml/docx"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -37,5 +38,33 @@ func TestSheetRowLimit(t *testing.T) {
 	}
 	if !strings.Contains(output, "已截断") || strings.Count(output, "\n|") > 1001 {
 		t.Fatal("worksheet did not apply the 1000 row limit")
+	}
+}
+
+func TestWordSectionsManualPageBreaks(t *testing.T) {
+	d := docx.New()
+	d.InsertParagraph(0, &docx.Paragraph{Inlines: []docx.Inline{
+		&docx.Run{Text: "first\nsecond", Props: docx.RunProps{Bold: true}, BreakTypes: map[int]string{5: "page"}},
+	}})
+	got, err := WordSections(t.Context(), d, Options{})
+	if err != nil || len(got) != 2 || got[0] != "**first**" || got[1] != "**second**" {
+		t.Fatalf("sections = %q, err = %v", got, err)
+	}
+}
+
+func TestSnapshotWordSectionsKeepsCapturedDocument(t *testing.T) {
+	d := docx.New()
+	d.Numbering = &docx.Numbering{Overrides: map[int]map[int]docx.NumberLevel{1: {0: {Format: "decimal"}}}}
+	run := &docx.Run{Text: "first\nsecond", Props: docx.RunProps{Bold: true}, BreakTypes: map[int]string{5: "page"}}
+	d.InsertParagraph(0, &docx.Paragraph{Props: docx.ParaProps{NumID: 1}, Inlines: []docx.Inline{
+		&docx.Field{Inlines: []docx.Inline{run}},
+	}})
+	load := SnapshotWordSections(d, Options{})
+	run.Text = "edited"
+	delete(run.BreakTypes, 5)
+	d.Numbering.Overrides[1][0] = docx.NumberLevel{Format: "bullet"}
+	got, err := load(t.Context())
+	if err != nil || len(got) != 2 || got[0] != "1. **first**" || got[1] != "1. **second**" {
+		t.Fatalf("snapshot sections = %q, err = %v", got, err)
 	}
 }

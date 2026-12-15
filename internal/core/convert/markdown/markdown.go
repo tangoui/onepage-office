@@ -255,6 +255,11 @@ func word(ctx context.Context, path string, opt Options) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return Word(ctx, d, opt)
+}
+
+// Word converts the current in-memory document, including unsaved edits.
+func Word(ctx context.Context, d *docx.Document, opt Options) (string, error) {
 	var out strings.Builder
 	if err := writeWordBlocks(ctx, &out, d, d.Body, opt); err != nil {
 		return "", err
@@ -267,6 +272,99 @@ func word(ctx context.Context, path string, opt Options) (string, error) {
 	return finish(&out), nil
 }
 
+// WordSections converts body blocks and groups their Markdown at headings or
+// explicit page breaks. Each section is rendered with the same converter as Word.
+func WordSections(ctx context.Context, d *docx.Document, opt Options) ([]string, error) {
+	var sections []string
+	var out strings.Builder
+	flush := func() {
+		if source := strings.TrimSpace(out.String()); source != "" {
+			sections = append(sections, source)
+		}
+		out.Reset()
+	}
+	for i, block := range d.Body {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if p, ok := block.(*docx.Paragraph); ok {
+			if p.Props.PageBreakBefore || wordHeadingRank(p) > 0 {
+				flush()
+			}
+			for j, inlines := range wordPageFragments(p.Inlines) {
+				if j > 0 {
+					flush()
+				}
+				writeWordParagraph(&out, d, p, inlines, opt)
+			}
+		} else if err := writeWordBlocks(ctx, &out, d, d.Body[i:i+1], opt); err != nil {
+			return nil, err
+		}
+	}
+	flush()
+	return sections, nil
+}
+
+// The Markdown renderer already unwraps fields, hyperlinks and insertions.
+func wordPageFragments(inlines []docx.Inline) [][]docx.Inline {
+	fragments := [][]docx.Inline{nil}
+	add := func(inline docx.Inline) {
+		i := len(fragments) - 1
+		fragments[i] = append(fragments[i], inline)
+	}
+	var walk func([]docx.Inline)
+	walk = func(items []docx.Inline) {
+		for _, item := range items {
+			switch v := item.(type) {
+			case *docx.Run:
+				if len(v.BreakTypes) == 0 {
+					add(v)
+					continue
+				}
+				text := []rune(v.VisibleText())
+				start := 0
+				for offset, r := range text {
+					if r != '\n' || v.BreakTypes[offset] != "page" {
+						continue
+					}
+					if offset > start {
+						add(docx.RunSlice(v, start, offset, false))
+					}
+					fragments = append(fragments, nil)
+					start = offset + 1
+				}
+				if start == 0 {
+					add(v)
+				} else if start < len(text) {
+					add(docx.RunSlice(v, start, len(text), false))
+				}
+			case *docx.Ins:
+				walk(v.Inlines)
+			case *docx.Hyperlink:
+				walk(v.Inlines)
+			case *docx.Field:
+				walk(v.Inlines)
+			default:
+				add(item)
+			}
+		}
+	}
+	walk(inlines)
+	return fragments
+}
+
+func wordHeadingRank(p *docx.Paragraph) int {
+	style := strings.ToLower(p.Props.StyleID)
+	if style == "title" {
+		return 1
+	}
+	if level, ok := strings.CutPrefix(style, "heading"); ok {
+		rank, _ := strconv.Atoi(level)
+		return rank
+	}
+	return 0
+}
+
 func writeWordBlocks(ctx context.Context, out *strings.Builder, d *docx.Document, blocks []docx.Block, opt Options) error {
 	for _, b := range blocks {
 		if err := ctx.Err(); err != nil {
@@ -274,26 +372,7 @@ func writeWordBlocks(ctx context.Context, out *strings.Builder, d *docx.Document
 		}
 		switch b := b.(type) {
 		case *docx.Paragraph:
-			text := strings.TrimSpace(wordInlines(b.Inlines, opt))
-			if text == "" {
-				continue
-			}
-			style := strings.ToLower(b.Props.StyleID)
-			rank, _ := strconv.Atoi(strings.TrimPrefix(style, "heading"))
-			if style == "title" {
-				rank = 1
-			}
-			if rank > 0 {
-				fmt.Fprintf(out, "%s %s\n\n", strings.Repeat("#", min(rank, 6)), text)
-			} else if b.Props.NumID > 0 {
-				prefix := "- "
-				if n := d.Numbering.Level(b.Props.NumID, b.Props.NumLevel); n.Format != "bullet" && n.Format != "" {
-					prefix = "1. "
-				}
-				fmt.Fprintf(out, "%s%s%s\n", strings.Repeat("  ", min(8, max(0, b.Props.NumLevel))), prefix, text)
-			} else {
-				fmt.Fprintln(out, text+"\n")
-			}
+			writeWordParagraph(out, d, b, b.Inlines, opt)
 		case *docx.Table:
 			var rows [][]string
 			for _, row := range b.Rows {
@@ -318,6 +397,24 @@ func writeWordBlocks(ctx context.Context, out *strings.Builder, d *docx.Document
 		}
 	}
 	return nil
+}
+
+func writeWordParagraph(out *strings.Builder, d *docx.Document, b *docx.Paragraph, inlines []docx.Inline, opt Options) {
+	text := strings.TrimSpace(wordInlines(inlines, opt))
+	if text == "" {
+		return
+	}
+	if rank := wordHeadingRank(b); rank > 0 {
+		fmt.Fprintf(out, "%s %s\n\n", strings.Repeat("#", min(rank, 6)), text)
+	} else if b.Props.NumID > 0 {
+		prefix := "- "
+		if n := d.Numbering.Level(b.Props.NumID, b.Props.NumLevel); n.Format != "bullet" && n.Format != "" {
+			prefix = "1. "
+		}
+		fmt.Fprintf(out, "%s%s%s\n", strings.Repeat("  ", min(8, max(0, b.Props.NumLevel))), prefix, text)
+	} else {
+		fmt.Fprintln(out, text+"\n")
+	}
 }
 
 func wordInlines(items []docx.Inline, opt Options) string {

@@ -66,10 +66,11 @@ type Options struct {
 }
 
 type DocLayout struct {
-	Pages        []Page
-	Headings     []Heading
-	figures      []figureEntry
-	indexEntries []indexEntry
+	Pages            []Page
+	Headings         []Heading
+	figures          []figureEntry
+	indexEntries     []indexEntry
+	paginationPasses uint64
 
 	doc     *docx.Document
 	sh      Shaper
@@ -111,6 +112,10 @@ func LayoutDoc(d *docx.Document, sh Shaper, opt Options) *DocLayout {
 	l.numberBodyLines()
 	return l
 }
+
+// PaginationPasses reports how many full or incremental pagination passes
+// this layout has performed, including any passes used to resolve fields.
+func (l *DocLayout) PaginationPasses() uint64 { return l.paginationPasses }
 
 // Relayout updates layout after editing body blocks in place. After insertion
 // or deletion, changed contains the first affected body index. It returns
@@ -330,6 +335,7 @@ func (l *DocLayout) paginateToBreak(start, reuseFrom int) {
 }
 
 func (l *DocLayout) paginateFlow(start int, fields fieldContext, old *previousFlow) {
+	l.paginationPasses++
 	p := paginator{DocLayout: l, fields: fields}
 	if start > 0 && start < len(l.checkpoints) {
 		c := l.checkpoints[start]

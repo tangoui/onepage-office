@@ -44,6 +44,9 @@ func (s *Shell) drawStatus(c *ui.Context, d *workspace.Doc) {
 			for _, title := range left {
 				label(c, title, 11.8, p.Ink3)
 			}
+			if chat := s.aiChats[d]; chat != nil && chat.host != "" && s.aiEnabled() {
+				label(c, i18n.T("ai.sentTo", "host", chat.host), 11.8, p.Ink3)
+			}
 			if d.PartialContent {
 				label(c, i18n.T("legacy.document.partialDisplay"), 11.8, p.Warn)
 			}

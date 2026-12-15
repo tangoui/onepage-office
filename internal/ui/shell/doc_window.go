@@ -32,6 +32,7 @@ func (s *Shell) shareWordWindow(doc *workspace.Doc) bool {
 }
 
 func (s *Shell) releaseOfficeWindow(doc *workspace.Doc) {
+	s.closeAIConversation(doc)
 	if view := s.wordWindowViews[doc]; view != nil {
 		view.speech.stop()
 		view.translation.stop()

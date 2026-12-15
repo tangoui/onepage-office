@@ -279,6 +279,9 @@ func (s *Shell) openXLSDataAI(x *xlsDocument) {
 }
 
 func (s *Shell) openXLSAIMarkdown(x *xlsDocument, worksheet string, region sheet.Range) {
+	if !s.aiEnabled() {
+		return
+	}
 	if !x.commitBeforeSave() {
 		return
 	}

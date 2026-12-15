@@ -349,6 +349,7 @@ func aiWaitText(t *testing.T, d *ui.Driver, want string) {
 	defer cancel()
 	for ctx.Err() == nil {
 		d.Advance(55 * time.Millisecond)
+		d.Frame()
 		if _, found := d.FindText(want); found {
 			return
 		}

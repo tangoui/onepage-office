@@ -79,7 +79,9 @@ func (s *Shell) homeRail(c *ui.Context) {
 		s.homeNav(c, i18n.T("batch.title"), "zip", false, "", "", func() { s.run(c, "batch") })
 		s.homeNav(c, i18n.T("capture.title"), "crop", false, "", "", func() { s.run(c, "capture") })
 		s.homeNav(c, i18n.T("home.pdfTools"), "box", false, "", "", func() { s.openPDFTools("merge") })
-		s.homeNav(c, i18n.T("ribbon.toolbar.markdownForAi"), "ai", false, "", "", s.openAI)
+		if s.aiEnabled() {
+			s.homeNav(c, i18n.T("ribbon.toolbar.markdownForAi"), "ai", false, "", "", s.openAI)
+		}
 		ui.Div(c, layout.Grow(1))
 		s.homeNav(c, i18n.T("home.lightDarkMode"), "moon", false, "", "", s.toggleTheme)
 		s.homeNav(c, i18n.T("shell.commands.settings"), "gear", false, "", "", func() { s.openSettings(0) })
@@ -409,6 +411,9 @@ func (s *Shell) homeTools(c *ui.Context, width float32) {
 		label(c, i18n.T("home.commonTools"), 14.7, p.Ink).Weight(text.Weight(700))
 		ui.Column(c, func() {
 			for _, tool := range homeTools() {
+				if tool.k == kind.AI && !s.aiEnabled() {
+					continue
+				}
 				box := ui.Row(c, func() {
 					ui.Row(c, func() { s.symbol(c, tool.icon, 16, p.Kind(tool.k)) },
 						layout.Size(28, 28), layout.Center(), layout.Middle()).Bg(p.KindSoft(tool.k)).Radius(7)

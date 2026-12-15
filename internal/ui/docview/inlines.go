@@ -107,6 +107,8 @@ func styleAt(inlines []docx.Inline, offset int) docx.RunProps {
 			style = styleAt(v.Inlines, min(offset, size))
 		case *docx.Hyperlink:
 			style = styleAt(v.Inlines, min(offset, size))
+		case *docx.Field:
+			style = styleAt(v.Inlines, min(offset, size))
 		}
 		if size > 0 && offset <= size {
 			return style

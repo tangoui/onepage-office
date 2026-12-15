@@ -39,7 +39,7 @@ func (s *Shell) paletteItems() []paletteItem {
 		if d.Path != "" {
 			openPaths[d.Path] = true
 		}
-		if d.Kind != kind.Home && strings.Contains(strings.ToLower(d.DisplayTitle()), query) {
+		if d.Kind != kind.Home && (d.Kind != kind.AI || s.aiEnabled()) && strings.Contains(strings.ToLower(d.DisplayTitle()), query) {
 			items = append(items, paletteItem{group: i18n.T("palette.openFiles"), title: d.DisplayTitle(), kind: d.Kind, run: func() { s.ws.Activate(d.ID) }})
 		}
 	}
@@ -52,14 +52,14 @@ func (s *Shell) paletteItems() []paletteItem {
 	}
 	if query == "" {
 		for _, tool := range homeTools() {
-			if tool.title == i18n.T("home.splitPdf") || tool.title == i18n.T("home.pdfToWord") {
+			if tool.k == kind.AI && !s.aiEnabled() || tool.title == i18n.T("home.splitPdf") || tool.title == i18n.T("home.pdfToWord") {
 				continue
 			}
 			items = append(items, paletteItem{group: i18n.T("palette.common"), title: tool.title, icon: tool.icon, stage: tool.stage})
 		}
 	}
 	for _, cmd := range s.reg.Search(query) {
-		if cmd.Label == "" || query == "" && (cmd.Stage != "" || cmd.ID == "palette") {
+		if isAICommand(cmd.ID) && !s.aiEnabled() || cmd.Label == "" || query == "" && (cmd.Stage != "" || cmd.ID == "palette") {
 			continue
 		}
 		items = append(items, paletteItem{group: i18n.T("palette.common"), title: cmd.Label, detail: widget.StageHint(cmd.Stage), stage: cmd.Stage,
@@ -200,6 +200,9 @@ var paletteRibbonIcons = sync.OnceValue(ribbon.ActionIcons)
 // entry, then the matching ribbon button, then the icon named by the part
 // after the last colon (tool:select → select), then the action family.
 func paletteCommandIcon(id string) string {
+	if isAICommand(id) {
+		return "ai"
+	}
 	if name := paletteCommandIcons[id]; name != "" {
 		return name
 	}

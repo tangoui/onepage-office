@@ -128,8 +128,6 @@ func TestStreamAcceptsInitialBOMAndCRLineEndings(t *testing.T) {
 
 func TestStreamDetectsTruncation(t *testing.T) {
 	for _, tail := range []string{
-		"",
-		"data: [DONE]",
 		"data: {\"choices\":[{\"delta\":{\"content\":\"\xe4",
 		"data: {\"choices\":[{\"delta\":{\"content\":\"\xe4\"}}]}\n\n",
 	} {
@@ -146,6 +144,32 @@ func TestStreamDetectsTruncation(t *testing.T) {
 	}
 }
 
+func TestStreamCompatibleEOF(t *testing.T) {
+	for _, tc := range []struct {
+		event string
+		want  error
+	}{
+		{"", ErrProtocol},
+		{`{"choices":[{"delta":{"role":"assistant"}}]}`, ErrProtocol},
+		{`{"choices":[{"finish_reason":"stop"}]}`, nil},
+		{`{"choices":[{"delta":{"content":"text"}}]}`, nil},
+	} {
+		t.Run(tc.event, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if tc.event != "" {
+					fmt.Fprintf(w, "data: %s\n\n", tc.event)
+				}
+			}))
+			defer srv.Close()
+			client := Client{Provider: Provider{Endpoint: srv.URL, Model: "model"}}
+			_, err := client.Stream(t.Context(), Request{}, nil)
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("error = %v, want %v", err, tc.want)
+			}
+		})
+	}
+}
+
 func TestServiceErrorsRedactKey(t *testing.T) {
 	const secret = "private-test-key"
 	for _, tc := range []struct {
@@ -155,9 +179,11 @@ func TestServiceErrorsRedactKey(t *testing.T) {
 	}{
 		{401, "incorrect key ", ErrAuth},
 		{403, "forbidden ", ErrAuth},
-		{404, "not found ", ErrModel},
+		{404, "not found ", ErrService},
+		{404, "model not found ", ErrModel},
 		{400, "unknown model ", ErrModel},
-		{503, "server overloaded ", ErrService},
+		{429, "model rate limit ", ErrService},
+		{503, "model server overloaded ", ErrService},
 	} {
 		t.Run(fmt.Sprint(tc.code), func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

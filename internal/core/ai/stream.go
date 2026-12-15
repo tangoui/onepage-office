@@ -57,12 +57,18 @@ func (c Client) stream(ctx context.Context, r Request, onDelta func(string), idl
 	scanner.Buffer(make([]byte, 4096), maxEventSize)
 	scanner.Split(sseLines())
 	var data strings.Builder
-	first := true
-	for scanner.Scan() {
+	first, receivedContent, finished := true, false, false
+	for {
+		scanning := scanner.Scan()
 		if ctx.Err() != nil {
 			return usage, responseError(ctx)
 		}
-		line := scanner.Text()
+		line := ""
+		if scanning {
+			line = scanner.Text()
+		} else if scanner.Err() != nil || data.Len() == 0 {
+			break
+		}
 		if first {
 			line = strings.TrimPrefix(line, "\ufeff")
 			first = false
@@ -87,8 +93,9 @@ func (c Client) stream(ctx context.Context, r Request, onDelta func(string), idl
 		}
 		var chunk struct {
 			Choices []struct {
-				Index int `json:"index"`
-				Delta struct {
+				Index        int    `json:"index"`
+				FinishReason string `json:"finish_reason"`
+				Delta        struct {
 					Content string `json:"content"`
 				} `json:"delta"`
 			} `json:"choices"`
@@ -105,16 +112,23 @@ func (c Client) stream(ctx context.Context, r Request, onDelta func(string), idl
 			usage = *chunk.Usage
 		}
 		for _, choice := range chunk.Choices {
-			if choice.Index == 0 && choice.Delta.Content != "" && onDelta != nil {
-				if ctx.Err() != nil {
-					return usage, responseError(ctx)
+			if choice.Index != 0 {
+				continue
+			}
+			finished = finished || choice.FinishReason != ""
+			if choice.Delta.Content != "" {
+				receivedContent = true
+				if onDelta != nil {
+					onDelta(choice.Delta.Content)
 				}
-				onDelta(choice.Delta.Content)
 			}
 		}
 	}
 	if ctx.Err() != nil {
 		return usage, responseError(ctx)
+	}
+	if scanner.Err() == nil && (finished || receivedContent) {
+		return usage, nil
 	}
 	return usage, ErrProtocol
 }

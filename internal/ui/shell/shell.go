@@ -2,6 +2,7 @@ package shell
 
 import (
 	"image/color"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -110,6 +111,8 @@ type Shell struct {
 	proofing      officeProofing
 	xlsSettings   xlsPrintSettingsDialog
 	preferences   preferenceDialogs
+	aiHTTP        *http.Client
+	aiChats       map[*workspace.Doc]*aiConversation
 	aiSettings    aiSettingsState
 	aiServices    aiSettingsServices
 	translation   wordTranslationSettings
@@ -280,7 +283,9 @@ func (s *Shell) draw(c *ui.Context) {
 				return
 			}
 			if doc.Kind == kind.AI {
-				s.drawAI(c)
+				if s.aiEnabled() {
+					s.drawAI(c, &s.pdf.ai, 0)
+				}
 				return
 			}
 			if doc.Kind == kind.Tools {
@@ -315,7 +320,15 @@ func (s *Shell) draw(c *ui.Context) {
 				s.addPDFToolFiles(paths)
 			}
 		case kind.AI:
-			s.convertAI(paths[0])
+			if s.aiEnabled() {
+				s.convertAI(&s.pdf.ai, paths[0])
+			}
+		case kind.DOC:
+			if chat := s.aiChats[s.ws.Active()]; s.aiEnabled() && chat != nil && chat.open && chat.markdown {
+				s.convertAI(chat.markdownView, paths[0])
+			} else {
+				s.OpenPaths(paths)
+			}
 		default:
 			s.OpenPaths(paths)
 		}

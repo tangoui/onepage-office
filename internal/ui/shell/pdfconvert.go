@@ -109,7 +109,9 @@ func (s *Shell) openPDFConversionMenu(c *ui.Context, r geom.Rect, title string) 
 	case i18n.T("ribbon.toolbar.moreConversions"):
 		items = []widget.MenuItem{
 			{Label: i18n.T("pdf.convert.toPlainText"), Run: func() { s.openPDFConversion(v, convert.Text, false) }},
-			{Label: i18n.T("pdf.convert.toMarkdownForAi"), Icon: "ai", Run: s.openAI},
+		}
+		if s.aiEnabled() {
+			items = append(items, widget.MenuItem{Label: i18n.T("pdf.convert.toMarkdownForAi"), Icon: "ai", Run: s.openAI})
 		}
 	default:
 		return false
