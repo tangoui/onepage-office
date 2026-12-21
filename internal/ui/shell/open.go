@@ -157,7 +157,7 @@ func (s *Shell) openOfficeWindow(app *tango.App, open func(*Shell)) {
 	window.BindWindow(app, surface)
 	window.BindRunner(runner)
 	surface.OnClosed(window.ClosePDFs)
-	runner.Post(func() { open(window) })
+	window.notifyAfterPost(runner.Post)(func() { open(window) })
 }
 
 func (s *Shell) chooseFiles(k kind.Kind) {

@@ -39,7 +39,7 @@ func TestWordSpellingPreferenceControlsPaint(t *testing.T) {
 	if err := s.st.SaveSettings(prefs); err != nil {
 		t.Fatal(err)
 	}
-	d.Runner().Post(func() {})
+	d.Runner().Post(s.changed)
 	d.Settle()
 	if waves() != 0 {
 		t.Fatal("spelling underline still present after disabling it")

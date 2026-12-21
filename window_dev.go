@@ -64,15 +64,13 @@ func startupSize() (int, int) {
 
 // The parity fixtures provide recents with reference timestamps. Open only
 // their tabs so the regular startup path cannot replace those timestamps.
-func openStartupPaths(ws *workspace.Workspace, s *shell.Shell, paths []string) {
+func openStartupPaths(_ *workspace.Workspace, s *shell.Shell, paths []string) {
 	if os.Getenv("ONEPAGE_PARITY_CAPTURE") == "1" && os.Getenv("ONEPAGE_PARITY_TOOLS") == "1" {
 		s.OpenCapturePDFTools(paths)
 		return
 	}
 	if os.Getenv("ONEPAGE_PARITY_FIXTURE") == "1" {
-		for _, path := range paths {
-			_, _ = ws.Open(path)
-		}
+		s.OpenCaptureFixtures(paths)
 		return
 	}
 	s.OpenPaths(paths)
