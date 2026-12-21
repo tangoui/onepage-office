@@ -25,11 +25,15 @@ var xlsFormatNames = i18n.ByLocale(func() []string {
 var xlsFormatCodes = []string{"General", "#,##0.00", "¥#,##0.00", "¥ #,##0.00", "0.0%", "0.00E+00", "yyyy/m/d", "@"}
 var xlsFontNames = []string{"微软雅黑", "宋体", "等线", "黑体", "楷体", "Arial", "Times New Roman"}
 
+type xlsCellForm struct {
+	style sheet.Style
+	size  string
+}
+
 type xlsCellDialog struct {
 	open    bool
 	tab     int
-	style   sheet.Style
-	size    string
+	form    *ui.Signal[xlsCellForm]
 	preview string
 }
 
@@ -96,8 +100,8 @@ func (x *xlsDocument) openFormat(tab int) {
 	ws, v := x.current()
 	at := v.Active()
 	x.format = xlsCellDialog{
-		open: true, tab: max(0, min(5, tab)), style: style,
-		size:    strconv.FormatFloat(style.Font.Size, 'f', -1, 64),
+		open: true, tab: max(0, min(5, tab)),
+		form:    ui.NewSignal(xlsCellForm{style: style, size: strconv.FormatFloat(style.Font.Size, 'f', -1, 64)}),
 		preview: sheetCellPreview(ws, at, style.NumFmt),
 	}
 }
@@ -107,12 +111,14 @@ func sheetCellPreview(ws *sheet.Sheet, at sheet.Ref, format string) string {
 }
 
 func (x *xlsDocument) applyCellFormat() error {
-	value, err := strconv.ParseFloat(x.format.size, 64)
+	form := formSignal(&x.format.form).Peek()
+	value, err := strconv.ParseFloat(form.size, 64)
 	if err != nil || value < 1 || value > 409 {
 		return i18n.Error("sheet.format.enterAValidFontSize")
 	}
-	x.format.style.Font.Size = value
-	return x.applyStyle(xlsFullStyle(x.format.style))
+	form.style.Font.Size = value
+	x.format.form.Set(form)
+	return x.applyStyle(xlsFullStyle(form.style))
 }
 
 func (s *Shell) drawXLSFormat(c *ui.Context, x *xlsDocument) {
@@ -120,7 +126,7 @@ func (s *Shell) drawXLSFormat(c *ui.Context, x *xlsDocument) {
 	if !d.open {
 		return
 	}
-	st := &d.style
+	form := formSignal(&d.form)
 	p := s.palette()
 	widget.Dialog(c, &widget.DialogSpec{
 		Title: i18n.T("sheet.format.formatCells"), Width: 560, Centered: true,
@@ -146,56 +152,42 @@ func (s *Shell) drawXLSFormat(c *ui.Context, x *xlsDocument) {
 				case 0:
 					s.drawXLSNumbers(c, x)
 				case 1:
-					s.xlsField(c, i18n.T("sheet.format.horizontalAlignment"), &st.HAlign, xlsOptions([]string{i18n.T("ribbon.toolbar.general"), i18n.T("ribbon.toolbar.alignLeft"), i18n.T("ribbon.toolbar.center"), i18n.T("ribbon.toolbar.alignRight")}, []string{"general", "left", "center", "right"}))
-					s.xlsField(c, i18n.T("sheet.format.verticalAlignment"), &st.VAlign, xlsOptions([]string{i18n.T("sheet.format.top"), i18n.T("ribbon.toolbar.center"), i18n.T("sheet.format.bottom")}, []string{"top", "center", "bottom"}))
-					bindField(c, &st.Wrap, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-						// TODO(signals-field)
-						return ui.Checkbox(c, i18n.T("ribbon.toolbar.wrapText"), signal)
-					})
+					s.xlsSignalField(c, i18n.T("sheet.format.horizontalAlignment"), ui.Field(form, func(v *xlsCellForm) *string { return &v.style.HAlign }), xlsOptions([]string{i18n.T("ribbon.toolbar.general"), i18n.T("ribbon.toolbar.alignLeft"), i18n.T("ribbon.toolbar.center"), i18n.T("ribbon.toolbar.alignRight")}, []string{"general", "left", "center", "right"}))
+					s.xlsSignalField(c, i18n.T("sheet.format.verticalAlignment"), ui.Field(form, func(v *xlsCellForm) *string { return &v.style.VAlign }), xlsOptions([]string{i18n.T("sheet.format.top"), i18n.T("ribbon.toolbar.center"), i18n.T("sheet.format.bottom")}, []string{"top", "center", "bottom"}))
+					ui.Checkbox(c, i18n.T("ribbon.toolbar.wrapText"), ui.Field(form, func(v *xlsCellForm) *bool { return &v.style.Wrap })).Changed()
 				case 2:
-					s.xlsField(c, i18n.T("ribbon.toolbar.font"), &st.Font.Name, ui.Opts(xlsFontNames...))
-					s.xlsField(c, i18n.T("ribbon.toolbar.fontSize"), &d.size, ui.Opts("8", "9", "10", "11", "12", "14", "16", "18", "20", "24", "28", "36"))
+					s.xlsSignalField(c, i18n.T("ribbon.toolbar.font"), ui.Field(form, func(v *xlsCellForm) *string { return &v.style.Font.Name }), ui.Opts(xlsFontNames...))
+					s.xlsSignalField(c, i18n.T("ribbon.toolbar.fontSize"), ui.Field(form, func(v *xlsCellForm) *string { return &v.size }), ui.Opts("8", "9", "10", "11", "12", "14", "16", "18", "20", "24", "28", "36"))
 					ui.Row(c, func() {
-						bindField(c, &st.Font.Bold, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-							// TODO(signals-field)
-							return ui.Checkbox(c, i18n.T("ribbon.toolbar.bold"), signal)
-						})
-						bindField(c, &st.Font.Italic, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-							// TODO(signals-field)
-							return ui.Checkbox(c, i18n.T("ribbon.toolbar.italic"), signal)
-						})
-						bindField(c, &st.Font.Strike, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-							// TODO(signals-field)
-							return ui.Checkbox(c, i18n.T("ribbon.toolbar.strikethrough"), signal)
-						})
+						ui.Checkbox(c, i18n.T("ribbon.toolbar.bold"), ui.Field(form, func(v *xlsCellForm) *bool { return &v.style.Font.Bold })).Changed()
+						ui.Checkbox(c, i18n.T("ribbon.toolbar.italic"), ui.Field(form, func(v *xlsCellForm) *bool { return &v.style.Font.Italic })).Changed()
+						ui.Checkbox(c, i18n.T("ribbon.toolbar.strikethrough"), ui.Field(form, func(v *xlsCellForm) *bool { return &v.style.Font.Strike })).Changed()
 					}, layout.Gap(14))
-					s.xlsField(c, i18n.T("ribbon.toolbar.underline"), &st.Font.Underline, xlsOptions([]string{i18n.T("ribbon.toolbar.none"), i18n.T("sheet.format.singleUnderline"), i18n.T("sheet.format.doubleUnderline")}, []string{"", "single", "double"}))
-					s.xlsField(c, i18n.T("word.appearance.color"), &st.Font.Color, nil)
+					s.xlsSignalField(c, i18n.T("ribbon.toolbar.underline"), ui.Field(form, func(v *xlsCellForm) *string { return &v.style.Font.Underline }), xlsOptions([]string{i18n.T("ribbon.toolbar.none"), i18n.T("sheet.format.singleUnderline"), i18n.T("sheet.format.doubleUnderline")}, []string{"", "single", "double"}))
+					s.xlsSignalField(c, i18n.T("word.appearance.color"), ui.Field(form, func(v *xlsCellForm) *string { return &v.style.Font.Color }), nil)
 				case 3:
 					for i, field := range []string{i18n.T("sheet.format.leftBorder"), i18n.T("sheet.format.rightBorder"), i18n.T("sheet.format.topBorder"), i18n.T("sheet.format.bottomBorder")} {
-						checked := st.Border[i].Style > 0
+						checked := form.Peek().style.Border[i].Style > 0
 						if bindField(c, &checked, func(signal *ui.Signal[bool]) *ui.CheckboxW {
 							// TODO(signals-field)
 							return ui.Checkbox(c, field, signal)
 						}).Changed() {
-							st.Border[i] = sheet.BorderSide{}
+							border := sheet.BorderSide{}
 							if checked {
-								st.Border[i] = sheet.BorderSide{Style: 1, Color: "1F2328"}
+								border = sheet.BorderSide{Style: 1, Color: "1F2328"}
 							}
+							form.Update(func(v xlsCellForm) xlsCellForm {
+								v.style.Border[i] = border
+								return v
+							})
 						}
 					}
 				case 4:
-					s.xlsField(c, i18n.T("ribbon.toolbar.fillColor"), &st.Fill, nil)
-					ui.Div(c, layout.H(53)).Bg(xlsColor(st.Fill, p.Panel2)).Border(1, p.Line).Radius(5)
+					s.xlsSignalField(c, i18n.T("ribbon.toolbar.fillColor"), ui.Field(form, func(v *xlsCellForm) *string { return &v.style.Fill }), nil)
+					ui.Div(c, layout.H(53)).Bg(xlsColor(form.Peek().style.Fill, p.Panel2)).Border(1, p.Line).Radius(5)
 				case 5:
-					bindField(c, &st.Locked, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-						// TODO(signals-field)
-						return ui.Checkbox(c, i18n.T("sheet.format.locked"), signal)
-					})
-					bindField(c, &st.FormulaHidden, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-						// TODO(signals-field)
-						return ui.Checkbox(c, i18n.T("sheet.format.hideFormulas"), signal)
-					})
+					ui.Checkbox(c, i18n.T("sheet.format.locked"), ui.Field(form, func(v *xlsCellForm) *bool { return &v.style.Locked })).Changed()
+					ui.Checkbox(c, i18n.T("sheet.format.hideFormulas"), ui.Field(form, func(v *xlsCellForm) *bool { return &v.style.FormulaHidden })).Changed()
 				}
 			}, layout.Pad(16), layout.MinH(210), layout.Gap(9))
 		},
@@ -209,25 +201,26 @@ func (s *Shell) drawXLSFormat(c *ui.Context, x *xlsDocument) {
 
 func (s *Shell) drawXLSNumbers(c *ui.Context, x *xlsDocument) {
 	d := &x.format
-	st := &d.style
+	form := formSignal(&d.form)
+	form.Get(c)
 	p := s.palette()
 	names := []int{0, 1, 2, 3, 6, 4, 5, 7}
 	cat := 0
 	for i, code := range xlsFormatCodes {
-		if code == st.NumFmt {
+		if code == form.Peek().style.NumFmt {
 			cat = i
 			break
 		}
 	}
 	if cat == 0 {
 		switch {
-		case strings.Contains(st.NumFmt, "%"):
+		case strings.Contains(form.Peek().style.NumFmt, "%"):
 			cat = 4
-		case strings.Contains(st.NumFmt, "E+"):
+		case strings.Contains(form.Peek().style.NumFmt, "E+"):
 			cat = 5
-		case strings.Contains(st.NumFmt, "¥"):
+		case strings.Contains(form.Peek().style.NumFmt, "¥"):
 			cat = 2
-		case strings.Contains(st.NumFmt, "#") || strings.Contains(st.NumFmt, "0"):
+		case strings.Contains(form.Peek().style.NumFmt, "#") || strings.Contains(form.Peek().style.NumFmt, "0"):
 			cat = 1
 		}
 	}
@@ -255,7 +248,7 @@ func (s *Shell) drawXLSNumbers(c *ui.Context, x *xlsDocument) {
 						box.Bg(p.KindSoft(x.doc.Kind)).A11yState(a11y.Selected)
 					}
 					if buttonHit(c, box, xlsFormatNames()[i], false, p.Hover).Clicked {
-						st.NumFmt = xlsFormatCodes[i]
+						ui.Field(form, func(v *xlsCellForm) *string { return &v.style.NumFmt }).Set(xlsFormatCodes[i])
 						widget.Changed(c)
 					}
 				}
@@ -263,17 +256,17 @@ func (s *Shell) drawXLSNumbers(c *ui.Context, x *xlsDocument) {
 		}, layout.W(150), layout.Shrink(0), layout.Gap(4))
 		ui.Column(c, func() {
 			ws, v := x.current()
-			d.preview = sheetCellPreview(ws, v.Active(), st.NumFmt)
+			d.preview = sheetCellPreview(ws, v.Active(), form.Peek().style.NumFmt)
 			s.xlsDialogSection(c, i18n.T("sheet.format.sample"))
 			ui.Row(c, func() { label(c, d.preview, 13, p.Ink).FontFamily("monospace") }, layout.H(36), layout.PadVH(0, 10), layout.Middle()).Bg(p.Panel2).Border(1, p.Line).Radius(6)
 			if cat >= 1 && cat <= 5 {
 				ui.Row(c, func() {
 					label(c, i18n.T("sheet.format.decimalPlaces"), 12.8, p.Ink2).Layout(layout.Grow(1))
 					if s.xlsDialogButton(c, "−", false, false) {
-						st.NumFmt = xlsChangeDecimals(st.NumFmt, -1)
+						ui.Field(form, func(v *xlsCellForm) *string { return &v.style.NumFmt }).Set(xlsChangeDecimals(form.Peek().style.NumFmt, -1))
 					}
 					if s.xlsDialogButton(c, "＋", false, false) {
-						st.NumFmt = xlsChangeDecimals(st.NumFmt, 1)
+						ui.Field(form, func(v *xlsCellForm) *string { return &v.style.NumFmt }).Set(xlsChangeDecimals(form.Peek().style.NumFmt, 1))
 					}
 				}, layout.Middle(), layout.Gap(5))
 			}
@@ -294,6 +287,17 @@ func (s *Shell) xlsField(c *ui.Context, title string, value *string, choices []u
 				// TODO(signals-field)
 				return ui.Input(c, signal).A11yLabel(title).Layout(layout.Grow(1), layout.MinW(0))
 			})
+		}
+	}, layout.Gap(8), layout.Middle())
+}
+
+func (s *Shell) xlsSignalField(c *ui.Context, title string, value *ui.Signal[string], choices []ui.Option) {
+	ui.Row(c, func() {
+		label(c, title, 12.8, s.palette().Ink2).Layout(layout.W(85), layout.Shrink(0))
+		if len(choices) > 0 {
+			ui.Select(c, value, choices).A11yLabel(title).Layout(layout.Grow(1), layout.MinW(0)).Changed()
+		} else {
+			ui.Input(c, value).A11yLabel(title).Layout(layout.Grow(1), layout.MinW(0)).Changed()
 		}
 	}, layout.Gap(8), layout.Middle())
 }

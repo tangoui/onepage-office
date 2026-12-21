@@ -223,7 +223,10 @@ func TestCondFormatPaint(t *testing.T) {
 func TestCellDialogApplies(t *testing.T) {
 	x := testXLS(t, [][]sheet.Cell{{{Value: sheet.Value{Kind: sheet.Number, Num: 8}}}})
 	x.openFormat(0)
-	x.format.style.Font.Bold, x.format.style.Fill, x.format.style.Wrap = true, "E9F5EE", true
+	x.format.form.Update(func(d xlsCellForm) xlsCellForm {
+		d.style.Font.Bold, d.style.Fill, d.style.Wrap = true, "E9F5EE", true
+		return d
+	})
 	if err := x.applyCellFormat(); err != nil {
 		t.Fatal(err)
 	}

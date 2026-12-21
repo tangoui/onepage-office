@@ -22,18 +22,22 @@ import (
 	"onepage-office/internal/ui/widget"
 )
 
-type wordFormatDialog struct {
-	fontOpen, paraOpen, countOpen                 bool
-	font                                          docx.RunProps
-	fontSize, fontShape, fontUnder, fontSpacing   string
+type wordFontForm struct {
+	font                                        docx.RunProps
+	fontSize, fontShape, fontUnder, fontSpacing string
+}
+
+type wordParagraphForm struct {
 	para                                          docx.ParaProps
 	left, right, first, before, after, line, tabs string
 	align, rule, outline                          string
-	widowState                                    *ui.Signal[bool]
+	widow                                         bool
 }
 
-func (d *wordFormatDialog) widowSignal() *ui.Signal[bool] {
-	return formSignal(&d.widowState)
+type wordFormatDialog struct {
+	fontOpen, paraOpen, countOpen bool
+	fontForm                      *ui.Signal[wordFontForm]
+	paraForm                      *ui.Signal[wordParagraphForm]
 }
 
 var wordFonts = []struct{ label, east, latin string }{
@@ -250,14 +254,11 @@ func (s *Shell) wordFormatCommand(key, arg string) {
 	case "d:border":
 		s.openWordBorder(v)
 	case "d:fontdlg":
-		v.format.font = active
-		v.format.fontSize = wordSizeDisplay(active.SizeHalfPt)
-		v.format.fontShape = fontShape(active)
-		v.format.fontUnder = active.Underline
-		if v.format.fontUnder == "" {
-			v.format.fontUnder = "none"
+		form := wordFontForm{font: active, fontSize: wordSizeDisplay(active.SizeHalfPt), fontShape: fontShape(active), fontUnder: active.Underline, fontSpacing: wordPoints(active.SpacingTwips)}
+		if form.fontUnder == "" {
+			form.fontUnder = "none"
 		}
-		v.format.fontSpacing = wordPoints(active.SpacingTwips)
+		v.format.fontForm = ui.NewSignal(form)
 		v.format.fontOpen = true
 	case "d:para":
 		v.format.beginParagraph(e.CurrentParagraph())
@@ -527,34 +528,47 @@ func wordSelectField(c *ui.Context, title string, value *string, options []ui.Op
 	})
 }
 
+func wordTextSignal(c *ui.Context, title string, value *ui.Signal[string]) {
+	wordField(c, title, func() {
+		ui.Input(c, value).A11yLabel(title).Layout(uilayout.Stretch()).Changed()
+	})
+}
+
+func wordSelectSignal(c *ui.Context, title string, value *ui.Signal[string], options []ui.Option) {
+	wordField(c, title, func() {
+		ui.Select(c, value, options).A11yLabel(title).Layout(uilayout.Stretch()).Changed()
+	})
+}
+
 func (p *wordFormatDialog) beginParagraph(props docx.ParaProps) {
-	p.para = props
-	p.align = string(props.Align)
-	if p.align == "" {
-		p.align = "left"
+	form := wordParagraphForm{para: props}
+	form.align = string(props.Align)
+	if form.align == "" {
+		form.align = "left"
 	}
-	p.rule = string(props.LineRule)
-	if p.rule == "" {
-		p.rule = "auto"
+	form.rule = string(props.LineRule)
+	if form.rule == "" {
+		form.rule = "auto"
 	}
-	p.left, p.right, p.first = wordPoints(props.IndentLeftTwips), wordPoints(props.IndentRightTwips), wordPoints(props.IndentFirstTwips)
-	p.before, p.after = wordPoints(props.SpacingBeforeTwips), wordPoints(props.SpacingAfterTwips)
-	p.line = wordPoints(props.Line)
-	if p.rule == "auto" {
-		p.line = fmt.Sprintf("%g", float64(max(props.Line, 240))/240)
+	form.left, form.right, form.first = wordPoints(props.IndentLeftTwips), wordPoints(props.IndentRightTwips), wordPoints(props.IndentFirstTwips)
+	form.before, form.after = wordPoints(props.SpacingBeforeTwips), wordPoints(props.SpacingAfterTwips)
+	form.line = wordPoints(props.Line)
+	if form.rule == "auto" {
+		form.line = fmt.Sprintf("%g", float64(max(props.Line, 240))/240)
 	}
-	p.widowSignal().Set(props.WidowControl == nil || *props.WidowControl)
-	p.outline = "9"
+	form.widow = props.WidowControl == nil || *props.WidowControl
+	form.outline = "9"
 	if props.OutlineSet {
-		p.outline = strconv.Itoa(props.OutlineLevel)
+		form.outline = strconv.Itoa(props.OutlineLevel)
 	}
-	p.tabs = ""
+	form.tabs = ""
 	for i, tab := range props.TabStopsTwips {
 		if i > 0 {
-			p.tabs += ", "
+			form.tabs += ", "
 		}
-		p.tabs += wordPoints(tab)
+		form.tabs += wordPoints(tab)
 	}
+	p.paraForm = ui.NewSignal(form)
 	p.paraOpen = true
 }
 
@@ -570,6 +584,8 @@ func parseWordNumber(s string) float64 {
 func (s *Shell) drawWordFormatDialogs(c *ui.Context, v *wordDocument) {
 	p := &v.format
 	e := v.editor
+	fontForm := formSignal(&p.fontForm)
+	paraForm := formSignal(&p.paraForm)
 	widget.Dialog(c, &widget.DialogSpec{
 		Title: i18n.T("ribbon.toolbar.font"), Width: 520, Centered: true, Tabs: []string{i18n.T("ribbon.toolbar.font"), i18n.T("word.commands.characterSpacing")},
 		Body: func(c *ui.Context, tab int) {
@@ -581,68 +597,62 @@ func (s *Shell) drawWordFormatDialogs(c *ui.Context, v *wordDocument) {
 						names = append(names, font.label)
 					}
 					ui.Row(c, func() {
-						wordSelectField(c, i18n.T("word.commands.eastAsianFont"), &p.font.FontEastAsia, wordOptions(east, names))
-						wordSelectField(c, i18n.T("word.commands.latinFont"), &p.font.FontASCII, wordOptions([]string{"", "Arial", "Times New Roman", "Calibri"}, []string{i18n.T("word.commands.useEastAsianFont")}))
+						wordSelectSignal(c, i18n.T("word.commands.eastAsianFont"), ui.Field(fontForm, func(v *wordFontForm) *string { return &v.font.FontEastAsia }), wordOptions(east, names))
+						wordSelectSignal(c, i18n.T("word.commands.latinFont"), ui.Field(fontForm, func(v *wordFontForm) *string { return &v.font.FontASCII }), wordOptions([]string{"", "Arial", "Times New Roman", "Calibri"}, []string{i18n.T("word.commands.useEastAsianFont")}))
 					}, uilayout.Gap(12))
 					ui.Row(c, func() {
-						wordSelectField(c, i18n.T("word.commands.fontStyle"), &p.fontShape, wordOptions([]string{i18n.T("ribbon.toolbar.general"), i18n.T("ribbon.toolbar.italic"), i18n.T("ribbon.toolbar.bold"), i18n.T("word.commands.boldItalic")}, nil))
-						wordTextField(c, i18n.T("ribbon.toolbar.fontSize"), &p.fontSize)
+						wordSelectSignal(c, i18n.T("word.commands.fontStyle"), ui.Field(fontForm, func(v *wordFontForm) *string { return &v.fontShape }), wordOptions([]string{i18n.T("ribbon.toolbar.general"), i18n.T("ribbon.toolbar.italic"), i18n.T("ribbon.toolbar.bold"), i18n.T("word.commands.boldItalic")}, nil))
+						wordTextSignal(c, i18n.T("ribbon.toolbar.fontSize"), ui.Field(fontForm, func(v *wordFontForm) *string { return &v.fontSize }))
 					}, uilayout.Gap(12))
 					ui.Row(c, func() {
-						wordTextField(c, i18n.T("ribbon.toolbar.fontColor"), &p.font.Color)
-						wordSelectField(c, i18n.T("ribbon.toolbar.underline"), &p.fontUnder, wordOptions(wordUnderline, wordUnderlineLabels()))
+						wordTextSignal(c, i18n.T("ribbon.toolbar.fontColor"), ui.Field(fontForm, func(v *wordFontForm) *string { return &v.font.Color }))
+						wordSelectSignal(c, i18n.T("ribbon.toolbar.underline"), ui.Field(fontForm, func(v *wordFontForm) *string { return &v.fontUnder }), wordOptions(wordUnderline, wordUnderlineLabels()))
 					}, uilayout.Gap(12))
 					label(c, i18n.T("word.commands.effects"), 12, s.palette().Ink2)
 					ui.Row(c, func() {
-						bindField(c, &p.font.Strike, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-							// TODO(signals-field)
-							return ui.Checkbox(c, i18n.T("ribbon.toolbar.strikethrough"), signal)
-						})
-						bindField(c, &p.font.SmallCaps, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-							// TODO(signals-field)
-							return ui.Checkbox(c, i18n.T("word.commands.smallCaps"), signal)
-						})
-						wordSelectField(c, i18n.T("word.commands.position"), &p.font.VertAlign, wordOptions([]string{"baseline", "superscript", "subscript"}, []string{i18n.T("word.commands.normal"), i18n.T("ribbon.toolbar.superscript"), i18n.T("ribbon.toolbar.subscript")}))
+						ui.Checkbox(c, i18n.T("ribbon.toolbar.strikethrough"), ui.Field(fontForm, func(v *wordFontForm) *bool { return &v.font.Strike })).Changed()
+						ui.Checkbox(c, i18n.T("word.commands.smallCaps"), ui.Field(fontForm, func(v *wordFontForm) *bool { return &v.font.SmallCaps })).Changed()
+						wordSelectSignal(c, i18n.T("word.commands.position"), ui.Field(fontForm, func(v *wordFontForm) *string { return &v.font.VertAlign }), wordOptions([]string{"baseline", "superscript", "subscript"}, []string{i18n.T("word.commands.normal"), i18n.T("ribbon.toolbar.superscript"), i18n.T("ribbon.toolbar.subscript")}))
 					}, uilayout.Gap(12))
 					ui.Row(c, func() {
-						emphasis := p.font.Emphasis != "" && p.font.Emphasis != "none"
+						emphasis := fontForm.Peek().font.Emphasis != "" && fontForm.Peek().font.Emphasis != "none"
 						if bindField(c, &emphasis, func(signal *ui.Signal[bool]) *ui.CheckboxW {
 							// TODO(signals-field)
 							return ui.Checkbox(c, i18n.T("word.commands.emphasisMarks"), signal)
 						}).Changed() {
-							p.font.Emphasis = "none"
+							value := "none"
 							if emphasis {
-								p.font.Emphasis = "dot"
+								value = "dot"
 							}
+							ui.Field(fontForm, func(v *wordFontForm) *string { return &v.font.Emphasis }).Set(value)
 						}
-						bindField(c, &p.font.Hidden, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-							// TODO(signals-field)
-							return ui.Checkbox(c, i18n.T("word.commands.hidden"), signal)
-						})
+						ui.Checkbox(c, i18n.T("word.commands.hidden"), ui.Field(fontForm, func(v *wordFontForm) *bool { return &v.font.Hidden })).Changed()
 					}, uilayout.Gap(12))
 				} else {
-					wordTextField(c, i18n.T("word.commands.spacingPt"), &p.fontSpacing)
+					wordTextSignal(c, i18n.T("word.commands.spacingPt"), ui.Field(fontForm, func(v *wordFontForm) *string { return &v.fontSpacing }))
 				}
 				label(c, i18n.T("ribbon.toolbar.preview"), 12, s.palette().Ink2)
 				sample := e.SelectedText()
 				if sample == "" {
 					sample = i18n.T("word.commands.aabbcc")
 				}
-				preview, _ := docTextStyle(docFontSpec(p.font), float64(max(14, wordHalfPoints(p.fontSize)))/2, fontfallback.Chinese)
+				preview, _ := docTextStyle(docFontSpec(fontForm.Peek().font), float64(max(14, wordHalfPoints(fontForm.Peek().fontSize)))/2, fontfallback.Chinese)
 				ui.Row(c, func() {
-					label(c, sample, max(12, preview.Size), wordColor(p.font.Color, s.palette().Ink)).FontFamily(preview.FontFamily).
+					label(c, sample, max(12, preview.Size), wordColor(fontForm.Peek().font.Color, s.palette().Ink)).FontFamily(preview.FontFamily).
 						Weight(preview.Weight).Ellipsis()
 				}, uilayout.H(58), uilayout.Center(), uilayout.Middle()).Bg(s.palette().Panel2).Border(1, s.palette().Line)
 			}, uilayout.Pad(16), uilayout.Gap(9))
 		},
 		OnOK: func() bool {
-			p.font.SizeHalfPt = max(2, wordHalfPoints(p.fontSize))
-			p.font.Bold, p.font.Italic = strings.Contains(p.fontShape, i18n.T("ribbon.toolbar.bold")), strings.Contains(p.fontShape, i18n.T("ribbon.toolbar.italic"))
-			p.font.BoldOff, p.font.ItalicOff, p.font.StrikeOff = !p.font.Bold, !p.font.Italic, !p.font.Strike
-			p.font.Underline = p.fontUnder
-			p.font.SmallCapsOff, p.font.HiddenOff = !p.font.SmallCaps, !p.font.Hidden
-			p.font.SpacingTwips = int(math.Round(parseWordNumber(p.fontSpacing) * 20))
-			e.FormatText(func(props *docx.RunProps) { *props = p.font })
+			form := fontForm.Peek()
+			form.font.SizeHalfPt = max(2, wordHalfPoints(form.fontSize))
+			form.font.Bold, form.font.Italic = strings.Contains(form.fontShape, i18n.T("ribbon.toolbar.bold")), strings.Contains(form.fontShape, i18n.T("ribbon.toolbar.italic"))
+			form.font.BoldOff, form.font.ItalicOff, form.font.StrikeOff = !form.font.Bold, !form.font.Italic, !form.font.Strike
+			form.font.Underline = form.fontUnder
+			form.font.SmallCapsOff, form.font.HiddenOff = !form.font.SmallCaps, !form.font.Hidden
+			form.font.SpacingTwips = int(math.Round(parseWordNumber(form.fontSpacing) * 20))
+			fontForm.Set(form)
+			e.FormatText(func(props *docx.RunProps) { *props = form.font })
 			s.wordChanged(v)
 			return true
 		},
@@ -654,26 +664,26 @@ func (s *Shell) drawWordFormatDialogs(c *ui.Context, v *wordDocument) {
 				if tab == 0 {
 					label(c, i18n.T("ribbon.toolbar.general"), 12, s.palette().Ink2)
 					ui.Row(c, func() {
-						wordSelectField(c, i18n.T("word.commands.alignment"), &p.align, wordOptions(wordAlign, wordAlignLabels()))
-						wordSelectField(c, i18n.T("word.commands.outlineLevel"), &p.outline, wordOptions([]string{"9", "0", "1", "2"}, []string{i18n.T("word.commands.bodyText"), i18n.T("word.commands.level1"), i18n.T("word.commands.level2"), i18n.T("word.commands.level3")}))
+						wordSelectSignal(c, i18n.T("word.commands.alignment"), ui.Field(paraForm, func(v *wordParagraphForm) *string { return &v.align }), wordOptions(wordAlign, wordAlignLabels()))
+						wordSelectSignal(c, i18n.T("word.commands.outlineLevel"), ui.Field(paraForm, func(v *wordParagraphForm) *string { return &v.outline }), wordOptions([]string{"9", "0", "1", "2"}, []string{i18n.T("word.commands.bodyText"), i18n.T("word.commands.level1"), i18n.T("word.commands.level2"), i18n.T("word.commands.level3")}))
 					}, uilayout.Gap(12))
 					label(c, i18n.T("word.commands.indentationPt"), 12, s.palette().Ink2)
 					ui.Row(c, func() {
-						wordTextField(c, i18n.T("word.commands.beforeText"), &p.left)
-						wordTextField(c, i18n.T("word.commands.firstLineIndent"), &p.first)
+						wordTextSignal(c, i18n.T("word.commands.beforeText"), ui.Field(paraForm, func(v *wordParagraphForm) *string { return &v.left }))
+						wordTextSignal(c, i18n.T("word.commands.firstLineIndent"), ui.Field(paraForm, func(v *wordParagraphForm) *string { return &v.first }))
 					}, uilayout.Gap(12))
 					ui.Row(c, func() {
-						wordTextField(c, i18n.T("word.commands.afterText"), &p.right)
-						wordTextField(c, i18n.T("word.commands.tabs"), &p.tabs)
+						wordTextSignal(c, i18n.T("word.commands.afterText"), ui.Field(paraForm, func(v *wordParagraphForm) *string { return &v.right }))
+						wordTextSignal(c, i18n.T("word.commands.tabs"), ui.Field(paraForm, func(v *wordParagraphForm) *string { return &v.tabs }))
 					}, uilayout.Gap(12))
 					label(c, i18n.T("word.commands.spacing"), 12, s.palette().Ink2)
 					ui.Row(c, func() {
-						wordTextField(c, i18n.T("word.commands.beforePt"), &p.before)
-						wordSelectField(c, i18n.T("ribbon.toolbar.lineSpacing"), &p.rule, wordOptions([]string{"auto", "atLeast", "exact"}, []string{i18n.T("word.commands.multiple"), i18n.T("word.commands.atLeast"), i18n.T("word.commands.exactly")}))
+						wordTextSignal(c, i18n.T("word.commands.beforePt"), ui.Field(paraForm, func(v *wordParagraphForm) *string { return &v.before }))
+						wordSelectSignal(c, i18n.T("ribbon.toolbar.lineSpacing"), ui.Field(paraForm, func(v *wordParagraphForm) *string { return &v.rule }), wordOptions([]string{"auto", "atLeast", "exact"}, []string{i18n.T("word.commands.multiple"), i18n.T("word.commands.atLeast"), i18n.T("word.commands.exactly")}))
 					}, uilayout.Gap(12))
 					ui.Row(c, func() {
-						wordTextField(c, i18n.T("word.commands.afterPt"), &p.after)
-						wordTextField(c, i18n.T("word.commands.at"), &p.line)
+						wordTextSignal(c, i18n.T("word.commands.afterPt"), ui.Field(paraForm, func(v *wordParagraphForm) *string { return &v.after }))
+						wordTextSignal(c, i18n.T("word.commands.at"), ui.Field(paraForm, func(v *wordParagraphForm) *string { return &v.line }))
 					}, uilayout.Gap(12))
 					label(c, i18n.T("ribbon.toolbar.preview"), 12, s.palette().Ink2)
 					ui.Column(c, func() {
@@ -683,41 +693,37 @@ func (s *Shell) drawWordFormatDialogs(c *ui.Context, v *wordDocument) {
 					}, uilayout.H(76), uilayout.Pad(10), uilayout.Gap(7)).Bg(s.palette().Panel2)
 				} else {
 					label(c, i18n.T("ribbon.toolbar.pageBreak"), 12, s.palette().Ink2)
-					ui.Checkbox(c, i18n.T("word.commands.widowOrphanControl"), p.widowSignal()).Changed()
-					bindField(c, &p.para.KeepNext, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-						// TODO(signals-field)
-						return ui.Checkbox(c, i18n.T("word.commands.keepWithNext"), signal)
-					})
-					bindField(c, &p.para.PageBreakBefore, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-						// TODO(signals-field)
-						return ui.Checkbox(c, i18n.T("word.commands.pageBreakBefore"), signal)
-					})
+					ui.Checkbox(c, i18n.T("word.commands.widowOrphanControl"), ui.Field(paraForm, func(v *wordParagraphForm) *bool { return &v.widow })).Changed()
+					ui.Checkbox(c, i18n.T("word.commands.keepWithNext"), ui.Field(paraForm, func(v *wordParagraphForm) *bool { return &v.para.KeepNext })).Changed()
+					ui.Checkbox(c, i18n.T("word.commands.pageBreakBefore"), ui.Field(paraForm, func(v *wordParagraphForm) *bool { return &v.para.PageBreakBefore })).Changed()
 				}
 			}, uilayout.Pad(16), uilayout.Gap(9))
 		},
 		OnOK: func() bool {
-			p.para.Align = docx.Align(p.align)
-			p.para.LineRule = docx.LineRule(p.rule)
-			p.para.Line = int(math.Round(parseWordNumber(p.line) * 20))
-			if p.rule == "auto" {
-				p.para.Line = int(math.Round(parseWordNumber(p.line) * 240))
+			form := paraForm.Peek()
+			form.para.Align = docx.Align(form.align)
+			form.para.LineRule = docx.LineRule(form.rule)
+			form.para.Line = int(math.Round(parseWordNumber(form.line) * 20))
+			if form.rule == "auto" {
+				form.para.Line = int(math.Round(parseWordNumber(form.line) * 240))
 			}
-			p.para.OutlineLevel, _ = strconv.Atoi(p.outline)
-			p.para.OutlineSet = true
-			p.para.IndentLeftTwips = int(math.Round(parseWordNumber(p.left) * 20))
-			p.para.IndentRightTwips = int(math.Round(parseWordNumber(p.right) * 20))
-			p.para.IndentFirstTwips = int(math.Round(parseWordNumber(p.first) * 20))
-			p.para.SpacingBeforeTwips = int(math.Round(parseWordNumber(p.before) * 20))
-			p.para.SpacingAfterTwips = int(math.Round(parseWordNumber(p.after) * 20))
-			widow := p.widowSignal().Peek()
-			p.para.WidowControl = &widow
-			p.para.TabStopsTwips = nil
-			for _, value := range strings.FieldsFunc(p.tabs, func(r rune) bool { return r == ',' || r == '，' }) {
+			form.para.OutlineLevel, _ = strconv.Atoi(form.outline)
+			form.para.OutlineSet = true
+			form.para.IndentLeftTwips = int(math.Round(parseWordNumber(form.left) * 20))
+			form.para.IndentRightTwips = int(math.Round(parseWordNumber(form.right) * 20))
+			form.para.IndentFirstTwips = int(math.Round(parseWordNumber(form.first) * 20))
+			form.para.SpacingBeforeTwips = int(math.Round(parseWordNumber(form.before) * 20))
+			form.para.SpacingAfterTwips = int(math.Round(parseWordNumber(form.after) * 20))
+			widow := form.widow
+			form.para.WidowControl = &widow
+			form.para.TabStopsTwips = nil
+			for _, value := range strings.FieldsFunc(form.tabs, func(r rune) bool { return r == ',' || r == '，' }) {
 				if n := parseWordNumber(value); n > 0 {
-					p.para.TabStopsTwips = append(p.para.TabStopsTwips, int(math.Round(n*20)))
+					form.para.TabStopsTwips = append(form.para.TabStopsTwips, int(math.Round(n*20)))
 				}
 			}
-			e.FormatParagraphs(func(props *docx.ParaProps) { *props = p.para })
+			paraForm.Set(form)
+			e.FormatParagraphs(func(props *docx.ParaProps) { *props = form.para })
 			s.wordChanged(v)
 			return true
 		},
