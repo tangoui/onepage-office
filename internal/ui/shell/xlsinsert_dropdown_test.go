@@ -17,7 +17,7 @@ func TestXLSInsertDropdowns(t *testing.T) {
 	click(t, d, a11y.RoleTab, "插入")
 	click(t, d, a11y.RoleButton, "迷你图")
 	click(t, d, a11y.RoleMenuItem, "盈亏")
-	if state := x.advanced.organize; !state.open || state.choice != string(sheet.SparklineWinLoss) {
+	if state := x.advanced.organize; !state.openSignal().Peek() || state.choice != string(sheet.SparklineWinLoss) {
 		t.Fatalf("sparkline dialog = %+v", state)
 	}
 	click(t, d, a11y.RoleButton, "取消")

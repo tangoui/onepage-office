@@ -19,8 +19,12 @@ import (
 )
 
 type xlsWatermarkDialog struct {
-	open        bool
 	name, value string
+	openState   *ui.Signal[bool]
+}
+
+func (d *xlsWatermarkDialog) openSignal() *ui.Signal[bool] {
+	return formSignal(&d.openState)
 }
 
 func (s *Shell) xlsBackgroundMenu(x *xlsDocument, watermark bool) []widget.MenuItem {
@@ -29,7 +33,7 @@ func (s *Shell) xlsBackgroundMenu(x *xlsDocument, watermark bool) []widget.MenuI
 	if watermark {
 		return []widget.MenuItem{
 			{Label: i18n.T("sheet.dropdown.insertWatermark"), Icon: "water", Run: func() {
-				x.advanced.watermark = xlsWatermarkDialog{open: true, name: name}
+				x.advanced.watermark = xlsWatermarkDialog{name: name, openState: ui.NewSignal[bool](true)}
 			}},
 			{Label: i18n.T("sheet.dropdown.removeWatermark"), Icon: "clear", Disabled: !x.book.SheetHasWatermark(name), Run: func() {
 				xlsToast(x.mutate(sheet.SetSheetBackground{Sheet: name, Watermark: true}))
@@ -53,10 +57,10 @@ func (s *Shell) xlsBackgroundMenu(x *xlsDocument, watermark bool) []widget.MenuI
 
 func (s *Shell) drawXLSWatermark(c *ui.Context, x *xlsDocument) {
 	d := &x.advanced.watermark
-	if !d.open {
+	if !d.openSignal().Get(c) {
 		return
 	}
-	xlsAdvancedModal(c, &d.open, i18n.T("sheet.dropdown.insertWatermark"), 440, func() {
+	xlsAdvancedModal(c, d.openSignal(), i18n.T("sheet.dropdown.insertWatermark"), 440, func() {
 		ui.Column(c, func() {
 			s.xlsAdvancedField(c, i18n.T("ribbon.toolbar.text"), &d.value, nil)
 		}, layout.Pad(16), layout.Gap(8))

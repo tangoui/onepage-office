@@ -20,14 +20,61 @@ import (
 )
 
 type pdfConvertView struct {
-	open, finished, busy                bool
-	format                              convert.Format
-	title, rangeMode, pageRange         string
-	mode, imageFormat, dpi, destination string
-	recognize, overlay, longImage       bool
-	progress                            string
-	output                              string
-	cancel                              context.CancelFunc
+	open, finished, busy bool
+	format               convert.Format
+	title                string
+	progress             string
+	output               string
+	cancel               context.CancelFunc
+	form                 *ui.Signal[pdfConvertViewFormValues]
+}
+
+type pdfConvertViewFormValues struct {
+	rangeMode   string
+	pageRange   string
+	mode        string
+	imageFormat string
+	dpi         string
+	destination string
+	recognize   bool
+	overlay     bool
+	longImage   bool
+}
+
+func (d *pdfConvertView) rangeModeSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *pdfConvertViewFormValues) *string { return &v.rangeMode })
+}
+
+func (d *pdfConvertView) pageRangeSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *pdfConvertViewFormValues) *string { return &v.pageRange })
+}
+
+func (d *pdfConvertView) modeSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *pdfConvertViewFormValues) *string { return &v.mode })
+}
+
+func (d *pdfConvertView) imageFormatSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *pdfConvertViewFormValues) *string { return &v.imageFormat })
+}
+
+func (d *pdfConvertView) dpiSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *pdfConvertViewFormValues) *string { return &v.dpi })
+}
+
+func (d *pdfConvertView) destinationSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *pdfConvertViewFormValues) *string { return &v.destination })
+}
+
+func (d *pdfConvertView) recognizeSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *pdfConvertViewFormValues) *bool { return &v.recognize })
+}
+
+func (d *pdfConvertView) overlaySignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *pdfConvertViewFormValues) *bool { return &v.overlay })
+}
+
+func (d *pdfConvertView) longImageSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *pdfConvertViewFormValues) *bool { return &v.longImage })
 }
 
 func (s *Shell) choosePDFForWord() {
@@ -83,14 +130,12 @@ func (s *Shell) openPDFConversion(v *pdfDocument, format convert.Format, long bo
 	if v.conversion.busy {
 		return
 	}
-	v.conversion = pdfConvertView{open: true, format: format, title: i18n.T("pdf.convert.pdfTo") + info[0],
-		rangeMode: i18n.T("word.print.allPages"), imageFormat: "PNG", dpi: "150", longImage: long, recognize: true,
-		destination: filepath.Join(filepath.Dir(doc.Path), name)}
+	v.conversion = pdfConvertView{open: true, format: format, title: i18n.T("pdf.convert.pdfTo") + info[0], form: ui.NewSignal(pdfConvertViewFormValues{rangeMode: i18n.T("word.print.allPages"), imageFormat: "PNG", dpi: "150", longImage: long, recognize: true, destination: filepath.Join(filepath.Dir(doc.Path), name)})}
 	switch format {
 	case convert.Word:
-		v.conversion.mode = i18n.T("pdf.convert.preserveLayoutBestForPrinting")
+		v.conversion.modeSignal().Set(i18n.T("pdf.convert.preserveLayoutBestForPrinting"))
 	case convert.Excel:
-		v.conversion.mode = i18n.T("pdf.convert.convertTablesOnly")
+		v.conversion.modeSignal().Set(i18n.T("pdf.convert.convertTablesOnly"))
 	}
 }
 
@@ -137,66 +182,39 @@ func (s *Shell) drawPDFConversion(c *ui.Context, v *pdfDocument) {
 						return
 					}
 					s.pdfFormRow(c, i18n.T("pdf.convert.pageRange"), func() {
-						bindField(c, &d.rangeMode, func(signal *ui.Signal[string]) *ui.SelectW {
-							// TODO(signals-field)
-							return ui.Select(c, signal, ui.Opts(i18n.T("word.print.allPages"), i18n.T("word.watermark.currentPage"), i18n.T("word.print.custom"))).A11yLabel(i18n.T("pdf.convert.pageRange")).Layout(layout.Grow(1))
-						})
+						ui.Select(c, d.rangeModeSignal(), ui.Opts(i18n.T("word.print.allPages"), i18n.T("word.watermark.currentPage"), i18n.T("word.print.custom"))).A11yLabel(i18n.T("pdf.convert.pageRange")).Layout(layout.Grow(1)).Changed()
 					})
-					if d.rangeMode == i18n.T("word.print.custom") {
+					if d.rangeModeSignal().Peek() == i18n.T("word.print.custom") {
 						s.pdfFormRow(c, "", func() {
-							bindField(c, &d.pageRange, func(signal *ui.Signal[string]) *ui.InputW {
-								// TODO(signals-field)
-								return ui.Input(c, signal).A11yLabel(i18n.T("pdf.convert.customPageRange")).Placeholder(i18n.T("pdf.convert.forExample12")).Layout(layout.Grow(1))
-							})
+							ui.Input(c, d.pageRangeSignal()).A11yLabel(i18n.T("pdf.convert.customPageRange")).Placeholder(i18n.T("pdf.convert.forExample12")).Layout(layout.Grow(1)).Changed()
 						})
 					}
 					switch d.format {
 					case convert.Word:
 						s.pdfFormRow(c, i18n.T("pdf.convert.conversionMode"), func() {
-							bindField(c, &d.mode, func(signal *ui.Signal[string]) *ui.SelectW {
-								// TODO(signals-field)
-								return ui.Select(c, signal, ui.Opts(i18n.T("pdf.convert.preserveLayoutBestForPrinting"), i18n.T("pdf.convert.flowingTextEasierToEdit"))).A11yLabel(i18n.T("pdf.convert.conversionMode")).Layout(layout.Grow(1))
-							})
+							ui.Select(c, d.modeSignal(), ui.Opts(i18n.T("pdf.convert.preserveLayoutBestForPrinting"), i18n.T("pdf.convert.flowingTextEasierToEdit"))).A11yLabel(i18n.T("pdf.convert.conversionMode")).Layout(layout.Grow(1)).Changed()
 						})
 					case convert.Excel:
 						s.pdfFormRow(c, i18n.T("pdf.convert.detectTables"), func() {
-							bindField(c, &d.mode, func(signal *ui.Signal[string]) *ui.SelectW {
-								// TODO(signals-field)
-								return ui.Select(c, signal, ui.Opts(i18n.T("pdf.convert.convertTablesOnly"), i18n.T("pdf.convert.fullPageOneWorksheetPerPage"))).A11yLabel(i18n.T("pdf.convert.detectTables")).Layout(layout.Grow(1))
-							})
+							ui.Select(c, d.modeSignal(), ui.Opts(i18n.T("pdf.convert.convertTablesOnly"), i18n.T("pdf.convert.fullPageOneWorksheetPerPage"))).A11yLabel(i18n.T("pdf.convert.detectTables")).Layout(layout.Grow(1)).Changed()
 						})
 					case convert.PowerPoint:
-						bindField(c, &d.overlay, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-							// TODO(signals-field)
-							return ui.Checkbox(c, i18n.T("pdf.convert.overlayEditableText"), signal)
-						})
+						ui.Checkbox(c, i18n.T("pdf.convert.overlayEditableText"), d.overlaySignal()).Changed()
 					case convert.Images:
 						s.pdfFormRow(c, i18n.T("ribbon.toolbar.format"), func() {
-							bindField(c, &d.imageFormat, func(signal *ui.Signal[string]) *ui.SelectW {
-								// TODO(signals-field)
-								return ui.Select(c, signal, ui.Opts("PNG", "JPG", "TIFF")).A11yLabel(i18n.T("ribbon.toolbar.format")).Layout(layout.Grow(1))
-							})
+							ui.Select(c, d.imageFormatSignal(), ui.Opts("PNG", "JPG", "TIFF")).A11yLabel(i18n.T("ribbon.toolbar.format")).Layout(layout.Grow(1)).Changed()
 						})
 						s.pdfFormRow(c, i18n.T("pdf.convert.resolution"), func() {
-							bindField(c, &d.dpi, func(signal *ui.Signal[string]) *ui.SelectW {
-								// TODO(signals-field)
-								return ui.Select(c, signal, []ui.Option{{Label: i18n.T("pdf.convert.standard150Dpi"), Value: "150"}, {Label: i18n.T("pdf.convert.high300Dpi"), Value: "300"}, {Label: i18n.T("pdf.convert.veryHigh600Dpi"), Value: "600"}}).A11yLabel(i18n.T("pdf.convert.resolution")).Layout(layout.Grow(1))
-							})
+							ui.Select(c, d.dpiSignal(), []ui.Option{{Label: i18n.T("pdf.convert.standard150Dpi"), Value: "150"}, {Label: i18n.T("pdf.convert.high300Dpi"), Value: "300"}, {Label: i18n.T("pdf.convert.veryHigh600Dpi"), Value: "600"}}).A11yLabel(i18n.T("pdf.convert.resolution")).Layout(layout.Grow(1)).Changed()
 						})
 					}
-					bindField(c, &d.recognize, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-						// TODO(signals-field)
-						return ui.Checkbox(c, i18n.T("pdf.convert.automaticallyRecognizeTextInScannedPagesOcr"), signal)
-					})
+					ui.Checkbox(c, i18n.T("pdf.convert.automaticallyRecognizeTextInScannedPagesOcr"), d.recognizeSignal()).Changed()
 					s.pdfFormRow(c, i18n.T("pdf.convert.saveTo"), func() {
-						bindField(c, &d.destination, func(signal *ui.Signal[string]) *ui.InputW {
-							// TODO(signals-field)
-							return ui.Input(c, signal).A11yLabel(i18n.T("pdf.convert.saveTo")).Layout(layout.Grow(1))
-						})
+						ui.Input(c, d.destinationSignal()).A11yLabel(i18n.T("pdf.convert.saveTo")).Layout(layout.Grow(1)).Changed()
 						if s.pdf.output != nil && ui.Button(c, i18n.T("word.compare.browse")).Clicked() {
-							path, err := s.pdf.output(d.title, filepath.Base(d.destination), false)
+							path, err := s.pdf.output(d.title, filepath.Base(d.destinationSignal().Peek()), false)
 							if err == nil && path != "" {
-								d.destination = path
+								d.destinationSignal().Set(path)
 							}
 						}
 					})
@@ -220,11 +238,11 @@ func (s *Shell) drawPDFConversion(c *ui.Context, v *pdfDocument) {
 func (s *Shell) startPDFConversion(v *pdfDocument) {
 	d := &v.conversion
 	var pages []int
-	switch d.rangeMode {
+	switch d.rangeModeSignal().Peek() {
 	case i18n.T("word.watermark.currentPage"):
 		pages = []int{v.Current}
 	case i18n.T("word.print.custom"):
-		for _, page := range parsePDFRange(d.pageRange, len(v.Sizes)) {
+		for _, page := range parsePDFRange(d.pageRangeSignal().Peek(), len(v.Sizes)) {
 			pages = append(pages, page-1)
 		}
 		if len(pages) == 0 {
@@ -232,12 +250,12 @@ func (s *Shell) startPDFConversion(v *pdfDocument) {
 			return
 		}
 	}
-	path := strings.TrimSpace(d.destination)
+	path := strings.TrimSpace(d.destinationSignal().Peek())
 	if path == "" {
 		widget.Toast(i18n.T("pdf.convert.chooseASaveLocation"))
 		return
 	}
-	format := strings.ToLower(d.imageFormat)
+	format := strings.ToLower(d.imageFormatSignal().Peek())
 	ext := pdfConversionFormats()[d.format][1]
 	if d.format == convert.Images {
 		ext = format
@@ -249,9 +267,9 @@ func (s *Shell) startPDFConversion(v *pdfDocument) {
 		widget.Toast(i18n.T("shell.ofd.chooseADifferentSaveLocation"))
 		return
 	}
-	dpi, _ := strconv.Atoi(d.dpi)
+	dpi, _ := strconv.Atoi(d.dpiSignal().Peek())
 	opt := convert.Options{Kind: d.format, Pages: pages, DPI: dpi, ImageFormat: format,
-		Flowing: d.mode == i18n.T("pdf.convert.flowingTextEasierToEdit"), WholePage: d.mode == i18n.T("pdf.convert.fullPageOneWorksheetPerPage"), Overlay: d.overlay, LongImage: d.longImage}
+		Flowing: d.modeSignal().Peek() == i18n.T("pdf.convert.flowingTextEasierToEdit"), WholePage: d.modeSignal().Peek() == i18n.T("pdf.convert.fullPageOneWorksheetPerPage"), Overlay: d.overlaySignal().Peek(), LongImage: d.longImageSignal().Peek()}
 	ctx, cancel := context.WithCancel(context.Background())
 	d.cancel, d.busy, d.progress = cancel, true, i18n.T("shell.ai.converting")
 	post := s.pdf.post
@@ -260,7 +278,7 @@ func (s *Shell) startPDFConversion(v *pdfDocument) {
 	}
 	update := func(message string) { post(func() { d.progress = message }) }
 	opt.Progress = func(i, total int) { update(fmt.Sprintf(i18n.T("pdf.convert.convertingPage"), i, total)) }
-	recognize := d.recognize
+	recognize := d.recognizeSignal().Peek()
 	var source engine.Doc
 	if err := v.Session.WithDoc(func(doc engine.Doc) error {
 		var err error

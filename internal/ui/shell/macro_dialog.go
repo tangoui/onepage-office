@@ -129,10 +129,7 @@ func (s *Shell) drawMacroManager(c *ui.Context) {
 		Title: i18n.T("macro.result"), Width: 550, Centered: true,
 		OK: i18n.T("shell.commands.close"), NoCancel: true,
 		Body: func(c *ui.Context, _ int) {
-			bindField(c, &m.message, func(signal *ui.Signal[string]) *ui.TextAreaW {
-				// TODO(signals-field)
-				return ui.TextArea(c, signal).A11yLabel(i18n.T("macro.result")).ReadOnly().Rows(6).Layout(layout.Margin(geom.VH(12, 16)))
-			})
+			ui.TextArea(c, m.messageSignal()).A11yLabel(i18n.T("macro.result")).ReadOnly().Rows(6).Layout(layout.Margin(geom.VH(12, 16))).Changed()
 		},
 	}, &m.showMessage)
 }
@@ -197,9 +194,16 @@ func (s *Shell) drawMacroList(c *ui.Context) {
 func (s *Shell) beginMacroEditor(index int) {
 	m := &s.macros
 	m.index, m.editing, m.status = index, true, ""
-	m.name, m.source = "", ""
+	m.nameSignal().Set("")
+	m.sourceSignal().Set("")
 	if index >= 0 {
-		m.name, m.source = m.entries[index].name, m.entries[index].source
+		{
+			var nextName string
+			var nextSource string
+			nextName, nextSource = m.entries[index].name, m.entries[index].source
+			m.nameSignal().Set(nextName)
+			m.sourceSignal().Set(nextSource)
+		}
 	}
 }
 
@@ -207,15 +211,10 @@ func (s *Shell) drawMacroEditor(c *ui.Context) {
 	m := &s.macros
 	readOnly := m.index >= 0 && m.entries[m.index].readOnly
 	ui.Text(c, i18n.T("macro.name")).Size(13)
-	bindField(c, &m.name, func(signal *ui.Signal[string]) *ui.InputW {
-		// TODO(signals-field)
-		return ui.Input(c, signal).A11yLabel(i18n.T("macro.name")).Disabled(readOnly)
-	})
+	ui.Input(c, m.nameSignal()).A11yLabel(i18n.T("macro.name")).Disabled(readOnly).Changed()
 	ui.Text(c, i18n.T("macro.source")).Size(13)
-	editor := bindField(c, &m.source, func(signal *ui.Signal[string]) *ui.TextAreaW {
-		// TODO(signals-field)
-		return ui.TextArea(c, signal).A11yLabel(i18n.T("macro.source")).Rows(9)
-	})
+	editor := ui.TextArea(c, m.sourceSignal()).A11yLabel(i18n.T("macro.source")).Rows(9)
+	editor.Changed()
 	if readOnly {
 		editor.ReadOnly()
 	}
@@ -231,7 +230,7 @@ func (s *Shell) drawMacroEditor(c *ui.Context) {
 
 func (s *Shell) saveMacroEditor() bool {
 	m := &s.macros
-	entry := macroEntry{name: strings.TrimSpace(m.name), source: m.source}
+	entry := macroEntry{name: strings.TrimSpace(m.nameSignal().Peek()), source: m.sourceSignal().Peek()}
 	entries := slices.Clone(m.entries)
 	if m.index < 0 {
 		entries = append(entries, entry)
@@ -295,7 +294,13 @@ func macroError(err error) string {
 }
 
 func (s *Shell) showMacroMessage(message string) {
-	s.macros.message, s.macros.showMessage = message, true
+	{
+		var nextMessage string
+		var nextShowMessage bool
+		nextMessage, nextShowMessage = message, true
+		s.macros.messageSignal().Set(nextMessage)
+		s.macros.showMessage = nextShowMessage
+	}
 }
 
 func joinMacroMessages(messages []string) string { return strings.Join(messages, "\n\n") }

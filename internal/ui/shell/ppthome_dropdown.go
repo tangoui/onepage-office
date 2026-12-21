@@ -19,11 +19,16 @@ import (
 type pptHomeState struct {
 	open bool
 
-	reuseDeck                        *pptx.Presentation
-	reuseSelected                    []bool
-	mode, align, from, to, pasteMode string
-	section                          int
-	intersect, sectionsCollapsed     bool
+	reuseDeck                    *pptx.Presentation
+	reuseSelected                []bool
+	mode, align, from, to        string
+	section                      int
+	intersect, sectionsCollapsed bool
+	pasteModeState               *ui.Signal[string]
+}
+
+func (d *pptHomeState) pasteModeSignal() *ui.Signal[string] {
+	return formSignal(&d.pasteModeState)
 }
 
 func (s *Shell) pptHomeDropdown(c *ui.Context, anchor geom.Rect, v *pptDocument, title string) []widget.MenuItem {
@@ -44,9 +49,10 @@ func (s *Shell) pptHomeDropdown(c *ui.Context, anchor geom.Rect, v *pptDocument,
 			{Label: key("text"), Disabled: !haveObjects && c.Window().ReadClipboard() == "", Run: func() { s.pastePPTMode(c, v, "text") }},
 			{Separator: true},
 			{Label: i18n.T("sheet.clipboard.pasteSpecial"), Run: func() {
-				d.mode, d.pasteMode = "paste", "text"
+				d.mode = "paste"
+				d.pasteModeSignal().Set("text")
 				if haveObjects {
-					d.pasteMode = "source"
+					d.pasteModeSignal().Set("source")
 				}
 			}},
 		}
@@ -223,12 +229,9 @@ func (s *Shell) drawPPTHomeDialogs(c *ui.Context, tab *workspace.Doc, v *pptDocu
 				}
 			}
 			options = append(options, ui.Option{Label: i18n.T("slides.dropdown.home.text"), Value: "text"})
-			bindField(c, &d.pasteMode, func(signal *ui.Signal[string]) *ui.RadioGroupW {
-				// TODO(signals-field)
-				return ui.RadioGroup(c, signal, options)
-			})
+			ui.RadioGroup(c, d.pasteModeSignal(), options).Changed()
 		})
-		spec.OnOK = func() bool { s.pastePPTMode(c, v, d.pasteMode); return true }
+		spec.OnOK = func() bool { s.pastePPTMode(c, v, d.pasteModeSignal().Peek()); return true }
 	case "outline":
 		spec.Body = column(func() {
 			bindField(c, &d.from, func(signal *ui.Signal[string]) *ui.TextAreaW {

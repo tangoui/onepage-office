@@ -14,28 +14,41 @@ import (
 )
 
 type xlsTextColumns struct {
-	open, overwrite  bool
 	sheet, delimiter string
 	widths           string
 	fixed            bool
 	region           sheet.Range
+	form             *ui.Signal[xlsTextColumnsFormValues]
+}
+
+type xlsTextColumnsFormValues struct {
+	open      bool
+	overwrite bool
+}
+
+func (d *xlsTextColumns) openSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *xlsTextColumnsFormValues) *bool { return &v.open })
+}
+
+func (d *xlsTextColumns) overwriteSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *xlsTextColumnsFormValues) *bool { return &v.overwrite })
 }
 
 func (x *xlsDocument) openTextColumns() {
 	ws, v := x.current()
-	x.textColumns = xlsTextColumns{open: true, sheet: ws.Name(), region: v.Primary(), delimiter: "sheet.m6.comma"}
+	x.textColumns = xlsTextColumns{sheet: ws.Name(), region: v.Primary(), delimiter: "sheet.m6.comma", form: ui.NewSignal(xlsTextColumnsFormValues{open: true})}
 }
 
 func (s *Shell) drawXLSTextColumns(c *ui.Context, x *xlsDocument) {
 	d := &x.textColumns
-	if !d.open {
+	if !d.openSignal().Get(c) {
 		return
 	}
 	title := "ribbon.toolbar.textToColumns"
 	if d.fixed {
 		title = "sheet.dropdown.advancedSplit"
 	}
-	xlsAdvancedModal(c, &d.open, i18n.T(title), 430, func() {
+	xlsAdvancedModal(c, d.openSignal(), i18n.T(title), 430, func() {
 		ui.Column(c, func() {
 			if d.fixed {
 				s.xlsField(c, i18n.T("sheet.m6.widths"), &d.widths, nil)
@@ -43,10 +56,7 @@ func (s *Shell) drawXLSTextColumns(c *ui.Context, x *xlsDocument) {
 				s.xlsField(c, i18n.T("sheet.m6.delimiter"), &d.delimiter,
 					localizedChoices("sheet.m6.comma", "sheet.m6.semicolon", "sheet.m6.tab", "sheet.m6.pipe", "sheet.m6.space"))
 			}
-			bindField(c, &d.overwrite, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-				// TODO(signals-field)
-				return ui.Checkbox(c, i18n.T("sheet.ribbon.overwrite"), signal)
-			})
+			ui.Checkbox(c, i18n.T("sheet.ribbon.overwrite"), d.overwriteSignal()).Changed()
 		}, layout.Pad(16), layout.Gap(8))
 	}, func() error {
 		ws, _ := x.current()
@@ -62,9 +72,9 @@ func (s *Shell) drawXLSTextColumns(c *ui.Context, x *xlsDocument) {
 			if err != nil {
 				return err
 			}
-			return x.splitTextColumnFields(d.region, 0, opts.Widths, d.overwrite)
+			return x.splitTextColumnFields(d.region, 0, opts.Widths, d.overwriteSignal().Peek())
 		}
-		return x.splitTextColumns(d.region, delimiter, d.overwrite)
+		return x.splitTextColumns(d.region, delimiter, d.overwriteSignal().Peek())
 	})
 }
 

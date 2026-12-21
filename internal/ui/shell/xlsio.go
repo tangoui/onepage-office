@@ -323,7 +323,7 @@ func (s *Shell) openXLSAIMarkdown(x *xlsDocument, worksheet string, region sheet
 	if a.path == "" {
 		a.path = x.doc.Title + ".xlsx"
 	}
-	options, post := a.options, s.pdf.post
+	options, post := a.optionsSignal().Peek(), s.pdf.post
 	work := func() {
 		defer cleanup()
 		convert := markdown.Convert

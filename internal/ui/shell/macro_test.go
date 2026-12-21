@@ -18,7 +18,8 @@ func TestDocumentMacroRequiresConsentAndHonorsPolicy(t *testing.T) {
 	driver := driverFor(s)
 	s.openMacroManager()
 	state := &s.macros
-	state.name, state.source = "Example", `ActiveDocument.Paragraphs(1).Range.Text = "Hello";`
+	state.nameSignal().Set("Example")
+	state.sourceSignal().Set(`ActiveDocument.Paragraphs(1).Range.Text = "Hello";`)
 	if !s.saveMacroEditor() {
 		t.Fatal(state.status)
 	}

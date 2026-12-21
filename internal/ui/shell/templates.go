@@ -25,10 +25,14 @@ import (
 )
 
 type templateLibrary struct {
-	open     bool
-	kind     kind.Kind
-	category string
-	query    string
+	open       bool
+	kind       kind.Kind
+	category   string
+	queryState *ui.Signal[string]
+}
+
+func (d *templateLibrary) querySignal() *ui.Signal[string] {
+	return formSignal(&d.queryState)
 }
 
 func (s *Shell) openTemplates() {
@@ -110,11 +114,8 @@ func (s *Shell) drawTemplates(c *ui.Context) {
 				ui.Column(c, func() {
 					ui.Row(c, func() {
 						s.symbol(c, "find", 14, p.Ink3)
-						bindField(c, &state.query, func(signal *ui.Signal[string]) *ui.InputW {
-							// TODO(signals-field)
-							return ui.Input(c, signal).Placeholder(i18n.T("shell.templates.searchTemplates")).A11yLabel(i18n.T("shell.templates.searchTemplates")).Borderless().Bg(p.Panel).
-								Layout(layout.H(28), layout.Grow(1), layout.MinW(0))
-						})
+						ui.Input(c, state.querySignal()).Placeholder(i18n.T("shell.templates.searchTemplates")).A11yLabel(i18n.T("shell.templates.searchTemplates")).Borderless().Bg(p.Panel).
+							Layout(layout.H(28), layout.Grow(1), layout.MinW(0)).Changed()
 					}, layout.H(30), layout.Middle(), layout.PadVH(0, 7), layout.Gap(4)).Bg(p.Panel).Radius(7).Border(1, p.Line)
 					ui.Div(c, layout.H(8), layout.Shrink(0))
 					for _, category := range templates.Categories() {
@@ -146,7 +147,7 @@ func (s *Shell) drawTemplates(c *ui.Context) {
 						label(c, i18n.T("shell.templates.templatesAreStoredOnThisDeviceAndAvailable"), 12, p.Ink3)
 					}, layout.H(26), layout.Gap(4), layout.Middle(), layout.Shrink(0))
 					ui.Scroll(c, func() {
-						found := templates.Filter(state.kind, state.category, state.query)
+						found := templates.Filter(state.kind, state.category, state.querySignal().Peek())
 						if len(found) == 0 {
 							label(c, i18n.T("shell.templates.noTemplatesFound"), 13, p.Ink3)
 						}

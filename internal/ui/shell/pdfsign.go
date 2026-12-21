@@ -25,14 +25,26 @@ import (
 
 type pdfSignature struct {
 	open     bool
-	save     bool
 	drawing  bool
-	name     string
 	paths    [][]geom.Point
 	color    color.NRGBA
 	images   []image.Image
 	data     [][]byte
 	selected int
+	form     *ui.Signal[pdfSignatureFormValues]
+}
+
+type pdfSignatureFormValues struct {
+	name string
+	save bool
+}
+
+func (d *pdfSignature) nameSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *pdfSignatureFormValues) *string { return &v.name })
+}
+
+func (d *pdfSignature) saveSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *pdfSignatureFormValues) *bool { return &v.save })
 }
 
 type pdfStamp struct {
@@ -58,7 +70,7 @@ func (s *Shell) openPDFSignature() {
 }
 
 func (s *Shell) initPDFSignature(v *pdfDocument) {
-	v.signature = pdfSignature{open: true, save: true, color: pdfInkColors[4], selected: -1}
+	v.signature = pdfSignature{open: true, color: pdfInkColors[4], selected: -1, form: ui.NewSignal(pdfSignatureFormValues{save: true})}
 	data, err := s.st.Signatures()
 	if err != nil {
 		widget.Toast(err.Error())
@@ -88,12 +100,9 @@ func (s *Shell) drawPDFSignature(c *ui.Context, v *pdfDocument) {
 				case 0:
 					s.drawSignaturePad(c, sig)
 				case 1:
-					bindField(c, &sig.name, func(signal *ui.Signal[string]) *ui.InputW {
-						// TODO(signals-field)
-						return ui.Input(c, signal).A11yLabel(i18n.T("pdf.sign.signatureText")).Placeholder(i18n.T("pdf.sign.signatureText")).Layout(layout.H(46))
-					})
+					ui.Input(c, sig.nameSignal()).A11yLabel(i18n.T("pdf.sign.signatureText")).Placeholder(i18n.T("pdf.sign.signatureText")).Layout(layout.H(46)).Changed()
 					ui.Div(c, layout.H(105)).Bg(p.Paper).Radius(8).Paint(func(l *paint.List, r geom.Rect) {
-						layout := text.Shape(sig.name, signatureStyle(44), text.Options{MaxWidth: r.W - 20})
+						layout := text.Shape(sig.nameSignal().Peek(), signatureStyle(44), text.Options{MaxWidth: r.W - 20})
 						l.Glyphs(geom.Pt(r.X+(r.W-layout.Width)/2, r.Y+(r.H-layout.Height)/2), layout.Glyphs, sig.color)
 					})
 				case 2:
@@ -113,10 +122,7 @@ func (s *Shell) drawPDFSignature(c *ui.Context, v *pdfDocument) {
 						}
 					}, layout.MaxH(170), layout.Gap(6))
 				}
-				bindField(c, &sig.save, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("pdf.sign.saveOnThisDeviceForLater"), signal)
-				})
+				ui.Checkbox(c, i18n.T("pdf.sign.saveOnThisDeviceForLater"), sig.saveSignal()).Changed()
 			}, layout.Pad(16), layout.Gap(8))
 		}, OnOK: func() bool {
 			var raw []byte
@@ -125,7 +131,7 @@ func (s *Shell) drawPDFSignature(c *ui.Context, v *pdfDocument) {
 			case 0:
 				raw, err = pdfSignaturePNG("", sig.paths, sig.color)
 			case 1:
-				raw, err = pdfSignaturePNG(sig.name, nil, sig.color)
+				raw, err = pdfSignaturePNG(sig.nameSignal().Peek(), nil, sig.color)
 			case 2:
 				if sig.selected < 0 {
 					widget.Toast(i18n.T("pdf.sign.selectASavedSignature"))
@@ -137,7 +143,7 @@ func (s *Shell) drawPDFSignature(c *ui.Context, v *pdfDocument) {
 				widget.Toast(err.Error())
 				return false
 			}
-			if sig.save && mode != 2 {
+			if sig.saveSignal().Peek() && mode != 2 {
 				if err := s.st.SaveSignature(raw); err != nil {
 					widget.Toast(err.Error())
 					return false

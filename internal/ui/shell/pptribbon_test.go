@@ -117,7 +117,7 @@ func TestPPTRibbonFindAcrossSlides(t *testing.T) {
 	if err := s.reg.Run("p:find"); err != nil {
 		t.Fatal(err)
 	}
-	v.search.query = "CROSS-slide"
+	v.search.querySignal().Set("CROSS-slide")
 	if !v.findSlideText() || v.index != 1 || !slices.Equal(v.view().Selected, []int{id}) {
 		t.Fatalf("search selected slide %d, objects %v", v.index, v.view().Selected)
 	}
@@ -139,7 +139,7 @@ func TestPPTRibbonInsertAndBrowseComments(t *testing.T) {
 	if !v.review.comments || v.review.listComments {
 		t.Fatal("Insert did not start a new comment")
 	}
-	v.review.commentText = "A ribbon comment"
+	v.review.commentTextSignal().Set("A ribbon comment")
 	d.Settle()
 	click(t, d, a11y.RoleButton, i18n.T("sheet.advanced.ok"))
 

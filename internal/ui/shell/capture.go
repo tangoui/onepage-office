@@ -45,7 +45,6 @@ type captureView struct {
 	excludeOwn    bool
 	textOnly      bool
 	displays      []screen.Display
-	display       string
 	denied        bool
 	copyPNG       func([]byte) error
 	copyText      func(string) error
@@ -54,16 +53,37 @@ type captureView struct {
 	snapshot      image.Image
 	region        image.Rectangle
 	marks         []image.Rectangle
-	marking       bool
 	dragging      bool
 	start         image.Point
 	end           image.Point
 	fields        [4]string
-	ocrText       string
-	language      string
 	ocrActive     bool
 	err           string
 	cancel        context.CancelFunc
+	ocr           *ui.Signal[captureViewOcrValues]
+	markingState  *ui.Signal[bool]
+	displayState  *ui.Signal[string]
+}
+
+type captureViewOcrValues struct {
+	language string
+	ocrText  string
+}
+
+func (d *captureView) displaySignal() *ui.Signal[string] {
+	return formSignal(&d.displayState)
+}
+
+func (d *captureView) markingSignal() *ui.Signal[bool] {
+	return formSignal(&d.markingState)
+}
+
+func (d *captureView) languageSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.ocr), func(v *captureViewOcrValues) *string { return &v.language })
+}
+
+func (d *captureView) ocrTextSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.ocr), func(v *captureViewOcrValues) *string { return &v.ocrText })
 }
 
 func (s *Shell) bindCapture(app *tango.App) {
@@ -122,7 +142,8 @@ func (s *Shell) openCaptureWith(preset string, excludeOwn, textOnly bool) {
 		return
 	}
 	d.open, d.pptPreset, d.excludeOwn, d.textOnly = true, preset, excludeOwn, textOnly
-	d.display, d.displays = "", nil
+	d.displaySignal().Set("")
+	d.displays = nil
 	s.resetScreenshot()
 	if s.desktop.displays != nil {
 		displays, err := s.desktop.displays()
@@ -130,7 +151,13 @@ func (s *Shell) openCaptureWith(preset string, excludeOwn, textOnly bool) {
 			d.err = i18n.T("capture.sourceError")
 			return
 		}
-		d.displays, d.display = displays, displays[0].ID
+		{
+			var nextDisplays []screen.Display
+			var nextDisplay string
+			nextDisplays, nextDisplay = displays, displays[0].ID
+			d.displays = nextDisplays
+			d.displaySignal().Set(nextDisplay)
+		}
 	}
 	if len(d.displays) <= 1 {
 		s.takeScreenshot()
@@ -140,8 +167,12 @@ func (s *Shell) openCaptureWith(preset string, excludeOwn, textOnly bool) {
 func (s *Shell) resetScreenshot() {
 	d := &s.capture
 	d.snapshot, d.marks, d.region, d.pptVertices = nil, nil, image.Rectangle{}, nil
-	d.err, d.ocrText, d.language = "", "", "eng"
-	d.marking, d.dragging, d.denied = false, false, false
+	d.err = ""
+	d.ocrTextSignal().Set("")
+	d.languageSignal().Set("eng")
+	d.markingSignal().Set(false)
+	d.dragging = false
+	d.denied = false
 }
 
 func (s *Shell) takeScreenshot() {
@@ -153,7 +184,7 @@ func (s *Shell) takeScreenshot() {
 	d.busy = true
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	d.cancel = cancel
-	source, display := d.source, d.display
+	source, display := d.source, d.displaySignal().Peek()
 	if d.pptPreset != "" && d.pptSource != nil {
 		custom, window, exclude := d.pptSource, d.pptPreset == "window", d.pptExclude && d.pptPreset != "window"
 		source = func(ctx context.Context, display string) (image.Image, error) {
@@ -221,11 +252,8 @@ func (s *Shell) drawCapture(c *ui.Context) {
 			ui.Column(c, func() {
 				if len(d.displays) > 1 {
 					ui.Row(c, func() {
-						bindField(c, &d.display, func(signal *ui.Signal[string]) *ui.SelectW {
-							// TODO(signals-field)
-							return ui.Select(c, signal, displayOptions(d.displays)).A11yLabel(i18n.T("capture.display")).Width(350).
-								Disabled(d.busy || d.ocrActive)
-						}).Changed()
+						ui.Select(c, d.displaySignal(), displayOptions(d.displays)).A11yLabel(i18n.T("capture.display")).Width(350).
+							Disabled(d.busy || d.ocrActive).Changed()
 						if ui.Button(c, i18n.T("capture.takeScreenshot")).Disabled(d.busy || d.ocrActive).Clicked() {
 							s.takeScreenshot()
 						}
@@ -289,7 +317,7 @@ func (s *Shell) drawCapturePreview(c *ui.Context, d *captureView) {
 		}
 		if d.dragging {
 			col := p.Accent
-			if d.marking {
+			if d.markingSignal().Peek() {
 				col = p.Err
 			}
 			outline(image.Rectangle{Min: d.start, Max: d.end}.Canon(), col)
@@ -315,7 +343,7 @@ func (s *Shell) drawCapturePreview(c *ui.Context, d *captureView) {
 			d.dragging = false
 			selection := image.Rectangle{Min: d.start, Max: point}.Canon()
 			if !selection.Empty() {
-				if d.marking {
+				if d.markingSignal().Peek() {
 					if mark := selection.Intersect(d.region); !mark.Empty() {
 						d.marks = append(d.marks, mark)
 					}
@@ -361,10 +389,7 @@ func (s *Shell) drawCaptureControls(c *ui.Context, d *captureView) {
 		}
 	}, layout.Gap(6), layout.Middle())
 	ui.Row(c, func() {
-		bindField(c, &d.marking, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-			// TODO(signals-field)
-			return ui.Checkbox(c, i18n.T("capture.markMode"), signal)
-		})
+		ui.Checkbox(c, i18n.T("capture.markMode"), d.markingSignal()).Changed()
 		if ui.Button(c, i18n.T("capture.markBorder")).Disabled(d.region.Empty()).Clicked() {
 			d.marks = append(d.marks, d.region)
 		}
@@ -390,14 +415,11 @@ func (s *Shell) drawCaptureControls(c *ui.Context, d *captureView) {
 				s.captureFeedback(err, "")
 			}
 		}
-		bindField(c, &d.language, func(signal *ui.Signal[string]) *ui.SelectW {
-			// TODO(signals-field)
-			return ui.Select(c, signal, []ui.Option{
-				{Value: "eng", Label: i18n.T("pdf.ocr.englishOnly")},
-				{Value: "chi_sim+eng", Label: i18n.T("pdf.ocr.simplifiedChineseEnglish")},
-				{Value: "chi_tra+eng", Label: i18n.T("pdf.ocr.traditionalChineseEnglish")},
-			}).A11yLabel(i18n.T("capture.ocrLanguage")).Layout(layout.W(160))
-		})
+		ui.Select(c, d.languageSignal(), []ui.Option{
+			{Value: "eng", Label: i18n.T("pdf.ocr.englishOnly")},
+			{Value: "chi_sim+eng", Label: i18n.T("pdf.ocr.simplifiedChineseEnglish")},
+			{Value: "chi_tra+eng", Label: i18n.T("pdf.ocr.traditionalChineseEnglish")},
+		}).A11yLabel(i18n.T("capture.ocrLanguage")).Layout(layout.W(160)).Changed()
 		if ui.Button(c, i18n.T("capture.ocr")).Disabled(d.ocrActive).Clicked() {
 			s.recognizeCapture(d)
 		}
@@ -405,16 +427,13 @@ func (s *Shell) drawCaptureControls(c *ui.Context, d *captureView) {
 	if d.ocrActive {
 		label(c, i18n.T("capture.recognizing"), 12, s.palette().Ink2)
 	}
-	if d.ocrText != "" {
-		bindField(c, &d.ocrText, func(signal *ui.Signal[string]) *ui.TextAreaW {
-			// TODO(signals-field)
-			return ui.TextArea(c, signal).A11yLabel(i18n.T("capture.recognizedText")).ReadOnly().Rows(3)
-		})
+	if d.ocrTextSignal().Peek() != "" {
+		ui.TextArea(c, d.ocrTextSignal()).A11yLabel(i18n.T("capture.recognizedText")).ReadOnly().Rows(3).Changed()
 		if ui.Button(c, i18n.T("capture.copyText")).Disabled(d.copyText == nil).Clicked() {
-			s.captureFeedback(d.copyText(d.ocrText), i18n.T("capture.copied"))
+			s.captureFeedback(d.copyText(d.ocrTextSignal().Peek()), i18n.T("capture.copied"))
 		}
 		if v := s.activePPT(); d.pptPreset == "ocr" && v != nil && ui.Button(c, i18n.T("slides.dropdown.capture.insertText")).Clicked() {
-			if v.insertText(d.ocrText, false) {
+			if v.insertText(d.ocrTextSignal().Peek(), false) {
 				v.changed(s.ws.Active())
 				d.open = false
 			}
@@ -500,9 +519,19 @@ func (s *Shell) insertCapture() error {
 }
 
 func (s *Shell) recognizeCapture(d *captureView) {
-	snapshot, region, language := d.snapshot, d.region, d.language
+	snapshot, region, language := d.snapshot, d.region, d.languageSignal().Peek()
 	ctx, cancel := context.WithCancel(context.Background())
-	d.cancel, d.ocrActive, d.err, d.ocrText = cancel, true, "", ""
+	{
+		var nextCancel context.CancelFunc
+		var nextOcrActive bool
+		var nextErr string
+		var nextOcrText string
+		nextCancel, nextOcrActive, nextErr, nextOcrText = cancel, true, "", ""
+		d.cancel = nextCancel
+		d.ocrActive = nextOcrActive
+		d.err = nextErr
+		d.ocrTextSignal().Set(nextOcrText)
+	}
 	post := s.pdf.post
 	work := func() {
 		defer cancel()
@@ -525,8 +554,8 @@ func (s *Shell) recognizeCapture(d *captureView) {
 				for _, line := range lines {
 					text = append(text, line.Text)
 				}
-				d.ocrText = strings.Join(text, "\n")
-				if d.ocrText == "" {
+				d.ocrTextSignal().Set(strings.Join(text, "\n"))
+				if d.ocrTextSignal().Peek() == "" {
 					d.err = i18n.T("capture.noText")
 				}
 			}

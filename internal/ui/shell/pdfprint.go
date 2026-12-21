@@ -27,9 +27,23 @@ import (
 
 type pdfPrintView struct {
 	open, gray, landscape, busy bool
-	rangeMode, custom, copies   string
+	rangeMode                   string
 	images                      map[int]*image.RGBA
 	pending                     map[int]bool
+	form                        *ui.Signal[pdfPrintViewFormValues]
+}
+
+type pdfPrintViewFormValues struct {
+	copies string
+	custom string
+}
+
+func (d *pdfPrintView) copiesSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *pdfPrintViewFormValues) *string { return &v.copies })
+}
+
+func (d *pdfPrintView) customSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *pdfPrintViewFormValues) *string { return &v.custom })
 }
 
 func (s *Shell) openPDFPrint(v *pdfDocument, pages []int) {
@@ -37,21 +51,21 @@ func (s *Shell) openPDFPrint(v *pdfDocument, pages []int) {
 		widget.Toast(i18n.T("pdf.print.thisDocumentDoesNotAllowPrinting"))
 		return
 	}
-	v.printView = pdfPrintView{open: true, rangeMode: i18n.T("word.print.allPages"), copies: "1", images: make(map[int]*image.RGBA), pending: make(map[int]bool)}
+	v.printView = pdfPrintView{open: true, rangeMode: i18n.T("word.print.allPages"), images: make(map[int]*image.RGBA), pending: make(map[int]bool), form: ui.NewSignal(pdfPrintViewFormValues{copies: "1"})}
 	if len(pages) > 0 {
 		v.printView.rangeMode = i18n.T("word.print.custom")
 		values := make([]string, len(pages))
 		for i, p := range pages {
 			values[i] = strconv.Itoa(p)
 		}
-		v.printView.custom = strings.Join(values, ",")
+		v.printView.customSignal().Set(strings.Join(values, ","))
 	}
 }
 
 func (v *pdfDocument) printPages() []int {
 	switch v.printView.rangeMode {
 	case i18n.T("word.print.custom"):
-		return parsePDFRange(v.printView.custom, len(v.Sizes))
+		return parsePDFRange(v.printView.customSignal().Peek(), len(v.Sizes))
 	case i18n.T("word.watermark.currentPage"):
 		return []int{v.Current + 1}
 	}
@@ -158,18 +172,12 @@ func (s *Shell) drawPrintPreview(c *ui.Context, state *pdfPrintView, pages []int
 				}, layout.Gap(8), layout.Middle())
 				label(c, i18n.T("pdf.print.printer"), 12, p.Ink3)
 				label(c, i18n.T("pdf.print.selectInTheSystemPrintDialog"), 13, p.Ink)
-				bindField(c, &state.copies, func(signal *ui.Signal[string]) *ui.InputW {
-					// TODO(signals-field)
-					return ui.Input(c, signal).A11yLabel(i18n.T("pdf.print.copies")).Placeholder(i18n.T("pdf.print.copies")).Width(70)
-				})
+				ui.Input(c, state.copiesSignal()).A11yLabel(i18n.T("pdf.print.copies")).Placeholder(i18n.T("pdf.print.copies")).Width(70).Changed()
 				pdfDeskTitle(c, i18n.T("pdf.print.layout"), p)
 				items := ui.Opts(i18n.T("word.print.allPages"), i18n.T("word.watermark.currentPage"), i18n.T("word.print.custom"))
 				s.pdfPropertySelect(c, i18n.T("pdf.print.range"), &state.rangeMode, items, func() {})
 				if state.rangeMode == i18n.T("word.print.custom") {
-					bindField(c, &state.custom, func(signal *ui.Signal[string]) *ui.InputW {
-						// TODO(signals-field)
-						return ui.Input(c, signal).A11yLabel(i18n.T("pdf.convert.pageRange")).Placeholder(i18n.T("pdf.print.forExample135"))
-					})
+					ui.Input(c, state.customSignal()).A11yLabel(i18n.T("pdf.convert.pageRange")).Placeholder(i18n.T("pdf.print.forExample135")).Changed()
 				}
 				pdfDeskTitle(c, i18n.T("word.view.paper"), p)
 				orientation := i18n.T("word.view.portrait")
@@ -263,7 +271,7 @@ func (s *Shell) requestPrintPreview(v *pdfDocument, page int) {
 
 func (s *Shell) dispatchPDFPrint(v *pdfDocument, pages []int) {
 	state := &v.printView
-	copies, err := strconv.Atoi(state.copies)
+	copies, err := strconv.Atoi(state.copiesSignal().Peek())
 	if err != nil || copies < 1 || copies > 999 {
 		widget.Toast(i18n.T("word.print.enterAValueFrom1To999Copies"))
 		return

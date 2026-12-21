@@ -13,19 +13,40 @@ import (
 )
 
 type xlsDataTools struct {
-	open, duplicates, extract, topLabels, leftLabels bool
-	action, name, source, reference, target, choice  string
-	function                                         string
-	items                                            []string
-	region                                           sheet.Range
+	duplicates, extract                     bool
+	action, name, source, reference, target string
+	function                                string
+	items                                   []string
+	region                                  sheet.Range
+	form                                    *ui.Signal[xlsDataToolsFormValues]
+}
+
+type xlsDataToolsFormValues struct {
+	open       bool
+	topLabels  bool
+	leftLabels bool
+	choice     string
+}
+
+func (d *xlsDataTools) openSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *xlsDataToolsFormValues) *bool { return &v.open })
+}
+
+func (d *xlsDataTools) topLabelsSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *xlsDataToolsFormValues) *bool { return &v.topLabels })
+}
+
+func (d *xlsDataTools) leftLabelsSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *xlsDataToolsFormValues) *bool { return &v.leftLabels })
+}
+
+func (d *xlsDataTools) choiceSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *xlsDataToolsFormValues) *string { return &v.choice })
 }
 
 func (x *xlsDocument) openXLSDataTool(action string) {
 	ws, v := x.current()
-	d := xlsDataTools{
-		open: true, action: action, name: ws.Name(), region: v.Primary(),
-		source: xlsAdvancedRange(x.dataRegion()), target: sheet.FormatRef(v.Active()), function: "sum",
-	}
+	d := xlsDataTools{action: action, name: ws.Name(), region: v.Primary(), source: xlsAdvancedRange(x.dataRegion()), target: sheet.FormatRef(v.Active()), function: "sum", form: ui.NewSignal(xlsDataToolsFormValues{open: true})}
 	if action == "x:consolidate" {
 		_, left, bottom, _ := x.dataRegion().Limits()
 		d.target = sheet.FormatRef(sheet.Ref{Row: min(bottom+2, sheet.MaxRows-1), Col: left})
@@ -52,7 +73,7 @@ func (s *Shell) xlsDataCompareMenu(x *xlsDocument) []widget.MenuItem {
 
 func (s *Shell) drawXLSDataTools(c *ui.Context, x *xlsDocument) {
 	d := &x.advanced.dataTools
-	if !d.open {
+	if !d.openSignal().Get(c) {
 		return
 	}
 	var key string
@@ -64,7 +85,7 @@ func (s *Shell) drawXLSDataTools(c *ui.Context, x *xlsDocument) {
 	case "x:dropdown-list":
 		key = "dropdownList"
 	}
-	xlsAdvancedModal(c, &d.open, i18n.T("sheet.parity."+key), 520, func() {
+	xlsAdvancedModal(c, d.openSignal(), i18n.T("sheet.parity."+key), 520, func() {
 		ui.Column(c, func() {
 			switch d.action {
 			case "x:data-compare":
@@ -74,14 +95,8 @@ func (s *Shell) drawXLSDataTools(c *ui.Context, x *xlsDocument) {
 				s.xlsAdvancedField(c, i18n.T("sheet.parity.function"), &d.function, xlsAggregateOptions())
 				s.xlsAdvancedField(c, i18n.T("sheet.advanced.startingCell"), &d.target, nil)
 				s.drawXLSDataItems(c, d, i18n.T("sheet.parity.reference"), false)
-				bindField(c, &d.topLabels, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("sheet.parity.topLabels"), signal)
-				})
-				bindField(c, &d.leftLabels, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("sheet.parity.leftLabels"), signal)
-				})
+				ui.Checkbox(c, i18n.T("sheet.parity.topLabels"), d.topLabelsSignal()).Changed()
+				ui.Checkbox(c, i18n.T("sheet.parity.leftLabels"), d.leftLabelsSignal()).Changed()
 			case "x:dropdown-list":
 				label(c, xlsAdvancedRange(d.region), 12, s.palette().Ink3)
 				s.drawXLSDataItems(c, d, i18n.T("sheet.parity.listItem"), true)
@@ -92,13 +107,10 @@ func (s *Shell) drawXLSDataTools(c *ui.Context, x *xlsDocument) {
 
 func (s *Shell) drawXLSDataItems(c *ui.Context, d *xlsDataTools, field string, reorder bool) {
 	ui.Row(c, func() {
-		bindField(c, &d.choice, func(signal *ui.Signal[string]) *ui.InputW {
-			// TODO(signals-field)
-			return ui.Input(c, signal).A11yLabel(field).Placeholder(field).Layout(layout.Grow(1), layout.MinW(0))
-		})
-		if s.xlsDialogButton(c, i18n.T("sheet.parity.add"), false, strings.TrimSpace(d.choice) == "") {
-			d.items = append(d.items, strings.TrimSpace(d.choice))
-			d.choice = ""
+		ui.Input(c, d.choiceSignal()).A11yLabel(field).Placeholder(field).Layout(layout.Grow(1), layout.MinW(0)).Changed()
+		if s.xlsDialogButton(c, i18n.T("sheet.parity.add"), false, strings.TrimSpace(d.choiceSignal().Peek()) == "") {
+			d.items = append(d.items, strings.TrimSpace(d.choiceSignal().Peek()))
+			d.choiceSignal().Set("")
 		}
 	}, layout.Gap(8), layout.Middle())
 	if len(d.items) == 0 {
@@ -164,7 +176,7 @@ func (x *xlsDocument) applyXLSDataTool() error {
 		if err != nil {
 			return i18n.Error("sheet.m6.invalidRange")
 		}
-		op := sheet.ConsolidateData{Sheet: d.name, At: target, Function: d.function, TopLabels: d.topLabels, LeftLabels: d.leftLabels}
+		op := sheet.ConsolidateData{Sheet: d.name, At: target, Function: d.function, TopLabels: d.topLabelsSignal().Peek(), LeftLabels: d.leftLabelsSignal().Peek()}
 		if target.Sheet != "" {
 			op.Sheet = target.Sheet
 		}

@@ -42,7 +42,7 @@ func (s *Shell) printActiveDocument() {
 		return
 	}
 	if v := s.activeDocument(); v != nil && v.editor != nil {
-		v.print = pdfPrintView{open: true, rangeMode: i18n.T("word.print.allPages"), copies: "1", images: map[int]*image.RGBA{}, pending: map[int]bool{}}
+		v.print = pdfPrintView{open: true, rangeMode: i18n.T("word.print.allPages"), images: map[int]*image.RGBA{}, pending: map[int]bool{}, form: ui.NewSignal(pdfPrintViewFormValues{copies: "1"})}
 	} else if s.xlsReady() {
 		x := s.activeXLS()
 		if x.commitBeforeSave() {
@@ -62,7 +62,7 @@ func (s *Shell) drawWordPrint(c *ui.Context, v *wordDocument) {
 	}
 	switch state.rangeMode {
 	case i18n.T("word.print.custom"):
-		pages = parsePDFRange(state.custom, count)
+		pages = parsePDFRange(state.customSignal().Peek(), count)
 	case i18n.T("word.watermark.currentPage"):
 		pages = []int{min(v.page, count-1) + 1}
 	}
@@ -172,7 +172,7 @@ func buildWordPrintPDF(ctx context.Context, pages []wordPrintFrame, gray bool) (
 
 func (s *Shell) dispatchWordPrint(v *wordDocument, pages []int) {
 	state := &v.print
-	copies, err := strconv.Atoi(state.copies)
+	copies, err := strconv.Atoi(state.copiesSignal().Peek())
 	if err != nil || copies < 1 || copies > 999 {
 		widget.Toast(i18n.T("word.print.enterAValueFrom1To999Copies"))
 		return

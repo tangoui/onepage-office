@@ -45,8 +45,31 @@ type pptAnimationState struct {
 }
 
 type pptShowSettingsDialog struct {
-	open, loop, presenter bool
-	mode, display         string
+	open bool
+	form *ui.Signal[pptShowSettingsDialogFormValues]
+}
+
+type pptShowSettingsDialogFormValues struct {
+	mode      string
+	loop      bool
+	display   string
+	presenter bool
+}
+
+func (d *pptShowSettingsDialog) modeSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *pptShowSettingsDialogFormValues) *string { return &v.mode })
+}
+
+func (d *pptShowSettingsDialog) loopSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *pptShowSettingsDialogFormValues) *bool { return &v.loop })
+}
+
+func (d *pptShowSettingsDialog) displaySignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *pptShowSettingsDialogFormValues) *string { return &v.display })
+}
+
+func (d *pptShowSettingsDialog) presenterSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *pptShowSettingsDialogFormValues) *bool { return &v.presenter })
 }
 
 func (s *Shell) registerPPTAnimation(add func(command.Command)) {
@@ -88,8 +111,7 @@ func (s *Shell) registerPPTAnimation(add func(command.Command)) {
 		if mode == "" {
 			mode = "speaker"
 		}
-		v.anim.settings = pptShowSettingsDialog{open: true, mode: mode, display: v.anim.display,
-			loop: v.flags["ploop"], presenter: v.anim.showPresenter}
+		v.anim.settings = pptShowSettingsDialog{open: true, form: ui.NewSignal(pptShowSettingsDialogFormValues{mode: mode, display: v.anim.display, loop: v.flags["ploop"], presenter: v.anim.showPresenter})}
 	})
 	s.registerPPTMedia(register)
 	for title, value := range pptTransitions() {
@@ -436,18 +458,12 @@ func (s *Shell) drawPPTShowSettings(c *ui.Context, v *pptDocument) {
 	widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("slides.anim.setUpSlideShow"), Width: 440, Body: func(c *ui.Context, _ int) {
 		p := s.palette()
 		label(c, i18n.T("slides.anim.showType"), 13, p.Ink)
-		bindField(c, &d.mode, func(signal *ui.Signal[string]) *ui.RadioGroupW {
-			// TODO(signals-field)
-			return ui.RadioGroup(c, signal, []ui.Option{
-				{Label: i18n.T("slides.anim.presentedByASpeakerFullScreen"), Value: "speaker"},
-				{Label: i18n.T("slides.anim.browsedAtAKioskLoopContinuously"), Value: "kiosk"},
-			})
-		})
+		ui.RadioGroup(c, d.modeSignal(), []ui.Option{
+			{Label: i18n.T("slides.anim.presentedByASpeakerFullScreen"), Value: "speaker"},
+			{Label: i18n.T("slides.anim.browsedAtAKioskLoopContinuously"), Value: "kiosk"},
+		}).Changed()
 		label(c, i18n.T("slides.anim.showOptions"), 13, p.Ink)
-		bindField(c, &d.loop, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-			// TODO(signals-field)
-			return ui.Checkbox(c, i18n.T("slides.anim.loopContinuouslyUntilEsc"), signal)
-		})
+		ui.Checkbox(c, i18n.T("slides.anim.loopContinuouslyUntilEsc"), d.loopSignal()).Changed()
 		label(c, i18n.T("slides.anim.multipleMonitors"), 13, p.Ink)
 		options := []ui.Option{{Label: i18n.T("slides.anim.primaryMonitor"), Value: ""}}
 		if s.pptDisplays != nil {
@@ -461,17 +477,11 @@ func (s *Shell) drawPPTShowSettings(c *ui.Context, v *pptDocument) {
 				}
 			}
 		}
-		bindField(c, &d.display, func(signal *ui.Signal[string]) *ui.SelectW {
-			// TODO(signals-field)
-			return ui.Select(c, signal, options).A11yLabel(i18n.T("slides.anim.monitorSelection"))
-		})
-		bindField(c, &d.presenter, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-			// TODO(signals-field)
-			return ui.Checkbox(c, i18n.T("slides.anim.usePresenterView"), signal)
-		})
+		ui.Select(c, d.displaySignal(), options).A11yLabel(i18n.T("slides.anim.monitorSelection")).Changed()
+		ui.Checkbox(c, i18n.T("slides.anim.usePresenterView"), d.presenterSignal()).Changed()
 	}, OnOK: func() bool {
-		v.anim.showMode, v.anim.display, v.anim.showPresenter = d.mode, d.display, d.presenter
-		v.flags["ploop"] = d.loop
+		v.anim.showMode, v.anim.display, v.anim.showPresenter = d.modeSignal().Peek(), d.displaySignal().Peek(), d.presenterSignal().Peek()
+		v.flags["ploop"] = d.loopSignal().Peek()
 		return true
 	}}, &d.open)
 }

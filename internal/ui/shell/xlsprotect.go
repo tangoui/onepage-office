@@ -10,8 +10,13 @@ import (
 )
 
 type xlsProtection struct {
-	open, protect  bool
-	name, password string
+	open, protect bool
+	name          string
+	passwordState *ui.Signal[string]
+}
+
+func (d *xlsProtection) passwordSignal() *ui.Signal[string] {
+	return formSignal(&d.passwordState)
 }
 
 func (x *xlsDocument) openProtection(name string) {
@@ -34,15 +39,12 @@ func (s *Shell) drawXLSProtection(c *ui.Context, x *xlsDocument) {
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
 				label(c, i18n.T("sheet.protect.password"), 13, s.palette().Ink2)
-				bindField(c, &d.password, func(signal *ui.Signal[string]) *ui.InputW {
-					// TODO(signals-field)
-					return ui.Input(c, signal).A11yLabel(i18n.T("sheet.protect.password")).Password()
-				})
+				ui.Input(c, d.passwordSignal()).A11yLabel(i18n.T("sheet.protect.password")).Password().Changed()
 			}, layout.Pad(16), layout.Gap(9))
 		},
 		OnOK: func() bool {
-			err := x.mutate(sheet.ProtectSheet{Name: d.name, Password: d.password, Enable: d.protect})
-			d.password = ""
+			err := x.mutate(sheet.ProtectSheet{Name: d.name, Password: d.passwordSignal().Peek(), Enable: d.protect})
+			d.passwordSignal().Set("")
 			xlsToast(err)
 			return err == nil
 		},

@@ -28,17 +28,44 @@ import (
 )
 
 type pdfCertView struct {
-	open, visible  bool
-	seal           bool
-	sealImage      []byte
-	preview        image.Image
-	fields         []engine.PDFFieldWidget
-	field          string
-	path, password string
-	source, chosen string
-	identities     []engine.SigningIdentity
-	loading        bool
-	err            string
+	open        bool
+	seal        bool
+	sealImage   []byte
+	preview     image.Image
+	fields      []engine.PDFFieldWidget
+	path        string
+	identities  []engine.SigningIdentity
+	loading     bool
+	err         string
+	chosenState *ui.Signal[string]
+	signForm    *ui.Signal[pdfCertViewSignFormValues]
+}
+
+type pdfCertViewSignFormValues struct {
+	source   string
+	password string
+	field    string
+	visible  bool
+}
+
+func (d *pdfCertView) sourceSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.signForm), func(v *pdfCertViewSignFormValues) *string { return &v.source })
+}
+
+func (d *pdfCertView) passwordSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.signForm), func(v *pdfCertViewSignFormValues) *string { return &v.password })
+}
+
+func (d *pdfCertView) fieldSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.signForm), func(v *pdfCertViewSignFormValues) *string { return &v.field })
+}
+
+func (d *pdfCertView) visibleSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.signForm), func(v *pdfCertViewSignFormValues) *bool { return &v.visible })
+}
+
+func (d *pdfCertView) chosenSignal() *ui.Signal[string] {
+	return formSignal(&d.chosenState)
 }
 
 type pdfCompareView struct {
@@ -61,7 +88,7 @@ func (s *Shell) registerPDFCertificateAndCompare(add func(command.Command)) {
 		v := s.activePDF()
 		d := &v.advanced.certificate
 		if !d.loading {
-			*d = pdfCertView{visible: true, source: "file"}
+			*d = pdfCertView{signForm: ui.NewSignal(pdfCertViewSignFormValues{visible: true, source: "file"})}
 			_ = v.Session.WithDoc(func(doc engine.Doc) error {
 				fields, err := engine.PDFFields(context.Background(), doc, v.Current)
 				for _, field := range fields {
@@ -75,7 +102,7 @@ func (s *Shell) registerPDFCertificateAndCompare(add func(command.Command)) {
 		d.open = true
 	}})
 	add(command.Command{ID: "pd:sign-seal", Label: i18n.T("pdf.parity.seal"), Enabled: s.pdfEditable, Run: func(string) {
-		s.activePDF().advanced.certificate = pdfCertView{open: true, visible: true, source: "file", seal: true}
+		s.activePDF().advanced.certificate = pdfCertView{open: true, seal: true, signForm: ui.NewSignal(pdfCertViewSignFormValues{visible: true, source: "file"})}
 	}})
 	add(command.Command{ID: "pd:compare", Label: i18n.T("pdf.m6.compare"), Enabled: s.pdfEditable, Run: func(string) {
 		d := &s.activePDF().advanced.compare
@@ -114,26 +141,20 @@ func (s *Shell) drawPDFCertificate(c *ui.Context, v *pdfDocument) {
 				}
 				if !d.seal && (runtime.GOOS == "darwin" || runtime.GOOS == "windows") {
 					s.m6PDFFormRow(c, i18n.T("pdf.m6.certificateSource"), func() {
-						if bindField(c, &d.source, func(signal *ui.Signal[string]) *ui.SelectW {
-							// TODO(signals-field)
-							return ui.Select(c, signal, []ui.Option{
-								{Value: "file", Label: i18n.T("pdf.m6.certificate")},
-								{Value: "store", Label: i18n.T("pdf.m6.systemStore")},
-							}).A11yLabel(i18n.T("pdf.m6.certificateSource")).Layout(layout.Grow(1))
-						}).Changed() && d.source == "store" {
+						if ui.Select(c, d.sourceSignal(), []ui.Option{
+							{Value: "file", Label: i18n.T("pdf.m6.certificate")},
+							{Value: "store", Label: i18n.T("pdf.m6.systemStore")},
+						}).A11yLabel(i18n.T("pdf.m6.certificateSource")).Layout(layout.Grow(1)).Changed() && d.sourceSignal().Peek() == "store" {
 							s.loadPDFSigningIdentities(d)
 						}
 					})
 				}
-				if d.source == "store" {
+				if d.sourceSignal().Peek() == "store" {
 					s.drawSystemIdentities(c, d)
 				} else {
 					s.pdfPathRow(c, i18n.T("pdf.m6.certificate"), &d.path, s.pdf.pickCertificate)
 					s.m6PDFFormRow(c, i18n.T("pdf.m6.password"), func() {
-						bindField(c, &d.password, func(signal *ui.Signal[string]) *ui.InputW {
-							// TODO(signals-field)
-							return ui.Input(c, signal).Password().A11yLabel(i18n.T("pdf.m6.password")).Layout(layout.Grow(1))
-						})
+						ui.Input(c, d.passwordSignal()).Password().A11yLabel(i18n.T("pdf.m6.password")).Layout(layout.Grow(1)).Changed()
 					})
 				}
 				if len(d.fields) != 0 {
@@ -142,17 +163,11 @@ func (s *Shell) drawPDFCertificate(c *ui.Context, v *pdfDocument) {
 						options = append(options, ui.Option{Value: strconv.Itoa(field.ID), Label: field.Name})
 					}
 					s.m6PDFFormRow(c, i18n.T("pdf.parity.fieldSignature"), func() {
-						bindField(c, &d.field, func(signal *ui.Signal[string]) *ui.SelectW {
-							// TODO(signals-field)
-							return ui.Select(c, signal, options).A11yLabel(i18n.T("pdf.parity.fieldSignature")).Layout(layout.Grow(1))
-						})
+						ui.Select(c, d.fieldSignal(), options).A11yLabel(i18n.T("pdf.parity.fieldSignature")).Layout(layout.Grow(1)).Changed()
 					})
 				}
-				if !d.seal && d.field == "" {
-					bindField(c, &d.visible, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-						// TODO(signals-field)
-						return ui.Checkbox(c, i18n.T("pdf.m6.visibleStamp"), signal)
-					})
+				if !d.seal && d.fieldSignal().Peek() == "" {
+					ui.Checkbox(c, i18n.T("pdf.m6.visibleStamp"), d.visibleSignal()).Changed()
 				}
 			}, layout.Pad(16), layout.Gap(10))
 		},
@@ -166,15 +181,15 @@ func (s *Shell) drawPDFCertificate(c *ui.Context, v *pdfDocument) {
 				widget.Toast(err.Error())
 				return false
 			}
-			d.password = ""
-			fieldID, _ := strconv.Atoi(d.field)
+			d.passwordSignal().Set("")
+			fieldID, _ := strconv.Atoi(d.fieldSignal().Peek())
 			return s.runPDFRewrite(v, i18n.T("pdf.m6.signed"), false, func(ctx context.Context, doc engine.Doc) ([]byte, error) {
-				return engine.SignPDF(ctx, doc, identity, engine.SignatureOptions{Page: v.Current, Visible: d.visible, SealImage: d.sealImage, FieldID: fieldID})
+				return engine.SignPDF(ctx, doc, identity, engine.SignatureOptions{Page: v.Current, Visible: d.visibleSignal().Peek(), SealImage: d.sealImage, FieldID: fieldID})
 			})
 		},
 	}, &d.open)
 	if !d.open {
-		d.password = ""
+		d.passwordSignal().Set("")
 		d.sealImage, d.preview = nil, nil
 	}
 }
@@ -187,8 +202,8 @@ func (d *pdfCertView) previewSeal() image.Image {
 }
 
 func (d *pdfCertView) signingIdentity() (engine.SigningIdentity, error) {
-	if d.source == "store" {
-		index, err := strconv.Atoi(d.chosen)
+	if d.sourceSignal().Peek() == "store" {
+		index, err := strconv.Atoi(d.chosenSignal().Peek())
 		if err != nil || index < 0 || index >= len(d.identities) {
 			return engine.SigningIdentity{}, i18n.Error("pdf.m6.chooseIdentity")
 		}
@@ -203,7 +218,7 @@ func (d *pdfCertView) signingIdentity() (engine.SigningIdentity, error) {
 		return engine.SigningIdentity{}, i18n.Error("pdf.m6.certificateError")
 	}
 	defer clear(data)
-	identity, err := engine.DecodeSigningIdentity(data, d.password)
+	identity, err := engine.DecodeSigningIdentity(data, d.passwordSignal().Peek())
 	if err != nil {
 		return engine.SigningIdentity{}, i18n.Error("pdf.m6.certificateError")
 	}
@@ -225,7 +240,7 @@ func (s *Shell) loadPDFSigningIdentities(d *pdfCertView) {
 			if err != nil {
 				d.err = fmt.Sprintf(i18n.T("pdf.m6.systemError"), err.Error())
 			} else if len(identities) != 0 {
-				d.chosen = "0"
+				d.chosenSignal().Set("0")
 			}
 		}
 		if post == nil {
@@ -262,10 +277,7 @@ func (s *Shell) drawSystemIdentities(c *ui.Context, d *pdfCertView) {
 			})
 		}
 		s.m6PDFFormRow(c, i18n.T("pdf.m6.systemIdentity"), func() {
-			bindField(c, &d.chosen, func(signal *ui.Signal[string]) *ui.SelectW {
-				// TODO(signals-field)
-				return ui.Select(c, signal, items).A11yLabel(i18n.T("pdf.m6.systemIdentity")).Layout(layout.Grow(1), layout.MinW(0))
-			})
+			ui.Select(c, d.chosenSignal(), items).A11yLabel(i18n.T("pdf.m6.systemIdentity")).Layout(layout.Grow(1), layout.MinW(0)).Changed()
 		})
 	}
 }

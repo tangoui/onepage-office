@@ -19,13 +19,31 @@ import (
 )
 
 type xlsOrganize struct {
-	open, header                       bool
 	command, worksheet, source, target string
-	choice, field, slicer, query       string
+	choice, field, slicer              string
 	region                             sheet.Range
 	columns, selected                  []bool
 	targets                            []sheet.SlicerTarget
 	slicers                            []sheet.Slicer
+	form                               *ui.Signal[xlsOrganizeFormValues]
+}
+
+type xlsOrganizeFormValues struct {
+	open   bool
+	header bool
+	query  string
+}
+
+func (d *xlsOrganize) openSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *xlsOrganizeFormValues) *bool { return &v.open })
+}
+
+func (d *xlsOrganize) headerSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *xlsOrganizeFormValues) *bool { return &v.header })
+}
+
+func (d *xlsOrganize) querySignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *xlsOrganizeFormValues) *string { return &v.query })
 }
 
 func (x *xlsDocument) runXLSOrganize(action string) (bool, error) {
@@ -37,10 +55,7 @@ func (x *xlsDocument) runXLSOrganize(action string) (bool, error) {
 	ws, view := x.current()
 	region := x.dataRegion()
 	_, left, _, right := region.Limits()
-	d := xlsOrganize{
-		open: true, header: true, command: action, worksheet: ws.Name(), region: region,
-		source: xlsAdvancedRange(region), target: sheet.FormatRef(view.Active()),
-	}
+	d := xlsOrganize{command: action, worksheet: ws.Name(), region: region, source: xlsAdvancedRange(region), target: sheet.FormatRef(view.Active()), form: ui.NewSignal(xlsOrganizeFormValues{open: true, header: true})}
 	switch action {
 	case "x:duplicates":
 		d.columns = make([]bool, right-left+1)
@@ -66,7 +81,13 @@ func (x *xlsDocument) runXLSOrganize(action string) (bool, error) {
 }
 
 func (d *xlsOrganize) setSlicer(value string) {
-	d.slicer, d.query = value, ""
+	{
+		var nextSlicer string
+		var nextQuery string
+		nextSlicer, nextQuery = value, ""
+		d.slicer = nextSlicer
+		d.querySignal().Set(nextQuery)
+	}
 	index, _ := strconv.Atoi(value)
 	d.selected = nil
 	if index >= 0 && index < len(d.slicers) {
@@ -79,14 +100,14 @@ func (d *xlsOrganize) setSlicer(value string) {
 
 func (s *Shell) drawXLSOrganize(c *ui.Context, x *xlsDocument) {
 	d := &x.advanced.organize
-	if !d.open {
+	if !d.openSignal().Get(c) {
 		return
 	}
 	titles := map[string]string{
 		"x:duplicates": i18n.T("sheet.m6.removeDuplicates"), "x:table": i18n.T("sheet.m6.createTable"),
 		"x:sparkline": i18n.T("sheet.m6.sparkline"), "x:slicer": i18n.T("sheet.m6.slicer"),
 	}
-	xlsAdvancedModal(c, &d.open, titles[d.command], 485, func() {
+	xlsAdvancedModal(c, d.openSignal(), titles[d.command], 485, func() {
 		ui.Column(c, func() {
 			switch d.command {
 			case "x:duplicates":
@@ -114,16 +135,13 @@ func (s *Shell) drawXLSDuplicateFields(c *ui.Context, x *xlsDocument, d *xlsOrga
 	}
 	top, left, _, _ := d.region.Limits()
 	label(c, d.source, 12, s.palette().Ink2)
-	bindField(c, &d.header, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-		// TODO(signals-field)
-		return ui.Checkbox(c, i18n.T("sheet.data.myDataHasHeaders"), signal)
-	})
+	ui.Checkbox(c, i18n.T("sheet.data.myDataHasHeaders"), d.headerSignal()).Changed()
 	label(c, i18n.T("sheet.m6.chooseColumns"), 12, s.palette().Ink2)
 	ui.Scroll(c, func() {
 		for i := range d.columns {
 			ui.Key(c, i, func() {
 				name := strings.TrimRight(sheet.FormatRef(sheet.Ref{Col: left + i}), "1")
-				if d.header {
+				if d.headerSignal().Peek() {
 					if title := xlsCellText(ws.Cell(top, left+i).Value); title != "" {
 						name += " · " + title
 					}
@@ -150,10 +168,7 @@ func (s *Shell) drawXLSSlicerFields(c *ui.Context, d *xlsOrganize) {
 		}
 	}
 	if index >= 0 && index < len(d.slicers) {
-		bindField(c, &d.query, func(signal *ui.Signal[string]) *ui.InputW {
-			// TODO(signals-field)
-			return ui.Input(c, signal).Placeholder(i18n.T("sheet.data.search")).A11yLabel(i18n.T("sheet.data.search"))
-		})
+		ui.Input(c, d.querySignal()).Placeholder(i18n.T("sheet.data.search")).A11yLabel(i18n.T("sheet.data.search")).Changed()
 		ui.Scroll(c, func() {
 			all := !slices.Contains(d.selected, false)
 			if bindField(c, &all, func(signal *ui.Signal[bool]) *ui.CheckboxW {
@@ -164,7 +179,7 @@ func (s *Shell) drawXLSSlicerFields(c *ui.Context, d *xlsOrganize) {
 					d.selected[i] = all
 				}
 			}
-			query := strings.ToLower(d.query)
+			query := strings.ToLower(d.querySignal().Peek())
 			for i, value := range d.slicers[index].Choices {
 				name := xlsPivotChoiceLabel(value)
 				if strings.Contains(strings.ToLower(name), query) {
@@ -208,7 +223,7 @@ func (x *xlsDocument) applyXLSOrganize(d *xlsOrganize) error {
 				columns = append(columns, left+i)
 			}
 		}
-		count, err := x.book.RemoveDuplicates(d.worksheet, d.region, columns, d.header)
+		count, err := x.book.RemoveDuplicates(d.worksheet, d.region, columns, d.headerSignal().Peek())
 		if err == nil {
 			x.doc.Dirty = x.book.Dirty()
 			x.updateSelection()

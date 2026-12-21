@@ -120,9 +120,9 @@ func (s *Shell) drawXLSGridBody(c *ui.Context, x *xlsDocument) {
 	if !widget.MenuOpen(c) && !x.deleteOpen && !x.pasteDialog.open && !x.series.open && !x.functions.open &&
 		!x.format.open && !x.sort.open && !x.conditions.open && !x.conditions.manager && !x.filter.numberOpen &&
 		!x.size.open && !x.structure.open && !x.namesOpen && !x.chartDialog.open &&
-		!x.advanced.pivot.open && !x.advanced.validation.open && !x.advanced.dataTools.open && !x.advanced.record.open &&
-		!x.advanced.subtotal.open && !x.advanced.formulaTools.open &&
-		!x.advanced.duplicateCounts.open && !x.advanced.filterTools.open && !x.advanced.fillMenu.open && !x.advanced.customPrint.open && !x.advanced.watermark.open && !x.traceDialog.open && !x.advanced.calcDiagnostic.open && !x.review.languageOpen && !x.readingColor.open && !x.tableBatch.open && !x.outlineSettings.open && !x.objectDialog.open && !x.shapeInsert.open {
+		!x.advanced.pivot.openSignal().Peek() && !x.advanced.validation.openSignal().Peek() && !x.advanced.dataTools.openSignal().Peek() && !x.advanced.record.openSignal().Peek() &&
+		!x.advanced.subtotal.openSignal().Peek() && !x.advanced.formulaTools.openSignal().Peek() &&
+		!x.advanced.duplicateCounts.open && !x.advanced.filterTools.openSignal().Peek() && !x.advanced.fillMenu.openSignal().Peek() && !x.advanced.customPrint.openSignal().Peek() && !x.advanced.watermark.openSignal().Peek() && !x.traceDialog.open && !x.advanced.calcDiagnostic.open && !x.review.languageOpen && !x.readingColor.open && !x.tableBatch.openSignal().Peek() && !x.outlineSettings.openSignal().Peek() && !x.objectDialog.open && !x.shapeInsert.open {
 		s.xlsGridPointerWithCharts(c, x, r, charts)
 		s.xlsGridKeys(c, x)
 	}
@@ -376,7 +376,7 @@ func (s *Shell) xlsGridKeys(c *ui.Context, x *xlsDocument) {
 			if mod {
 				continue
 			}
-			if key.Key == input.KeyEnter && x.review.enterSpeech {
+			if key.Key == input.KeyEnter && x.review.enterSpeechSignal().Peek() {
 				x.startXLSSpeech(xlsSpeechCell, speech.SystemVoice)
 				widget.Changed(c)
 				continue

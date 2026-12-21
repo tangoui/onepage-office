@@ -17,3 +17,12 @@ func bindField[T any, W interface{ Changed() bool }](c *ui.Context, field *T, bu
 	writeBack()
 	return control
 }
+
+// formSignal initializes a dialog's zero-valued draft on its owning UI thread.
+func formSignal[T any](state **ui.Signal[T]) *ui.Signal[T] {
+	if *state == nil {
+		var zero T
+		*state = ui.NewSignal(zero)
+	}
+	return *state
+}

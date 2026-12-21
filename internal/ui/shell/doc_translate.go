@@ -22,8 +22,21 @@ import (
 const translationSettingsTab = 6
 
 type wordTranslationSettings struct {
-	app      *tango.App
-	url, key string
+	app  *tango.App
+	form *ui.Signal[wordTranslationSettingsFormValues]
+}
+
+type wordTranslationSettingsFormValues struct {
+	url string
+	key string
+}
+
+func (d *wordTranslationSettings) urlSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *wordTranslationSettingsFormValues) *string { return &v.url })
+}
+
+func (d *wordTranslationSettings) keySignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *wordTranslationSettingsFormValues) *string { return &v.key })
 }
 
 func (s *Shell) bindWordTranslation(app *tango.App) {
@@ -31,7 +44,13 @@ func (s *Shell) bindWordTranslation(app *tango.App) {
 }
 
 func (s *Shell) resetWordTranslationSettings() {
-	s.translation.url, s.translation.key = s.st.Settings().TranslationURL, ""
+	{
+		var nextUrl string
+		var nextKey string
+		nextUrl, nextKey = s.st.Settings().TranslationURL, ""
+		s.translation.urlSignal().Set(nextUrl)
+		s.translation.keySignal().Set(nextKey)
+	}
 }
 
 func (s *Shell) translationSecretName(endpoint string) string {
@@ -51,16 +70,10 @@ func (s *Shell) drawWordTranslationSettings(c *ui.Context) {
 		p := s.palette()
 		title := i18n.T("m6d.translationURL")
 		label(c, title, 13, p.Ink2)
-		bindField(c, &cfg.url, func(signal *ui.Signal[string]) *ui.InputW {
-			// TODO(signals-field)
-			return ui.Input(c, signal).A11yLabel(title)
-		})
+		ui.Input(c, cfg.urlSignal()).A11yLabel(title).Changed()
 		title = i18n.T("m6d.translationAPIKey")
 		label(c, title, 13, p.Ink2)
-		bindField(c, &cfg.key, func(signal *ui.Signal[string]) *ui.InputW {
-			// TODO(signals-field)
-			return ui.Input(c, signal).Password().A11yLabel(title)
-		})
+		ui.Input(c, cfg.keySignal()).Password().A11yLabel(title).Changed()
 		ui.Text(c, i18n.T("m6d.translationSettingsHint")).Size(12).Color(p.Ink3)
 		if ui.Button(c, i18n.T("shell.commands.save")).Clicked() {
 			s.saveWordTranslationSettings()
@@ -74,13 +87,13 @@ func (s *Shell) saveWordTranslationSettings() {
 		return
 	}
 	cfg := &s.translation
-	endpoint, err := translate.Endpoint(cfg.url)
+	endpoint, err := translate.Endpoint(cfg.urlSignal().Peek())
 	if err != nil && !errors.Is(err, translate.ErrUnconfigured) {
 		widget.Toast(i18n.T("m6d.translationInvalidURL"))
 		return
 	}
-	if endpoint != "" && cfg.key != "" {
-		if cfg.app == nil || securestore.SetString(cfg.app, s.translationSecretName(endpoint), cfg.key) != nil {
+	if endpoint != "" && cfg.keySignal().Peek() != "" {
+		if cfg.app == nil || securestore.SetString(cfg.app, s.translationSecretName(endpoint), cfg.keySignal().Peek()) != nil {
 			widget.Toast(i18n.T("m6d.translationKeyFailed"))
 			return
 		}
@@ -91,7 +104,13 @@ func (s *Shell) saveWordTranslationSettings() {
 		widget.Toast(i18n.T("settings.couldnTSaveSettings") + err.Error())
 		return
 	}
-	cfg.url, cfg.key = endpoint, ""
+	{
+		var nextUrl string
+		var nextKey string
+		nextUrl, nextKey = endpoint, ""
+		cfg.urlSignal().Set(nextUrl)
+		cfg.keySignal().Set(nextKey)
+	}
 	widget.Toast(i18n.T("m6d.translationSaved"))
 }
 
@@ -101,12 +120,16 @@ type translationResult struct {
 }
 
 type wordTranslationState struct {
-	open          bool
 	hasSelection  bool
 	scope, target string
 	result        string
 	cancel        context.CancelFunc
 	done          *ui.Signal[*translationResult]
+	openState     *ui.Signal[bool]
+}
+
+func (d *wordTranslationState) openSignal() *ui.Signal[bool] {
+	return formSignal(&d.openState)
 }
 
 func (s *Shell) registerWordTranslation(add func(command.Command)) {
@@ -114,7 +137,7 @@ func (s *Shell) registerWordTranslation(add func(command.Command)) {
 		Run: func(string) {
 			v := s.activeDocument()
 			v.translation.stop()
-			v.translation = wordTranslationState{open: true, hasSelection: !v.editor.Selection.Empty(), scope: "all", target: "en"}
+			v.translation = wordTranslationState{hasSelection: !v.editor.Selection.Empty(), scope: "all", target: "en", openState: ui.NewSignal[bool](true)}
 			if v.translation.hasSelection {
 				v.translation.scope = "selection"
 			}
@@ -123,7 +146,7 @@ func (s *Shell) registerWordTranslation(add func(command.Command)) {
 
 func (s *Shell) drawWordTranslation(c *ui.Context, v *wordDocument) {
 	d := &v.translation
-	if !d.open {
+	if !d.openSignal().Get(c) {
 		return
 	}
 	if d.done != nil {
@@ -137,14 +160,14 @@ func (s *Shell) drawWordTranslation(c *ui.Context, v *wordDocument) {
 		}
 	}
 	address := s.st.Settings().TranslationURL
-	modalControl, writeOpen := widget.Modal(c, &d.open, i18n.T("m6d.translation"))
+	modalControl := widget.Modal(c, d.openSignal(), i18n.T("m6d.translation"))
 	modal := modalControl.Centered().Width(540).NoFooter().MaskClosable(false)
 	modal.Body(func() {
 		ui.Column(c, func() {
 			if address == "" {
 				ui.Text(c, i18n.T("m6d.translationUnconfigured")).Size(13).Color(s.palette().Ink2)
 				if ui.Button(c, i18n.T("m6d.openTranslationSettings")).Clicked() {
-					d.open = false
+					d.openSignal().Set(false)
 					s.openSettings(translationSettingsTab)
 					widget.Changed(c)
 				}
@@ -183,8 +206,7 @@ func (s *Shell) drawWordTranslation(c *ui.Context, v *wordDocument) {
 			}, layout.Middle(), layout.Gap(8))
 		}, layout.Gap(11))
 	})
-	writeOpen()
-	if !d.open {
+	if !d.openSignal().Peek() {
 		d.stop()
 	}
 }

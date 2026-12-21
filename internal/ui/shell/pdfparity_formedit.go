@@ -18,24 +18,60 @@ import (
 )
 
 type pdfFormEditor struct {
-	open                      bool
-	mode, label, fieldType    string
-	nextType                  string
-	font, size, textColor     string
-	background, border, width string
-	area                      engine.Rect
-	page                      int
-	err                       string
-	options                   string
-	target                    string
-	fields                    []engine.PDFFieldWidget
+	open               bool
+	mode               string
+	nextType           string
+	font, textColor    string
+	background, border string
+	area               engine.Rect
+	page               int
+	err                string
+	fields             []engine.PDFFieldWidget
+	form               *ui.Signal[pdfFormEditorFormValues]
+}
+
+type pdfFormEditorFormValues struct {
+	label     string
+	fieldType string
+	options   string
+	target    string
+	size      string
+	width     string
+}
+
+func (d *pdfFormEditor) labelSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *pdfFormEditorFormValues) *string { return &v.label })
+}
+
+func (d *pdfFormEditor) fieldTypeSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *pdfFormEditorFormValues) *string { return &v.fieldType })
+}
+
+func (d *pdfFormEditor) optionsSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *pdfFormEditorFormValues) *string { return &v.options })
+}
+
+func (d *pdfFormEditor) targetSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *pdfFormEditorFormValues) *string { return &v.target })
+}
+
+func (d *pdfFormEditor) sizeSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *pdfFormEditorFormValues) *string { return &v.size })
+}
+
+func (d *pdfFormEditor) widthSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *pdfFormEditorFormValues) *string { return &v.width })
 }
 
 func (v *pdfDocument) pdfFieldEditor() *pdfFormEditor {
 	d := &v.formEditor
 	if d.font == "" {
-		d.font, d.size, d.textColor = "Helvetica", "12", "#20242b"
-		d.background, d.border, d.width = "#f6f8fb", "#9aa9bd", "1"
+		d.font = "Helvetica"
+		d.sizeSignal().Set("12")
+		d.textColor = "#20242b"
+		d.background = "#f6f8fb"
+		d.border = "#9aa9bd"
+		d.widthSignal().Set("1")
 	}
 	return d
 }
@@ -71,7 +107,15 @@ func (s *Shell) armPDFFormField(v *pdfDocument, typ string) {
 
 func (s *Shell) openPDFFormStyle(v *pdfDocument, mode string) bool {
 	d := v.pdfFieldEditor()
-	d.page, d.target, d.err = v.Current, "", ""
+	{
+		var nextPage int
+		var nextTarget string
+		var nextErr string
+		nextPage, nextTarget, nextErr = v.Current, "", ""
+		d.page = nextPage
+		d.targetSignal().Set(nextTarget)
+		d.err = nextErr
+	}
 	err := v.Session.WithDoc(func(doc engine.Doc) error {
 		var err error
 		d.fields, err = engine.PDFFields(context.Background(), doc, d.page)
@@ -182,11 +226,22 @@ func (s *Shell) finishPDFFieldSelection(v *pdfDocument, g *pdfGesture) bool {
 		return true
 	}
 	d := v.pdfFieldEditor()
-	d.open, d.mode, d.label, d.fieldType = true, "add", "", d.nextType
-	if d.fieldType == "" {
-		d.fieldType = "text"
+	{
+		var nextOpen bool
+		var nextMode string
+		var nextLabel string
+		var nextFieldType string
+		nextOpen, nextMode, nextLabel, nextFieldType = true, "add", "", d.nextType
+		d.open = nextOpen
+		d.mode = nextMode
+		d.labelSignal().Set(nextLabel)
+		d.fieldTypeSignal().Set(nextFieldType)
 	}
-	d.err, d.options = "", ""
+	if d.fieldTypeSignal().Peek() == "" {
+		d.fieldTypeSignal().Set("text")
+	}
+	d.err = ""
+	d.optionsSignal().Set("")
 	d.page, d.area = g.page, area
 	return true
 }
@@ -203,59 +258,44 @@ func (s *Shell) drawPDFFormEditor(c *ui.Context, v *pdfDocument) {
 			ui.Column(c, func() {
 				if d.mode == "add" {
 					name := i18n.T("pdf.parity.fieldName")
-					bindField(c, &d.label, func(signal *ui.Signal[string]) *ui.InputW {
-						// TODO(signals-field)
-						return ui.Input(c, signal).A11yLabel(name).Placeholder(name)
-					})
-					bindField(c, &d.fieldType, func(signal *ui.Signal[string]) *ui.SelectW {
-						// TODO(signals-field)
-						return ui.Select(c, signal, []ui.Option{
-							{Label: i18n.T("addons.textField"), Value: "text"},
-							{Label: i18n.T("addons.multiline"), Value: "multiline"},
-							{Label: i18n.T("addons.checkbox"), Value: "checkbox"},
-							{Label: i18n.T("pdf.parity.fieldRadio"), Value: "radio"},
-							{Label: i18n.T("pdf.parity.fieldCombo"), Value: "combo"},
-							{Label: i18n.T("pdf.parity.fieldList"), Value: "list"},
-							{Label: i18n.T("pdf.parity.fieldButton"), Value: "button"},
-							{Label: i18n.T("pdf.parity.fieldSignature"), Value: "signature"},
-							{Label: i18n.T("pdf.parity.fieldDate"), Value: "date"},
-						}).A11yLabel(i18n.T("pdf.parity.fieldType"))
-					})
-					if d.fieldType == "radio" || d.fieldType == "combo" || d.fieldType == "list" {
+					ui.Input(c, d.labelSignal()).A11yLabel(name).Placeholder(name).Changed()
+					ui.Select(c, d.fieldTypeSignal(), []ui.Option{
+						{Label: i18n.T("addons.textField"), Value: "text"},
+						{Label: i18n.T("addons.multiline"), Value: "multiline"},
+						{Label: i18n.T("addons.checkbox"), Value: "checkbox"},
+						{Label: i18n.T("pdf.parity.fieldRadio"), Value: "radio"},
+						{Label: i18n.T("pdf.parity.fieldCombo"), Value: "combo"},
+						{Label: i18n.T("pdf.parity.fieldList"), Value: "list"},
+						{Label: i18n.T("pdf.parity.fieldButton"), Value: "button"},
+						{Label: i18n.T("pdf.parity.fieldSignature"), Value: "signature"},
+						{Label: i18n.T("pdf.parity.fieldDate"), Value: "date"},
+					}).A11yLabel(i18n.T("pdf.parity.fieldType")).Changed()
+					if d.fieldTypeSignal().Peek() == "radio" || d.fieldTypeSignal().Peek() == "combo" || d.fieldTypeSignal().Peek() == "list" {
 						options := i18n.T("pdf.parity.fieldChoices")
-						bindField(c, &d.options, func(signal *ui.Signal[string]) *ui.InputW {
-							// TODO(signals-field)
-							return ui.Input(c, signal).A11yLabel(options).Placeholder(options)
-						})
+						ui.Input(c, d.optionsSignal()).A11yLabel(options).Placeholder(options).Changed()
 					}
 				} else {
 					options := make([]ui.Option, 0, len(d.fields))
 					for _, field := range d.fields {
 						options = append(options, ui.Option{Value: strconv.Itoa(field.ID), Label: field.Name})
 					}
-					if bindField(c, &d.target, func(signal *ui.Signal[string]) *ui.SelectW {
-						// TODO(signals-field)
-						return ui.Select(c, signal, options).A11yLabel(i18n.T("pdf.parity.fieldName"))
-					}).Changed() {
+					if ui.Select(c, d.targetSignal(), options).A11yLabel(i18n.T("pdf.parity.fieldName")).Changed() {
 						for _, field := range d.fields {
-							if d.target == strconv.Itoa(field.ID) {
+							if d.targetSignal().Peek() == strconv.Itoa(field.ID) {
 								d.chooseField(field)
 								break
 							}
 						}
 					}
 				}
-				if d.mode == "font" || d.mode == "add" && d.fieldType != "checkbox" {
+				if d.mode == "font" || d.mode == "add" && d.fieldTypeSignal().Peek() != "checkbox" {
 					s.drawPDFFormChoice(c, "field-font", i18n.T("ribbon.toolbar.font"), &d.font, []string{"Helvetica", "Times-Roman", "Courier"}, false)
 					size := i18n.T("ribbon.toolbar.fontSize")
 					s.pdfFormRow(c, size, func() {
-						bindField(c, &d.size, func(signal *ui.Signal[string]) *ui.InputW {
-							// TODO(signals-field)
-							return ui.Input(c, signal).A11yLabel(size).Layout(layout.Grow(1))
-						})
+						ui.Input(c, d.sizeSignal()).A11yLabel(size).Layout(layout.Grow(1)).Changed()
 					})
 				}
-				if d.mode == "color" || d.mode == "add" && d.fieldType != "checkbox" {
+				if d.mode == "color" || d.mode == "add" && d.fieldTypeSignal().Peek() != "checkbox" {
 					s.drawPDFFieldColor(c, i18n.T("ribbon.toolbar.fontColor"), &d.textColor)
 				}
 				if d.mode == "background" || d.mode == "add" {
@@ -265,10 +305,7 @@ func (s *Shell) drawPDFFormEditor(c *ui.Context, v *pdfDocument) {
 					s.drawPDFFieldColor(c, i18n.T("pdf.parity.fieldBorderColor"), &d.border)
 					width := i18n.T("pdf.parity.fieldBorderWidth")
 					s.pdfFormRow(c, width, func() {
-						bindField(c, &d.width, func(signal *ui.Signal[string]) *ui.InputW {
-							// TODO(signals-field)
-							return ui.Input(c, signal).A11yLabel(width).Layout(layout.Grow(1))
-						})
+						ui.Input(c, d.widthSignal()).A11yLabel(width).Layout(layout.Grow(1)).Changed()
 					})
 				}
 				if d.err != "" {
@@ -277,7 +314,7 @@ func (s *Shell) drawPDFFormEditor(c *ui.Context, v *pdfDocument) {
 			}, layout.Pad(16), layout.Gap(8))
 		},
 		OnOK: func() bool {
-			name := strings.TrimSpace(d.label)
+			name := strings.TrimSpace(d.labelSignal().Peek())
 			if d.mode == "add" && name == "" {
 				return false
 			}
@@ -287,22 +324,22 @@ func (s *Shell) drawPDFFormEditor(c *ui.Context, v *pdfDocument) {
 				return false
 			}
 			area := d.area
-			if d.mode == "add" && d.fieldType == "checkbox" {
+			if d.mode == "add" && d.fieldTypeSignal().Peek() == "checkbox" {
 				side := min(area.Max.X-area.Min.X, area.Max.Y-area.Min.Y)
 				area.Max.X, area.Max.Y = area.Min.X+side, area.Min.Y+side
 			}
 			err := v.Session.Rewrite(context.Background(), false, func(ctx context.Context, doc engine.Doc) ([]byte, error) {
 				if d.mode != "add" {
-					id, _ := strconv.Atoi(d.target)
+					id, _ := strconv.Atoi(d.targetSignal().Peek())
 					return engine.EditPDFFieldStyle(ctx, doc, d.page, id, style)
 				}
 				var options []string
-				for _, choice := range strings.Split(d.options, ",") {
+				for _, choice := range strings.Split(d.optionsSignal().Peek(), ",") {
 					if choice = strings.TrimSpace(choice); choice != "" {
 						options = append(options, choice)
 					}
 				}
-				return engine.AddPDFField(ctx, doc, d.page, area, engine.PDFFieldSpec{Name: name, Kind: d.fieldType, Options: options, Style: style})
+				return engine.AddPDFField(ctx, doc, d.page, area, engine.PDFFieldSpec{Name: name, Kind: d.fieldTypeSignal().Peek(), Options: options, Style: style})
 			})
 			if err != nil {
 				d.err = err.Error()
@@ -325,9 +362,15 @@ func (s *Shell) drawPDFFieldColor(c *ui.Context, title string, value *string) {
 
 func (d *pdfFormEditor) chooseField(widget engine.PDFFieldWidget) {
 	st := widget.Style
-	d.target = strconv.Itoa(widget.ID)
-	d.font, d.size = st.Font, strconv.FormatFloat(st.Size, 'f', -1, 64)
-	d.width = strconv.FormatFloat(st.Width, 'f', -1, 64)
+	d.targetSignal().Set(strconv.Itoa(widget.ID))
+	{
+		var nextFont string
+		var nextSize string
+		nextFont, nextSize = st.Font, strconv.FormatFloat(st.Size, 'f', -1, 64)
+		d.font = nextFont
+		d.sizeSignal().Set(nextSize)
+	}
+	d.widthSignal().Set(strconv.FormatFloat(st.Width, 'f', -1, 64))
 	format := func(c color.NRGBA) string {
 		if c.A == 0 {
 			return ""
@@ -340,8 +383,8 @@ func (d *pdfFormEditor) chooseField(widget engine.PDFFieldWidget) {
 func (d pdfFormEditor) style() (engine.PDFFieldStyle, bool) {
 	st := engine.PDFFieldStyle{Font: d.font}
 	var err1, err2 error
-	st.Size, err1 = strconv.ParseFloat(d.size, 64)
-	st.Width, err2 = strconv.ParseFloat(d.width, 64)
+	st.Size, err1 = strconv.ParseFloat(d.sizeSignal().Peek(), 64)
+	st.Width, err2 = strconv.ParseFloat(d.widthSignal().Peek(), 64)
 	if err1 != nil || err2 != nil {
 		return st, false
 	}

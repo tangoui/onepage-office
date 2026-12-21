@@ -14,13 +14,17 @@ import (
 )
 
 type xlsFormulaTools struct {
-	open       bool
 	action     string
 	name       string
 	newNames   sheet.CreateNamesFromSelection
 	evaluation sheet.FormulaEvaluation
 	step       int
 	errors     []sheet.Ref
+	openState  *ui.Signal[bool]
+}
+
+func (d *xlsFormulaTools) openSignal() *ui.Signal[bool] {
+	return formSignal(&d.openState)
 }
 
 func (x *xlsDocument) recordXLSFunction(name string) {
@@ -75,7 +79,7 @@ func (x *xlsDocument) openFormulaTool(action string) error {
 		return i18n.Error("sheet.recalculatingTryAgainInAMoment")
 	}
 	ws, view := x.current()
-	d := xlsFormulaTools{open: true, action: action, name: ws.Name()}
+	d := xlsFormulaTools{action: action, name: ws.Name(), openState: ui.NewSignal[bool](true)}
 	switch action {
 	case "x:create-names":
 		d.newNames = sheet.CreateNamesFromSelection{Sheet: ws.Name(), Range: view.Primary(), Top: true}
@@ -94,13 +98,13 @@ func (x *xlsDocument) openFormulaTool(action string) error {
 
 func (s *Shell) drawXLSFormulaTools(c *ui.Context, x *xlsDocument) {
 	d := &x.advanced.formulaTools
-	if !d.open {
+	if !d.openSignal().Get(c) {
 		return
 	}
 	switch d.action {
 	case "x:create-names":
 		op := &d.newNames
-		xlsAdvancedModal(c, &d.open, i18n.T("sheet.parity.createNames"), 460, func() {
+		xlsAdvancedModal(c, d.openSignal(), i18n.T("sheet.parity.createNames"), 460, func() {
 			ui.Column(c, func() {
 				bindField(c, &op.Top, func(signal *ui.Signal[bool]) *ui.CheckboxW {
 					// TODO(signals-field)
@@ -128,7 +132,7 @@ func (s *Shell) drawXLSFormulaTools(c *ui.Context, x *xlsDocument) {
 }
 
 func (s *Shell) drawXLSEvaluation(c *ui.Context, d *xlsFormulaTools) {
-	widget.Dialog(c, &widget.DialogSpec{
+	widget.DialogSignal(c, &widget.DialogSpec{
 		Title: i18n.T("sheet.parity.evaluateFormula"), Width: 520, Centered: true,
 		NoCancel: true, OK: i18n.T("shell.commands.close"),
 		Body: func(c *ui.Context, _ int) {
@@ -151,16 +155,16 @@ func (s *Shell) drawXLSEvaluation(c *ui.Context, d *xlsFormulaTools) {
 				}
 			}, layout.Pad(16), layout.Gap(8))
 		},
-	}, &d.open)
+	}, d.openSignal())
 }
 
 func (s *Shell) drawXLSFormulaErrors(c *ui.Context, x *xlsDocument, d *xlsFormulaTools) {
 	ws := x.book.Sheet(d.name)
 	if ws == nil {
-		d.open = false
+		d.openSignal().Set(false)
 		return
 	}
-	widget.Dialog(c, &widget.DialogSpec{
+	widget.DialogSignal(c, &widget.DialogSpec{
 		Title: i18n.T("sheet.parity.errorCheck"), Width: 500, Centered: true,
 		NoCancel: true, OK: i18n.T("shell.commands.close"),
 		Body: func(c *ui.Context, _ int) {
@@ -179,7 +183,7 @@ func (s *Shell) drawXLSFormulaErrors(c *ui.Context, x *xlsDocument, d *xlsFormul
 								} else {
 									_, view := x.current()
 									xlsToast(view.GoTo(ws, address))
-									d.open = false
+									d.openSignal().Set(false)
 								}
 							}
 							cell := ws.Cell(at.Row, at.Col)
@@ -190,5 +194,5 @@ func (s *Shell) drawXLSFormulaErrors(c *ui.Context, x *xlsDocument, d *xlsFormul
 				}
 			}, layout.H(min(280, 27*float32(len(d.errors))+16)), layout.Pad(10), layout.Gap(4))
 		},
-	}, &d.open)
+	}, d.openSignal())
 }

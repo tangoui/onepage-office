@@ -3,6 +3,7 @@ package shell
 import (
 	"bytes"
 	"context"
+	"github.com/tangoui/tango/ui"
 	"os"
 	"path/filepath"
 	"testing"
@@ -18,9 +19,9 @@ func TestMailMergeOutputsPDF(t *testing.T) {
 	d.Settle()
 	view := s.activeDocument()
 	view.editor.InsertInline(docx.NewMergeField("Name", docx.RunProps{}))
-	view.merge = wordMailMerge{open: true, data: &mailmerge.Recipients{
+	view.merge = wordMailMerge{data: &mailmerge.Recipients{
 		Fields: []string{"Name"}, Records: []map[string]string{{"Name": "Ada"}},
-	}, matches: []int{0}}
+	}, matches: []int{0}, form: ui.NewSignal(wordMailMergeFormValues{open: true})}
 	path := filepath.Join(t.TempDir(), "merged.pdf")
 	s.pdf.output = func(_, _ string, folder bool) (string, error) {
 		if folder {

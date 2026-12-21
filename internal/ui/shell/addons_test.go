@@ -23,7 +23,7 @@ import (
 func TestFormDesignerWritesAcroForm(t *testing.T) {
 	s := newTestShell(t, kind.Home)
 	s.openFormDesigner()
-	s.formDesigner.title = "报名表"
+	s.formDesigner.titleSignal().Set("报名表")
 	s.formDesigner.fields = []formDesignField{{1, "姓名", ops.FormText}, {2, "说明", ops.FormMultiline}, {3, "同意", ops.FormCheckbox}}
 	var out bytes.Buffer
 	if err := writeDesignedForm(t.Context(), &out, s.formDesigner); err != nil {

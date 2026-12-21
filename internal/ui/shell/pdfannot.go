@@ -344,14 +344,18 @@ func (s *Shell) refreshPDFAnnots(v *pdfDocument) {
 
 type pdfInlineText struct {
 	annotation pdfAnnotation
-	value      string
 	focus      bool
 	field      ui.ID
+	valueState *ui.Signal[string]
+}
+
+func (d *pdfInlineText) valueSignal() *ui.Signal[string] {
+	return formSignal(&d.valueState)
 }
 
 func (s *Shell) editPDFAnnot(v *pdfDocument, a pdfAnnotation, mode string) {
 	if mode == "text" {
-		v.inlineText = &pdfInlineText{annotation: a, value: a.Contents, focus: true}
+		v.inlineText = &pdfInlineText{annotation: a, focus: true, valueState: ui.NewSignal[string](a.Contents)}
 		v.annotGesture = nil
 		return
 	}
@@ -376,11 +380,9 @@ func (s *Shell) drawPDFInlineText(c *ui.Context, v *pdfDocument) {
 	page := v.Layout.Pages[edit.annotation.page]
 	rect := page.DisplayRect(geom.R(page.X, page.Y, page.W, page.H), edit.annotation.Rect)
 	ui.Key(c, "pdf-inline-text", func() {
-		field := bindField(c, &edit.value, func(signal *ui.Signal[string]) *ui.TextAreaW {
-			// TODO(signals-field)
-			return ui.TextArea(c, signal).A11yLabel(i18n.T("pdf.annot.editTextBoxComment")).Rows(1).
-				Layout(layout.Abs(rect.X, rect.Y, layout.Unset, layout.Unset), layout.Size(max(50, rect.W), max(28, rect.H)))
-		})
+		field := ui.TextArea(c, edit.valueSignal()).A11yLabel(i18n.T("pdf.annot.editTextBoxComment")).Rows(1).
+			Layout(layout.Abs(rect.X, rect.Y, layout.Unset, layout.Unset), layout.Size(max(50, rect.W), max(28, rect.H)))
+		field.Changed()
 		edit.field = field.ID()
 		if edit.focus {
 			c.SetFocus(field.ID())
@@ -399,12 +401,12 @@ func (s *Shell) finishPDFInlineText(v *pdfDocument) {
 	v.inlineText = nil
 	a := edit.annotation
 	if a.ID == "" {
-		if strings.TrimSpace(edit.value) != "" {
-			a.Contents = edit.value
+		if strings.TrimSpace(edit.valueSignal().Peek()) != "" {
+			a.Contents = edit.valueSignal().Peek()
 			s.addPDFAnnot(v, a)
 		}
-	} else if a.Contents != edit.value {
-		a.Contents = edit.value
+	} else if a.Contents != edit.valueSignal().Peek() {
+		a.Contents = edit.valueSignal().Peek()
 		s.updatePDFAnnot(v, a)
 	}
 }
@@ -536,7 +538,7 @@ func (s *Shell) pdfPageMenu(c *ui.Context, v *pdfDocument, page int) []widget.Me
 		}},
 		{Label: i18n.T("pdf.annot.insertBlankPageAfter"), Icon: "inspage", Run: func() { s.applyPDFPageOp(v, v.Session.InsertBlank(page+1)) }},
 		{Label: fmt.Sprintf(i18n.T("pdf.annot.extractPage"), page+1), Icon: "extract", Run: func() {
-			v.pagesDialog = pdfPagesDialog{extractOpen: true, rangeText: strconv.Itoa(page + 1)}
+			v.pagesDialog = pdfPagesDialog{extractOpen: true, form: ui.NewSignal(pdfPagesDialogFormValues{rangeText: strconv.Itoa(page + 1)})}
 		}},
 		{Label: fmt.Sprintf(i18n.T("pdf.annot.deletePage"), page+1), Icon: "delpage", Disabled: len(v.Sizes) <= 1, Run: func() {
 			v.pagesDialog = pdfPagesDialog{deleteOpen: true, pages: []int{page + 1}}

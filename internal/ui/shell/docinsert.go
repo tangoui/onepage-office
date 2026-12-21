@@ -35,7 +35,6 @@ type wordInsertState struct {
 	barcodeOpen                                                                bool
 	barcodeQR                                                                  bool
 	barcodeText                                                                string
-	codeText                                                                   string
 	iconGallery                                                                bool
 	tablePicker, tableDialog, headerDialog, noteDialog, linkDialog, textDialog bool
 	reference                                                                  wordCaption
@@ -47,10 +46,8 @@ type wordInsertState struct {
 	cropValues                                                                 [4]string
 	cropImage                                                                  image.Image
 	cropEdge                                                                   int
-	rows, cols                                                                 float64
 	hoverRows, hoverCols                                                       int
-	tableHeader                                                                bool
-	footer, firstPage, pageNumber, endnote                                     bool
+	endnote                                                                    bool
 	headerText, noteText, link, linkText, textValue, textMode                  string
 	section                                                                    int
 	image                                                                      *docx.Image
@@ -58,6 +55,49 @@ type wordInsertState struct {
 	inlineHeader, inlineFocus                                                  bool
 	inlinePage                                                                 int
 	returnNote                                                                 *docview.Pos
+	headerForm                                                                 *ui.Signal[wordInsertStateHeaderFormValues]
+	tableForm                                                                  *ui.Signal[wordInsertStateTableFormValues]
+	codeTextState                                                              *ui.Signal[string]
+}
+
+type wordInsertStateTableFormValues struct {
+	cols        float64
+	rows        float64
+	tableHeader bool
+}
+
+type wordInsertStateHeaderFormValues struct {
+	footer     bool
+	firstPage  bool
+	pageNumber bool
+}
+
+func (d *wordInsertState) codeTextSignal() *ui.Signal[string] {
+	return formSignal(&d.codeTextState)
+}
+
+func (d *wordInsertState) colsSignal() *ui.Signal[float64] {
+	return ui.Field(formSignal(&d.tableForm), func(v *wordInsertStateTableFormValues) *float64 { return &v.cols })
+}
+
+func (d *wordInsertState) rowsSignal() *ui.Signal[float64] {
+	return ui.Field(formSignal(&d.tableForm), func(v *wordInsertStateTableFormValues) *float64 { return &v.rows })
+}
+
+func (d *wordInsertState) tableHeaderSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.tableForm), func(v *wordInsertStateTableFormValues) *bool { return &v.tableHeader })
+}
+
+func (d *wordInsertState) footerSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.headerForm), func(v *wordInsertStateHeaderFormValues) *bool { return &v.footer })
+}
+
+func (d *wordInsertState) firstPageSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.headerForm), func(v *wordInsertStateHeaderFormValues) *bool { return &v.firstPage })
+}
+
+func (d *wordInsertState) pageNumberSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.headerForm), func(v *wordInsertStateHeaderFormValues) *bool { return &v.pageNumber })
 }
 
 type wordObjectDrag struct {
@@ -269,7 +309,19 @@ func (s *Shell) insertWordImageData(v *wordDocument, bytesData []byte, replace b
 
 func (s *Shell) openWordHeader(v *wordDocument, section int, footer, pageNumber bool) {
 	p := &v.insert
-	p.section, p.footer, p.firstPage, p.pageNumber, p.headerDialog = section, footer, false, pageNumber, true
+	{
+		var nextSection int
+		var nextFooter bool
+		var nextFirstPage bool
+		var nextPageNumber bool
+		var nextHeaderDialog bool
+		nextSection, nextFooter, nextFirstPage, nextPageNumber, nextHeaderDialog = section, footer, false, pageNumber, true
+		p.section = nextSection
+		p.footerSignal().Set(nextFooter)
+		p.firstPageSignal().Set(nextFirstPage)
+		p.pageNumberSignal().Set(nextPageNumber)
+		p.headerDialog = nextHeaderDialog
+	}
 	page := v.pages()[min(v.page, len(v.pages())-1)]
 	boxes := page.Header
 	if footer {
@@ -450,7 +502,9 @@ func (s *Shell) drawWordInsertDialogs(c *ui.Context, v *wordDocument) {
 			}
 			if ui.Button(c, i18n.T("word.insert.insertTable2")).Clicked() {
 				p.tablePicker, p.tableDialog = false, true
-				p.cols, p.rows, p.tableHeader = 4, 3, true
+				p.colsSignal().Set(4)
+				p.rowsSignal().Set(3)
+				p.tableHeaderSignal().Set(true)
 			}
 		}, uilayout.Gap(3), uilayout.Pad(14))
 	}}, &p.tablePicker)
@@ -458,46 +512,32 @@ func (s *Shell) drawWordInsertDialogs(c *ui.Context, v *wordDocument) {
 		ui.Column(c, func() {
 			label(c, i18n.T("word.insert.tableSize"), 13, w.Ink2)
 			wordField(c, i18n.T("word.insert.numberOfColumns"), func() {
-				bindField(c, &p.cols, func(signal *ui.Signal[float64]) *ui.InputNumberW {
-					// TODO(signals-field)
-					return ui.InputNumber(c, signal).A11yLabel(i18n.T("word.insert.numberOfColumns")).Min(1).Max(20).Step(1)
-				})
+				ui.InputNumber(c, p.colsSignal()).A11yLabel(i18n.T("word.insert.numberOfColumns")).Min(1).Max(20).Step(1).Changed()
 			})
 			wordField(c, i18n.T("word.insert.numberOfRows"), func() {
-				bindField(c, &p.rows, func(signal *ui.Signal[float64]) *ui.InputNumberW {
-					// TODO(signals-field)
-					return ui.InputNumber(c, signal).A11yLabel(i18n.T("word.insert.numberOfRows")).Min(1).Max(60).Step(1)
-				})
+				ui.InputNumber(c, p.rowsSignal()).A11yLabel(i18n.T("word.insert.numberOfRows")).Min(1).Max(60).Step(1).Changed()
 			})
-			bindField(c, &p.tableHeader, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-				// TODO(signals-field)
-				return ui.Checkbox(c, i18n.T("word.insert.useFirstRowAsHeader"), signal)
-			})
+			ui.Checkbox(c, i18n.T("word.insert.useFirstRowAsHeader"), p.tableHeaderSignal()).Changed()
 		}, uilayout.Gap(9), uilayout.Pad(16))
-	}, OnOK: func() bool { e.InsertTable(int(p.rows), int(p.cols), p.tableHeader); s.wordChanged(v); return true }}, &p.tableDialog)
+	}, OnOK: func() bool {
+		e.InsertTable(int(p.rowsSignal().Peek()), int(p.colsSignal().Peek()), p.tableHeaderSignal().Peek())
+		s.wordChanged(v)
+		return true
+	}}, &p.tableDialog)
 	widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("ribbon.toolbar.headerFooter"), Width: 440, Centered: true, Body: func(c *ui.Context, _ int) {
 		ui.Column(c, func() {
 			wordTextField(c, i18n.T("word.insert.content"), &p.headerText)
-			bindField(c, &p.footer, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-				// TODO(signals-field)
-				return ui.Checkbox(c, i18n.T("word.insert.editFooter"), signal)
-			})
-			bindField(c, &p.firstPage, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-				// TODO(signals-field)
-				return ui.Checkbox(c, i18n.T("word.insert.differentFirstPage"), signal)
-			})
-			bindField(c, &p.pageNumber, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-				// TODO(signals-field)
-				return ui.Checkbox(c, i18n.T("word.insert.insertPageNumber"), signal)
-			})
+			ui.Checkbox(c, i18n.T("word.insert.editFooter"), p.footerSignal()).Changed()
+			ui.Checkbox(c, i18n.T("word.insert.differentFirstPage"), p.firstPageSignal()).Changed()
+			ui.Checkbox(c, i18n.T("word.insert.insertPageNumber"), p.pageNumberSignal()).Changed()
 		}, uilayout.Gap(9), uilayout.Pad(16))
 	}, OnOK: func() bool {
 		where := "default"
-		if p.firstPage {
+		if p.firstPageSignal().Peek() {
 			where = "first"
 			e.EditSections(func(sections []docx.Section) []docx.Section { sections[p.section].TitlePg = true; return sections })
 		}
-		if err := e.SetHeaderFooter(p.section, where, p.footer, p.headerText, p.pageNumber); err != nil {
+		if err := e.SetHeaderFooter(p.section, where, p.footerSignal().Peek(), p.headerText, p.pageNumberSignal().Peek()); err != nil {
 			widget.Toast(err.Error())
 			return false
 		}
@@ -659,7 +699,7 @@ func (s *Shell) drawWordInlineHeader(c *ui.Context, v *wordDocument, i int, page
 	title := i18n.T("word.insert.editHeader")
 	lines := page.Header
 	y := page.Margins.Top / 2
-	if state.footer {
+	if state.footerSignal().Peek() {
 		title = i18n.T("word.insert.editFooter")
 		lines = page.Footer
 		y = page.Size.H - page.Margins.Bottom/2 - 23
@@ -686,7 +726,7 @@ func (s *Shell) drawWordInlineHeader(c *ui.Context, v *wordDocument, i int, page
 		}
 		r, ok := c.RectOf(field.ID())
 		if field.Submitted() || ok && c.PointerDownOutside(r) {
-			if err := v.editor.SetHeaderFooter(state.section, "default", state.footer, state.headerText, state.pageNumber); err != nil {
+			if err := v.editor.SetHeaderFooter(state.section, "default", state.footerSignal().Peek(), state.headerText, state.pageNumberSignal().Peek()); err != nil {
 				widget.Toast(err.Error())
 				return
 			}

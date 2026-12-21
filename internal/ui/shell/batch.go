@@ -22,11 +22,24 @@ type batchView struct {
 	open, busy, finished bool
 	inputs               []string
 	operation, format    string
-	watermark, password  string
 	directory, err       string
 	progress             batch.Progress
 	report               batch.Report
 	cancel               context.CancelFunc
+	form                 *ui.Signal[batchViewFormValues]
+}
+
+type batchViewFormValues struct {
+	watermark string
+	password  string
+}
+
+func (d *batchView) watermarkSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *batchViewFormValues) *string { return &v.watermark })
+}
+
+func (d *batchView) passwordSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *batchViewFormValues) *string { return &v.password })
 }
 
 func (s *Shell) registerBatch(add func(command.Command)) {
@@ -59,7 +72,7 @@ func (s *Shell) drawBatch(c *ui.Context) {
 		OnOK: func() bool { return !d.busy },
 	}, &d.open)
 	if !d.open {
-		d.password = ""
+		d.passwordSignal().Set("")
 	}
 }
 
@@ -109,17 +122,11 @@ func (s *Shell) drawBatchOptions(c *ui.Context, d *batchView) {
 		})
 	case batch.Watermark:
 		s.m6PDFFormRow(c, i18n.T("batch.watermarkText"), func() {
-			bindField(c, &d.watermark, func(signal *ui.Signal[string]) *ui.InputW {
-				// TODO(signals-field)
-				return ui.Input(c, signal).A11yLabel(i18n.T("batch.watermarkText")).Layout(layout.Grow(1))
-			})
+			ui.Input(c, d.watermarkSignal()).A11yLabel(i18n.T("batch.watermarkText")).Layout(layout.Grow(1)).Changed()
 		})
 	case batch.Encrypt:
 		s.m6PDFFormRow(c, i18n.T("shell.protection.passwordToOpen"), func() {
-			bindField(c, &d.password, func(signal *ui.Signal[string]) *ui.InputW {
-				// TODO(signals-field)
-				return ui.Input(c, signal).Password().A11yLabel(i18n.T("shell.protection.passwordToOpen")).Layout(layout.Grow(1))
-			})
+			ui.Input(c, d.passwordSignal()).Password().A11yLabel(i18n.T("shell.protection.passwordToOpen")).Layout(layout.Grow(1)).Changed()
 		})
 	}
 	var choose func() ([]string, error)
@@ -131,8 +138,8 @@ func (s *Shell) drawBatchOptions(c *ui.Context, d *batchView) {
 	}
 	s.pdfPathRow(c, i18n.T("batch.destination"), &d.directory, choose)
 	disabled := len(d.inputs) == 0 || strings.TrimSpace(d.directory) == "" ||
-		batch.Operation(d.operation) == batch.Encrypt && d.password == "" ||
-		batch.Operation(d.operation) == batch.Watermark && strings.TrimSpace(d.watermark) == ""
+		batch.Operation(d.operation) == batch.Encrypt && d.passwordSignal().Peek() == "" ||
+		batch.Operation(d.operation) == batch.Watermark && strings.TrimSpace(d.watermarkSignal().Peek()) == ""
 	if ui.Button(c, i18n.T("batch.start")).Primary().Disabled(disabled).Clicked() {
 		s.startBatch(d)
 	}
@@ -183,10 +190,10 @@ func (s *Shell) drawBatchProgress(c *ui.Context, d *batchView) {
 
 func (s *Shell) startBatch(d *batchView) {
 	req := batch.Request{Inputs: d.inputs, OutputDir: d.directory,
-		Operation: batch.Operation(d.operation), Format: convert.Format(d.format), Watermark: d.watermark, Password: d.password}
+		Operation: batch.Operation(d.operation), Format: convert.Format(d.format), Watermark: d.watermarkSignal().Peek(), Password: d.passwordSignal().Peek()}
 	ctx, cancel := context.WithCancel(context.Background())
 	d.busy, d.finished, d.err, d.cancel = true, false, "", cancel
-	d.password = ""
+	d.passwordSignal().Set("")
 	d.progress = batch.Progress{Total: len(req.Inputs)}
 	post := s.pdf.post
 	if post == nil {

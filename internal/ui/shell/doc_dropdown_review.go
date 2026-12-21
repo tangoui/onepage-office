@@ -61,7 +61,13 @@ func (s *Shell) wordExtraReviewMenu(c *ui.Context, action string) []widget.MenuI
 				if lang == "" {
 					lang = "en-US"
 				}
-				v.review.proofingOpen, v.review.proofingLanguage = true, lang
+				{
+					var nextProofingOpen bool
+					var nextProofingLanguage string
+					nextProofingOpen, nextProofingLanguage = true, lang
+					v.review.proofingOpen = nextProofingOpen
+					v.review.proofingLanguageSignal().Set(nextProofingLanguage)
+				}
 				widget.Changed(c)
 			}})
 	case "d:translate":

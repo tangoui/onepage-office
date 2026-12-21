@@ -31,13 +31,26 @@ const (
 )
 
 type wordPageSettings struct {
-	open               bool
-	tab                int
-	paper, orientation string
-	width, height      string
-	margins            [4]string
-	header, footer     string
-	firstPage          bool
+	open           bool
+	tab            int
+	orientation    string
+	width, height  string
+	margins        [4]string
+	header, footer string
+	form           *ui.Signal[wordPageSettingsFormValues]
+}
+
+type wordPageSettingsFormValues struct {
+	paper     string
+	firstPage bool
+}
+
+func (d *wordPageSettings) paperSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *wordPageSettingsFormValues) *string { return &v.paper })
+}
+
+func (d *wordPageSettings) firstPageSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *wordPageSettingsFormValues) *bool { return &v.firstPage })
 }
 
 var wordViewCommands = i18n.ByLocale(func() map[string]string {
@@ -256,9 +269,7 @@ func (s *Shell) changeWordPage(v *wordDocument, apply func(*docx.Section)) {
 
 func (s *Shell) openWordPageSettings(v *wordDocument, tab int) {
 	sec := v.editor.Document.Sections[v.editor.SectionIndex()]
-	out := wordPageSettings{open: true, tab: tab, paper: i18n.T("word.view.customSize"), orientation: i18n.T("word.view.portrait"),
-		width: wordCentimeters(sec.PageWTwips), height: wordCentimeters(sec.PageHTwips),
-		header: wordCentimeters(sec.HeaderTwips), footer: wordCentimeters(sec.FooterTwips), firstPage: sec.TitlePg}
+	out := wordPageSettings{open: true, tab: tab, orientation: i18n.T("word.view.portrait"), width: wordCentimeters(sec.PageWTwips), height: wordCentimeters(sec.PageHTwips), header: wordCentimeters(sec.HeaderTwips), footer: wordCentimeters(sec.FooterTwips), form: ui.NewSignal(wordPageSettingsFormValues{paper: i18n.T("word.view.customSize"), firstPage: sec.TitlePg})}
 	if sec.Landscape {
 		out.orientation = i18n.T("word.view.landscape")
 	}
@@ -267,7 +278,7 @@ func (s *Shell) openWordPageSettings(v *wordDocument, tab int) {
 	}
 	for _, paper := range wordPapers() {
 		if math.Abs(float64(sec.PageWTwips)/twipsPerCM-paper.w) < .05 && math.Abs(float64(sec.PageHTwips)/twipsPerCM-paper.h) < .05 {
-			out.paper = paper.name
+			out.paperSignal().Set(paper.name)
 			break
 		}
 	}
@@ -290,12 +301,9 @@ func (s *Shell) drawWordPageSettings(c *ui.Context, v *wordDocument) {
 					}
 					papers = append(papers, i18n.T("word.view.customSize"))
 					wordField(c, i18n.T("ribbon.toolbar.size2"), func() {
-						if bindField(c, &p.paper, func(signal *ui.Signal[string]) *ui.SelectW {
-							// TODO(signals-field)
-							return ui.Select(c, signal, wordOptions(papers, nil)).A11yLabel(i18n.T("ribbon.toolbar.size2")).Layout(uilayout.Stretch())
-						}).Changed() {
+						if ui.Select(c, p.paperSignal(), wordOptions(papers, nil)).A11yLabel(i18n.T("ribbon.toolbar.size2")).Layout(uilayout.Stretch()).Changed() {
 							for _, paper := range wordPapers() {
-								if paper.name == p.paper {
+								if paper.name == p.paperSignal().Peek() {
 									p.width, p.height = fmt.Sprint(paper.w), fmt.Sprint(paper.h)
 									break
 								}
@@ -307,10 +315,7 @@ func (s *Shell) drawWordPageSettings(c *ui.Context, v *wordDocument) {
 						wordTextField(c, i18n.T("word.view.heightCm"), &p.height)
 					}, uilayout.Gap(12))
 				case 2:
-					bindField(c, &p.firstPage, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-						// TODO(signals-field)
-						return ui.Checkbox(c, i18n.T("word.insert.differentFirstPage"), signal)
-					})
+					ui.Checkbox(c, i18n.T("word.insert.differentFirstPage"), p.firstPageSignal()).Changed()
 					ui.Row(c, func() {
 						wordTextField(c, i18n.T("word.view.headerFromEdge"), &p.header)
 						wordTextField(c, i18n.T("word.view.footerFromEdge"), &p.footer)
@@ -346,7 +351,7 @@ func (s *Shell) drawWordPageSettings(c *ui.Context, v *wordDocument) {
 			s.changeWordPage(v, func(sec *docx.Section) {
 				sec.PageWTwips, sec.PageHTwips, sec.Landscape, sec.Margins = w, h, landscape, m
 				sec.HeaderTwips, sec.FooterTwips = max(0, wordTwips(p.header)), max(0, wordTwips(p.footer))
-				sec.TitlePg = p.firstPage
+				sec.TitlePg = p.firstPageSignal().Peek()
 			})
 			return true
 		},

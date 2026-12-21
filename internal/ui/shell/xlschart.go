@@ -20,8 +20,22 @@ import (
 )
 
 type xlsChartDialog struct {
-	open                  bool
-	id, source, kind, err string
+	open    bool
+	id, err string
+	form    *ui.Signal[xlsChartDialogFormValues]
+}
+
+type xlsChartDialogFormValues struct {
+	kind   string
+	source string
+}
+
+func (d *xlsChartDialog) kindSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *xlsChartDialogFormValues) *string { return &v.kind })
+}
+
+func (d *xlsChartDialog) sourceSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *xlsChartDialogFormValues) *string { return &v.source })
 }
 
 type xlsChartDrag struct {
@@ -66,7 +80,7 @@ func (x *xlsDocument) openChart(ch sheet.WorksheetChart) {
 	}
 	for _, item := range xlsChartNames() {
 		if item.kind == ch.Model.Kind {
-			x.chartDialog = xlsChartDialog{open: true, id: ch.ID, kind: item.label, source: source}
+			x.chartDialog = xlsChartDialog{open: true, id: ch.ID, form: ui.NewSignal(xlsChartDialogFormValues{kind: item.label, source: source})}
 			return
 		}
 	}
@@ -83,17 +97,11 @@ func (s *Shell) drawXLSChartDialog(c *ui.Context, x *xlsDocument) {
 			ui.Column(c, func() {
 				ui.Row(c, func() {
 					label(c, i18n.T("sheet.chart.chartType"), 13, s.palette().Ink2).Layout(layout.W(80))
-					bindField(c, &d.kind, func(signal *ui.Signal[string]) *ui.SelectW {
-						// TODO(signals-field)
-						return ui.Select(c, signal, ui.Opts(options...)).A11yLabel(i18n.T("sheet.chart.chartType")).Layout(layout.Grow(1))
-					})
+					ui.Select(c, d.kindSignal(), ui.Opts(options...)).A11yLabel(i18n.T("sheet.chart.chartType")).Layout(layout.Grow(1)).Changed()
 				}, layout.Gap(8), layout.Middle())
 				ui.Row(c, func() {
 					label(c, i18n.T("sheet.advanced.dataRange"), 13, s.palette().Ink2).Layout(layout.W(80))
-					bindField(c, &d.source, func(signal *ui.Signal[string]) *ui.InputW {
-						// TODO(signals-field)
-						return ui.Input(c, signal).A11yLabel(i18n.T("sheet.advanced.dataRange")).Layout(layout.Grow(1))
-					})
+					ui.Input(c, d.sourceSignal()).A11yLabel(i18n.T("sheet.advanced.dataRange")).Layout(layout.Grow(1)).Changed()
 				}, layout.Gap(8), layout.Middle())
 				if d.err != "" {
 					label(c, d.err, 12, s.palette().Err)
@@ -101,11 +109,11 @@ func (s *Shell) drawXLSChartDialog(c *ui.Context, x *xlsDocument) {
 			}, layout.Pad(16), layout.Gap(10))
 		},
 		OnOK: func() bool {
-			source, err := sheet.ParseRange(d.source)
+			source, err := sheet.ParseRange(d.sourceSignal().Peek())
 			if err == nil {
 				ws, _ := x.current()
 				for _, item := range xlsChartNames() {
-					if item.label == d.kind {
+					if item.label == d.kindSignal().Peek() {
 						err = x.mutate(sheet.EditChart{Sheet: ws.Name(), ID: d.id, Source: source, Kind: item.kind})
 						break
 					}

@@ -16,9 +16,14 @@ import (
 )
 
 type wordArtDialog struct {
-	open, shadow bool
+	open         bool
 	value, color string
 	prior        *docx.WordArt
+	shadowState  *ui.Signal[bool]
+}
+
+func (d *wordArtDialog) shadowSignal() *ui.Signal[bool] {
+	return formSignal(&d.shadowState)
 }
 
 func (s *Shell) drawWordArtDialog(c *ui.Context, v *wordDocument) {
@@ -35,10 +40,7 @@ func (s *Shell) drawWordArtDialog(c *ui.Context, v *wordDocument) {
 					[]string{"2B6CF0", "C2410C", "15803D", "253045"},
 					[]string{i18n.T("ribbon.toolbar.blue"), i18n.T("doc.parity.wordArtOrange"), i18n.T("ribbon.toolbar.green"), i18n.T("word.commands.black")},
 				))
-				bindField(c, &d.shadow, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("doc.parity.wordArtShadow"), signal)
-				})
+				ui.Checkbox(c, i18n.T("doc.parity.wordArtShadow"), d.shadowSignal()).Changed()
 			}, uilayout.Pad(16), uilayout.Gap(8))
 		},
 		OnOK: func() bool {
@@ -47,7 +49,7 @@ func (s *Shell) drawWordArtDialog(c *ui.Context, v *wordDocument) {
 				widget.Toast(i18n.T("m6d.invalidTypeValue"))
 				return false
 			}
-			art := &docx.WordArt{Text: value, Color: d.color, Shadow: d.shadow,
+			art := &docx.WordArt{Text: value, Color: d.color, Shadow: d.shadowSignal().Peek(),
 				WidthEMU: int64(min(320, max(44, utf8.RuneCountInString(value)*20)) * 12700), HeightEMU: 34 * 12700}
 			v.editor.UpdateWordArt(d.prior, art)
 			s.wordChanged(v)

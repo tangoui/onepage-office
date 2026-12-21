@@ -83,9 +83,14 @@ func (x *xlsDocument) sortRegion(region sheet.Range, header bool, keys []sheet.S
 }
 
 type xlsSortDialog struct {
-	open, header bool
-	region       sheet.Range
-	levels       []xlsSortLevel
+	open        bool
+	region      sheet.Range
+	levels      []xlsSortLevel
+	headerState *ui.Signal[bool]
+}
+
+func (d *xlsSortDialog) headerSignal() *ui.Signal[bool] {
+	return formSignal(&d.headerState)
 }
 
 type xlsSortLevel struct{ column, basis, order string }
@@ -93,7 +98,7 @@ type xlsSortLevel struct{ column, basis, order string }
 func (x *xlsDocument) openSort() {
 	rng := x.dataRegion()
 	col, _ := excelize.ColumnNumberToName(rng.Start.Col + 1)
-	x.sort = xlsSortDialog{open: true, header: true, region: rng, levels: []xlsSortLevel{{col, i18n.T("ribbon.toolbar.number"), i18n.T("sheet.data.descending")}}}
+	x.sort = xlsSortDialog{open: true, region: rng, levels: []xlsSortLevel{{col, i18n.T("ribbon.toolbar.number"), i18n.T("sheet.data.descending")}}, headerState: ui.NewSignal[bool](true)}
 }
 
 func (s *Shell) drawXLSSort(c *ui.Context, x *xlsDocument) {
@@ -115,16 +120,13 @@ func (s *Shell) drawXLSSort(c *ui.Context, x *xlsDocument) {
 						d.levels = d.levels[:len(d.levels)-1]
 					}
 					ui.Div(c, layout.Grow(1))
-					bindField(c, &d.header, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-						// TODO(signals-field)
-						return ui.Checkbox(c, i18n.T("sheet.data.myDataHasHeaders"), signal)
-					})
+					ui.Checkbox(c, i18n.T("sheet.data.myDataHasHeaders"), d.headerSignal()).Changed()
 				}, layout.Middle(), layout.Gap(10))
 				options := make([]ui.Option, 0, d.region.End.Col-d.region.Start.Col+1)
 				for i := d.region.Start.Col; i <= d.region.End.Col; i++ {
 					col, _ := excelize.ColumnNumberToName(i + 1)
 					name := i18n.T("sheet.data.column") + col
-					if title := xlsCellText(ws.Cell(d.region.Start.Row, i).Value); d.header && title != "" {
+					if title := xlsCellText(ws.Cell(d.region.Start.Row, i).Value); d.headerSignal().Peek() && title != "" {
 						name = title
 					}
 					options = append(options, ui.Option{Label: name, Value: col})
@@ -170,7 +172,7 @@ func (s *Shell) drawXLSSort(c *ui.Context, x *xlsDocument) {
 				by := map[string]sheet.SortBy{i18n.T("sheet.data.cellColor"): sheet.SortByFill, i18n.T("ribbon.toolbar.fontColor"): sheet.SortByFontColor}[l.basis]
 				keys = append(keys, sheet.SortKey{Col: col - 1, Desc: l.order == i18n.T("sheet.data.descending"), By: by})
 			}
-			err := x.sortRegion(d.region, d.header, keys)
+			err := x.sortRegion(d.region, d.headerSignal().Peek(), keys)
 			xlsToast(err)
 			return err == nil
 		},
@@ -182,11 +184,15 @@ type xlsFilterPane struct {
 	column     int
 	anchor     ui.ID
 	point      geom.Point
-	query      string
 	checked    map[string]bool
 	numeric    string
 	first, end string
 	numberOpen bool
+	queryState *ui.Signal[string]
+}
+
+func (d *xlsFilterPane) querySignal() *ui.Signal[string] {
+	return formSignal(&d.queryState)
 }
 
 type xlsFilterChoice struct {
@@ -284,11 +290,8 @@ func (s *Shell) drawXLSFilter(c *ui.Context, x *xlsDocument) {
 					xlsToast(x.setFilter(d.column, nil))
 					d.open = false
 				}
-				bindField(c, &d.query, func(signal *ui.Signal[string]) *ui.InputW {
-					// TODO(signals-field)
-					return ui.Input(c, signal).Size(ui.Small).Placeholder(i18n.T("sheet.data.search")).A11yLabel(i18n.T("sheet.data.search")).Layout(layout.W(226))
-				})
-				choices := x.filterChoices(d.column, d.query)
+				ui.Input(c, d.querySignal()).Size(ui.Small).Placeholder(i18n.T("sheet.data.search")).A11yLabel(i18n.T("sheet.data.search")).Layout(layout.W(226)).Changed()
+				choices := x.filterChoices(d.column, d.querySignal().Peek())
 				ui.Scroll(c, func() {
 					selected := true
 					for _, req := range choices {

@@ -47,21 +47,47 @@ type pdfToolResult struct {
 	paths         []string
 }
 type pdfToolView struct {
-	mode                            string
-	merge                           []pdfToolFile
-	split, compress, scan           []pdfToolFile
-	splitMode, rangeText, countText string
-	preserveBookmarks               bool
-	initialized                     bool
-	busy                            bool
-	cancel                          context.CancelFunc
-	message                         string
-	dragFrom                        int
-	compression                     ops.CompressionProfile
-	passwordOpen, passwordRetry     bool
-	password                        string
-	language                        string
-	passwordPaths                   []string
+	mode                        string
+	merge                       []pdfToolFile
+	split, compress, scan       []pdfToolFile
+	initialized                 bool
+	busy                        bool
+	cancel                      context.CancelFunc
+	message                     string
+	dragFrom                    int
+	compression                 ops.CompressionProfile
+	passwordOpen, passwordRetry bool
+	language                    string
+	passwordPaths               []string
+	passwordState               *ui.Signal[string]
+	preserveBookmarksState      *ui.Signal[bool]
+	splitForm                   *ui.Signal[pdfToolViewSplitFormValues]
+}
+
+type pdfToolViewSplitFormValues struct {
+	splitMode string
+	rangeText string
+	countText string
+}
+
+func (d *pdfToolView) splitModeSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.splitForm), func(v *pdfToolViewSplitFormValues) *string { return &v.splitMode })
+}
+
+func (d *pdfToolView) rangeTextSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.splitForm), func(v *pdfToolViewSplitFormValues) *string { return &v.rangeText })
+}
+
+func (d *pdfToolView) countTextSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.splitForm), func(v *pdfToolViewSplitFormValues) *string { return &v.countText })
+}
+
+func (d *pdfToolView) preserveBookmarksSignal() *ui.Signal[bool] {
+	return formSignal(&d.preserveBookmarksState)
+}
+
+func (d *pdfToolView) passwordSignal() *ui.Signal[string] {
+	return formSignal(&d.passwordState)
 }
 
 func runPDFTool(ctx context.Context, job pdfToolJob) (pdfToolResult, error) {
@@ -133,11 +159,12 @@ func (s *Shell) registerPDFToolPages(add func(command.Command)) {
 func (s *Shell) openPDFTools(mode string) {
 	t := &s.pdf.tools
 	if !t.initialized {
-		t.initialized, t.preserveBookmarks = true, true
-		t.splitMode = i18n.T("pdf.toolpage.oneFilePerPage")
+		t.initialized = true
+		t.preserveBookmarksSignal().Set(true)
+		t.splitModeSignal().Set(i18n.T("pdf.toolpage.oneFilePerPage"))
 		t.compression = ops.Balanced
 		t.language = "chi_sim+eng"
-		t.countText = "1"
+		t.countTextSignal().Set("1")
 	}
 	if !t.busy {
 		t.mode = mode
@@ -149,7 +176,9 @@ func (s *Shell) addPDFToolFiles(paths []string) {
 	defer s.changed()
 	t := &s.pdf.tools
 	t.passwordPaths = append(t.passwordPaths[:0], paths...)
-	t.passwordOpen, t.passwordRetry, t.password = false, false, ""
+	t.passwordOpen = false
+	t.passwordRetry = false
+	t.passwordSignal().Set("")
 	s.loadPDFToolFiles()
 }
 
@@ -167,14 +196,16 @@ func (s *Shell) loadPDFToolFiles() {
 			widget.Toast(err.Error())
 			return
 		}
-		doc, err := eng.Open(context.Background(), path, t.password)
+		doc, err := eng.Open(context.Background(), path, t.passwordSignal().Peek())
 		if errors.Is(err, engine.ErrPassword) {
 			t.passwordOpen, t.passwordRetry = true, t.passwordOpen
 			return
 		}
 		t.passwordPaths = t.passwordPaths[1:]
-		password := t.password
-		t.passwordOpen, t.passwordRetry, t.password = false, false, ""
+		password := t.passwordSignal().Peek()
+		t.passwordOpen = false
+		t.passwordRetry = false
+		t.passwordSignal().Set("")
 		if err != nil {
 			widget.Toast(err.Error())
 			continue
@@ -315,10 +346,7 @@ func (s *Shell) drawPDFToolPassword(c *ui.Context) {
 			ui.Column(c, func() {
 				label(c, filepath.Base(t.passwordPaths[0]), 13, s.palette().Ink2)
 				s.pdfFormRow(c, i18n.T("shell.protection.passwordToOpen"), func() {
-					bindField(c, &t.password, func(signal *ui.Signal[string]) *ui.InputW {
-						// TODO(signals-field)
-						return ui.Input(c, signal).Password().A11yLabel(i18n.T("shell.protection.passwordToOpen")).Layout(layout.Grow(1))
-					})
+					ui.Input(c, t.passwordSignal()).Password().A11yLabel(i18n.T("shell.protection.passwordToOpen")).Layout(layout.Grow(1)).Changed()
 				})
 				if t.passwordRetry {
 					label(c, i18n.T("shell.protection.incorrectPasswordTryAgain"), 12, s.palette().Err)
@@ -329,7 +357,7 @@ func (s *Shell) drawPDFToolPassword(c *ui.Context) {
 			return !t.passwordOpen
 		}}, &t.passwordOpen)
 	if !t.passwordOpen {
-		t.password = ""
+		t.passwordSignal().Set("")
 		t.passwordPaths = nil
 	}
 }
@@ -359,22 +387,13 @@ func (s *Shell) drawPDFToolCard(c *ui.Context) {
 		}
 		if t.mode == "split" && len(files) > 0 {
 			ui.Column(c, func() {
-				bindField(c, &t.splitMode, func(signal *ui.Signal[string]) *ui.SelectW {
-					// TODO(signals-field)
-					return ui.Select(c, signal, ui.Opts(i18n.T("pdf.toolpage.oneFilePerPage"), i18n.T("pdf.toolpage.byPageRange"), i18n.T("pdf.toolpage.byBookmark"))).A11yLabel(i18n.T("pdf.toolpage.splitMethod")).Disabled(t.busy)
-				})
-				if t.splitMode == i18n.T("pdf.toolpage.byPageRange") {
-					bindField(c, &t.rangeText, func(signal *ui.Signal[string]) *ui.InputW {
-						// TODO(signals-field)
-						return ui.Input(c, signal).A11yLabel(i18n.T("pdf.toolpage.pageRanges")).Placeholder(i18n.T("pdf.toolpage.forExample1348912")).Disabled(t.busy)
-					})
-				} else if t.splitMode != i18n.T("pdf.toolpage.byBookmark") {
+				ui.Select(c, t.splitModeSignal(), ui.Opts(i18n.T("pdf.toolpage.oneFilePerPage"), i18n.T("pdf.toolpage.byPageRange"), i18n.T("pdf.toolpage.byBookmark"))).A11yLabel(i18n.T("pdf.toolpage.splitMethod")).Disabled(t.busy).Changed()
+				if t.splitModeSignal().Peek() == i18n.T("pdf.toolpage.byPageRange") {
+					ui.Input(c, t.rangeTextSignal()).A11yLabel(i18n.T("pdf.toolpage.pageRanges")).Placeholder(i18n.T("pdf.toolpage.forExample1348912")).Disabled(t.busy).Changed()
+				} else if t.splitModeSignal().Peek() != i18n.T("pdf.toolpage.byBookmark") {
 					ui.Row(c, func() {
 						label(c, i18n.T("pdf.toolpage.splitEvery"), 13, p.Ink2)
-						bindField(c, &t.countText, func(signal *ui.Signal[string]) *ui.InputW {
-							// TODO(signals-field)
-							return ui.Input(c, signal).A11yLabel(i18n.T("pdf.toolpage.pagesPerFile")).Width(64).Disabled(t.busy)
-						})
+						ui.Input(c, t.countTextSignal()).A11yLabel(i18n.T("pdf.toolpage.pagesPerFile")).Width(64).Disabled(t.busy).Changed()
 						label(c, i18n.T("pdf.toolpage.pagesIntoAFile"), 13, p.Ink2)
 					}, layout.Gap(6), layout.Middle())
 				}
@@ -412,10 +431,7 @@ func (s *Shell) drawPDFToolCard(c *ui.Context) {
 				return
 			}
 			if t.mode == "merge" {
-				bindField(c, &t.preserveBookmarks, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("pdf.toolpage.keepBookmarks"), signal)
-				})
+				ui.Checkbox(c, i18n.T("pdf.toolpage.keepBookmarks"), t.preserveBookmarksSignal()).Changed()
 			}
 			title, required := i18n.T("pdf.toolpage.mergeIntoOnePdf"), 2
 			if t.mode == "split" {
@@ -505,11 +521,11 @@ func (s *Shell) startPDFTool() {
 	if s.pdf.output == nil || len(files) == 0 || t.busy {
 		return
 	}
-	job := pdfToolJob{mode: t.mode, files: slices.Clone(files), stripBookmarks: !t.preserveBookmarks, compression: t.compression, language: t.language}
+	job := pdfToolJob{mode: t.mode, files: slices.Clone(files), stripBookmarks: !t.preserveBookmarksSignal().Peek(), compression: t.compression, language: t.language}
 	base := strings.TrimSuffix(filepath.Base(files[0].path), filepath.Ext(files[0].path))
 	name := base + i18n.T("pdf.toolpage.mergedPdf")
 	if t.mode == "split" {
-		job.ranges = pdfSplitRanges(files[0], t.splitMode, t.rangeText, t.countText)
+		job.ranges = pdfSplitRanges(files[0], t.splitModeSignal().Peek(), t.rangeTextSignal().Peek(), t.countTextSignal().Peek())
 		if len(job.ranges) == 0 {
 			widget.Toast(i18n.T("pdf.annot.invalidPageRange"))
 			return

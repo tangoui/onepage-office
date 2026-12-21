@@ -258,10 +258,14 @@ func (s *Shell) pptRibbonSelect(it ribbon.Item) string {
 type pptDialogState struct {
 	open, deck          bool
 	cropOpen, fieldOpen bool
-	footer              string
 	gallery             string
 	params              [5]string
 	anchor              geom.Rect
+	footerState         *ui.Signal[string]
+}
+
+func (d *pptDialogState) footerSignal() *ui.Signal[string] {
+	return formSignal(&d.footerState)
 }
 
 func (v *pptDocument) openPPTSize(deck bool) {
@@ -499,18 +503,15 @@ func (s *Shell) drawPPTExtraDialogs(c *ui.Context, v *pptDocument, tab *workspac
 	}}, &d.cropOpen)
 	widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("ribbon.toolbar.headerFooter"), Width: 420, Body: func(c *ui.Context, _ int) {
 		label(c, i18n.T("word.insert.footer"), 13, s.palette().Ink2)
-		bindField(c, &d.footer, func(signal *ui.Signal[string]) *ui.InputW {
-			// TODO(signals-field)
-			return ui.Input(c, signal).A11yLabel(i18n.T("word.insert.footer")).Layout(layout.Grow(1))
-		})
+		ui.Input(c, d.footerSignal()).A11yLabel(i18n.T("word.insert.footer")).Layout(layout.Grow(1)).Changed()
 	}, OnOK: func() bool {
-		if d.footer == "" {
+		if d.footerSignal().Peek() == "" {
 			return true
 		}
 		view := v.view()
 		view.Checkpoint()
 		x := v.fraction(.05, .91, .9, .08)
-		view.Add(&pptx.SpShape{Name: i18n.T("word.insert.footer"), Xfrm: x, Text: &dml.TextBody{Paras: []dml.Para{{Runs: []dml.Run{{Text: d.footer, SizeHundredthPt: 1000}}}}}})
+		view.Add(&pptx.SpShape{Name: i18n.T("word.insert.footer"), Xfrm: x, Text: &dml.TextBody{Paras: []dml.Para{{Runs: []dml.Run{{Text: d.footerSignal().Peek(), SizeHundredthPt: 1000}}}}}})
 		v.changed(tab)
 		return true
 	}}, &d.fieldOpen)

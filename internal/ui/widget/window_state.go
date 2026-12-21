@@ -14,7 +14,7 @@ type windowState struct {
 	modal         modalFrame
 	popups        popups
 	tip           hoverTip
-	dialogs       map[weak.Pointer[bool]]*dialogState
+	dialogs       map[any]*dialogState
 }
 
 var windows sync.Map // weak.Pointer[ui.Context] -> weak.Pointer[windowState]
@@ -27,7 +27,7 @@ func BeginFrame(c *ui.Context, revision *ui.Signal[struct{}]) {
 		if revision == nil {
 			revision = ui.NewSignal(struct{}{})
 		}
-		state = &windowState{revision: revision, toastRevision: ui.NewSignal(struct{}{}), dialogs: make(map[weak.Pointer[bool]]*dialogState)}
+		state = &windowState{revision: revision, toastRevision: ui.NewSignal(struct{}{}), dialogs: make(map[any]*dialogState)}
 		slot.Set(state)
 		key := weak.Make(c)
 		if _, found := windows.Swap(key, weak.Make(state)); !found {
@@ -37,7 +37,14 @@ func BeginFrame(c *ui.Context, revision *ui.Signal[struct{}]) {
 	state.revision.Get(c)
 	state.modal.previous, state.modal.current = state.modal.current, false
 	for key := range state.dialogs {
-		if key.Value() == nil {
+		var expired bool
+		switch k := key.(type) {
+		case weak.Pointer[bool]:
+			expired = k.Value() == nil
+		case weak.Pointer[ui.Signal[bool]]:
+			expired = k.Value() == nil
+		}
+		if expired {
 			delete(state.dialogs, key)
 		}
 	}

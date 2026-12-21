@@ -15,10 +15,28 @@ import (
 )
 
 type xlsWhatIf struct {
-	open, maximize, nonnegative bool
-	action, worksheet, target   string
-	input, other, goal, method  string
-	constraints                 []xlsSolverConstraint
+	action, worksheet, target  string
+	input, other, goal, method string
+	constraints                []xlsSolverConstraint
+	form                       *ui.Signal[xlsWhatIfFormValues]
+}
+
+type xlsWhatIfFormValues struct {
+	open        bool
+	maximize    bool
+	nonnegative bool
+}
+
+func (d *xlsWhatIf) openSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *xlsWhatIfFormValues) *bool { return &v.open })
+}
+
+func (d *xlsWhatIf) maximizeSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *xlsWhatIfFormValues) *bool { return &v.maximize })
+}
+
+func (d *xlsWhatIf) nonnegativeSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *xlsWhatIfFormValues) *bool { return &v.nonnegative })
 }
 
 type xlsSolverConstraint struct {
@@ -51,8 +69,7 @@ func (x *xlsDocument) runXLSWhatIf(action string) (bool, error) {
 		return false, nil
 	}
 	ws, view := x.current()
-	d := xlsWhatIf{open: true, action: action, worksheet: ws.Name(),
-		target: sheet.FormatRef(view.Active()), method: "linear", nonnegative: true, maximize: true}
+	d := xlsWhatIf{action: action, worksheet: ws.Name(), target: sheet.FormatRef(view.Active()), method: "linear", form: ui.NewSignal(xlsWhatIfFormValues{open: true, nonnegative: true, maximize: true})}
 	if action == "x:data-table" {
 		d.target = xlsAdvancedRange(view.Primary())
 	}
@@ -62,7 +79,7 @@ func (x *xlsDocument) runXLSWhatIf(action string) (bool, error) {
 
 func (s *Shell) drawXLSWhatIf(c *ui.Context, x *xlsDocument) {
 	d := &x.advanced.whatIf
-	if !d.open {
+	if !d.openSignal().Get(c) {
 		return
 	}
 	var title string
@@ -71,7 +88,7 @@ func (s *Shell) drawXLSWhatIf(c *ui.Context, x *xlsDocument) {
 			title = item[1]
 		}
 	}
-	xlsAdvancedModal(c, &d.open, title, 530, func() {
+	xlsAdvancedModal(c, d.openSignal(), title, 530, func() {
 		ui.Column(c, func() {
 			switch d.action {
 			case "x:goal-seek":
@@ -94,14 +111,8 @@ func (s *Shell) drawXLSSolver(c *ui.Context, d *xlsWhatIf) {
 	s.xlsAdvancedField(c, i18n.T("sheet.m6.variableRange"), &d.input, nil)
 	s.xlsAdvancedField(c, i18n.T("sheet.m6.solverMethod"), &d.method, xlsOptions(
 		[]string{i18n.T("sheet.m6.linear"), i18n.T("sheet.m6.nonlinear")}, []string{"linear", "nonlinear"}))
-	bindField(c, &d.maximize, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-		// TODO(signals-field)
-		return ui.Checkbox(c, i18n.T("sheet.m6.maximize"), signal)
-	})
-	bindField(c, &d.nonnegative, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-		// TODO(signals-field)
-		return ui.Checkbox(c, i18n.T("sheet.m6.nonnegative"), signal)
-	})
+	ui.Checkbox(c, i18n.T("sheet.m6.maximize"), d.maximizeSignal()).Changed()
+	ui.Checkbox(c, i18n.T("sheet.m6.nonnegative"), d.nonnegativeSignal()).Changed()
 	label(c, i18n.T("sheet.m6.constraints"), 12.5, s.palette().Ink2)
 	if len(d.constraints) != 0 {
 		ui.Scroll(c, func() {
@@ -194,8 +205,8 @@ func (x *xlsDocument) applyXLSWhatIf(d *xlsWhatIf) error {
 		if (bottom-top+1)*(right-left+1) > 64 {
 			return invalid
 		}
-		options := sheet.SolverOptions{Sheet: ws.Name(), Objective: target, Maximize: d.maximize,
-			Nonnegative: d.nonnegative, Linear: d.method == "linear"}
+		options := sheet.SolverOptions{Sheet: ws.Name(), Objective: target, Maximize: d.maximizeSignal().Peek(),
+			Nonnegative: d.nonnegativeSignal().Peek(), Linear: d.method == "linear"}
 		for r := top; r <= bottom; r++ {
 			for c := left; c <= right; c++ {
 				options.Variables = append(options.Variables, sheet.Ref{Sheet: region.Start.Sheet, Row: r, Col: c})

@@ -116,8 +116,8 @@ func TestPDFParityTextExport(t *testing.T) {
 	click(t, d, a11y.RoleButton, "转 TXT")
 	v := s.activePDF()
 	path := filepath.Join(t.TempDir(), "document.txt")
-	v.conversion.destination = path
-	v.conversion.recognize = false
+	v.conversion.destinationSignal().Set(path)
+	v.conversion.recognizeSignal().Set(false)
 	click(t, d, a11y.RoleButton, "开始转换")
 	data, err := os.ReadFile(path)
 	if err != nil || !strings.Contains(string(data), "page 1") {
@@ -176,7 +176,7 @@ func TestPDFParitySplitResizeAndDeskew(t *testing.T) {
 	s.travelPDF(v, false)
 	d.Settle()
 	click(t, d, a11y.RoleButton, "页面尺寸")
-	v.pageAdjust.choice = "letter"
+	v.pageAdjust.choiceSignal().Set("letter")
 	click(t, d, a11y.RoleButton, "确定")
 	if size := v.Sizes[0]; math.Abs(size[0]-612) > 1 || math.Abs(size[1]-792) > 1 {
 		t.Fatalf("Letter dimensions = %v", size)
@@ -188,7 +188,7 @@ func TestPDFParitySplitResizeAndDeskew(t *testing.T) {
 		t.Fatal(err)
 	}
 	click(t, d, a11y.RoleButton, "纠偏")
-	v.pageAdjust.choice = "4"
+	v.pageAdjust.choiceSignal().Set("4")
 	click(t, d, a11y.RoleButton, "确定")
 	after, err := v.Session.Doc().Text(t.Context(), 0)
 	if err != nil || len(after.Boxes) == 0 || !strings.Contains(string(after.Runes), "page 1") {
@@ -212,7 +212,7 @@ func TestPDFParityAddAndFillFormField(t *testing.T) {
 	click(t, d, a11y.RoleButton, "确定")
 	bounds, err := engine.PDFFormBounds(t.Context(), v.Session.Doc())
 	if err != nil || len(bounds[0]) != 1 {
-		t.Fatalf("added field bounds = %v, %v, dialog error %q, name %q", bounds, err, v.formEditor.err, v.formEditor.label)
+		t.Fatalf("added field bounds = %v, %v, dialog error %q, name %q", bounds, err, v.formEditor.err, v.formEditor.labelSignal().Peek())
 	}
 	click(t, d, a11y.RoleTab, "编辑")
 	click(t, d, a11y.RoleButton, "高亮表单域")
@@ -255,8 +255,8 @@ func TestPDFParityAutomaticDeskew(t *testing.T) {
 	click(t, d, a11y.RoleButton, "纠偏")
 	click(t, d, a11y.RoleButton, "自动检测")
 	p := &v.pageAdjust.deskew
-	if angle, _ := pdfDeskewAngle(v.pageAdjust.choice); math.Abs(angle+6) > 1 || p.image == nil || p.image == p.source {
-		t.Fatalf("preview angle = %q, preview = %t", v.pageAdjust.choice, p.image != nil && p.image != p.source)
+	if angle, _ := pdfDeskewAngle(v.pageAdjust.choiceSignal().Peek()); math.Abs(angle+6) > 1 || p.image == nil || p.image == p.source {
+		t.Fatalf("preview angle = %q, preview = %t", v.pageAdjust.choiceSignal().Peek(), p.image != nil && p.image != p.source)
 	}
 	if dir := os.Getenv("ONEPAGE_PDF_RIBBON_CAPTURE"); dir != "" {
 		if err := os.MkdirAll(dir, 0755); err != nil {

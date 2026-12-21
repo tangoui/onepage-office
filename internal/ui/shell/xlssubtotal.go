@@ -11,18 +11,40 @@ import (
 )
 
 type xlsSubtotalDialog struct {
-	open, replace, breaks, below bool
-	name, grouping, function     string
-	region                       sheet.Range
-	columns                      []bool
+	name, grouping, function string
+	region                   sheet.Range
+	columns                  []bool
+	form                     *ui.Signal[xlsSubtotalDialogFormValues]
+}
+
+type xlsSubtotalDialogFormValues struct {
+	open    bool
+	replace bool
+	breaks  bool
+	below   bool
+}
+
+func (d *xlsSubtotalDialog) openSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *xlsSubtotalDialogFormValues) *bool { return &v.open })
+}
+
+func (d *xlsSubtotalDialog) replaceSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *xlsSubtotalDialogFormValues) *bool { return &v.replace })
+}
+
+func (d *xlsSubtotalDialog) breaksSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *xlsSubtotalDialogFormValues) *bool { return &v.breaks })
+}
+
+func (d *xlsSubtotalDialog) belowSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *xlsSubtotalDialogFormValues) *bool { return &v.below })
 }
 
 func (x *xlsDocument) openXLSSubtotal() {
 	ws, _ := x.current()
 	region := x.dataRegion()
 	_, left, _, right := region.Limits()
-	d := xlsSubtotalDialog{open: true, replace: true, below: true, name: ws.Name(), grouping: strconv.Itoa(left),
-		function: "sum", region: region, columns: make([]bool, right-left+1)}
+	d := xlsSubtotalDialog{name: ws.Name(), grouping: strconv.Itoa(left), function: "sum", region: region, columns: make([]bool, right-left+1), form: ui.NewSignal(xlsSubtotalDialogFormValues{open: true, replace: true, below: true})}
 	d.columns[len(d.columns)-1] = true
 	x.advanced.subtotal = d
 }
@@ -36,12 +58,12 @@ func xlsAggregateOptions() []ui.Option {
 
 func (s *Shell) drawXLSSubtotal(c *ui.Context, x *xlsDocument) {
 	d := &x.advanced.subtotal
-	if !d.open {
+	if !d.openSignal().Get(c) {
 		return
 	}
 	ws := x.book.Sheet(d.name)
 	if ws == nil {
-		d.open = false
+		d.openSignal().Set(false)
 		return
 	}
 	top, left, _, right := d.region.Limits()
@@ -58,10 +80,10 @@ func (s *Shell) drawXLSSubtotal(c *ui.Context, x *xlsDocument) {
 			return err
 		}
 		x.recalc(nil)
-		d.open = false
+		d.openSignal().Set(false)
 		return nil
 	}
-	xlsAdvancedModal(c, &d.open, i18n.T("ribbon.toolbar.subtotal"), 525, func() {
+	xlsAdvancedModal(c, d.openSignal(), i18n.T("ribbon.toolbar.subtotal"), 525, func() {
 		ui.Column(c, func() {
 			s.xlsAdvancedField(c, i18n.T("sheet.parity.groupBy"), &d.grouping, options)
 			s.xlsAdvancedField(c, i18n.T("sheet.parity.function"), &d.function, xlsAggregateOptions())
@@ -78,18 +100,9 @@ func (s *Shell) drawXLSSubtotal(c *ui.Context, x *xlsDocument) {
 					}
 				}
 			}, layout.H(min(160, 25*float32(len(options))+4)), layout.Gap(4))
-			bindField(c, &d.replace, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-				// TODO(signals-field)
-				return ui.Checkbox(c, i18n.T("sheet.parity.replaceSubtotal"), signal)
-			})
-			bindField(c, &d.breaks, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-				// TODO(signals-field)
-				return ui.Checkbox(c, i18n.T("sheet.parity.subtotalPageBreaks"), signal)
-			})
-			bindField(c, &d.below, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-				// TODO(signals-field)
-				return ui.Checkbox(c, i18n.T("sheet.parity.subtotalBelow"), signal)
-			})
+			ui.Checkbox(c, i18n.T("sheet.parity.replaceSubtotal"), d.replaceSignal()).Changed()
+			ui.Checkbox(c, i18n.T("sheet.parity.subtotalPageBreaks"), d.breaksSignal()).Changed()
+			ui.Checkbox(c, i18n.T("sheet.parity.subtotalBelow"), d.belowSignal()).Changed()
 			if s.xlsDialogButton(c, i18n.T("sheet.parity.removeSubtotals"), false, false) {
 				xlsToast(apply(sheet.SetSubtotals{Sheet: d.name, Remove: true}))
 			}
@@ -97,7 +110,7 @@ func (s *Shell) drawXLSSubtotal(c *ui.Context, x *xlsDocument) {
 	}, func() error {
 		group, _ := strconv.Atoi(d.grouping)
 		op := sheet.SetSubtotals{Sheet: d.name, Range: d.region, GroupBy: group, Function: d.function,
-			Below: d.below, PageBreaks: d.breaks, Replace: d.replace, Label: i18n.T("sheet.parity.subtotalLabel")}
+			Below: d.belowSignal().Peek(), PageBreaks: d.breaksSignal().Peek(), Replace: d.replaceSignal().Peek(), Label: i18n.T("sheet.parity.subtotalLabel")}
 		for i, selected := range d.columns {
 			if selected && left+i != group {
 				op.Columns = append(op.Columns, left+i)

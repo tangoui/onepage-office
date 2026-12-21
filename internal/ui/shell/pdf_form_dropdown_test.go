@@ -19,7 +19,7 @@ func TestPDFFormDropdowns(t *testing.T) {
 	click(t, d, a11y.RoleMenuItem, "复选框")
 	v := s.activePDF()
 	s.finishPDFFieldSelection(v, &pdfGesture{tool: pdfTool(v), start: engine.Point{X: 80, Y: 80}})
-	if !v.formEditor.open || v.formEditor.fieldType != "checkbox" {
+	if !v.formEditor.open || v.formEditor.fieldTypeSignal().Peek() != "checkbox" {
 		t.Fatal("form field placement did not open the selected field type")
 	}
 	v.formEditor.open = false

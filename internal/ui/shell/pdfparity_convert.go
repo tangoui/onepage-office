@@ -17,26 +17,38 @@ import (
 
 type pdfPictureOCR struct {
 	open, busy bool
-	text       string
-	language   string
 	err        string
 	cancel     context.CancelFunc
 	searchable bool
 	page       int
 	region     engine.Rect
+	form       *ui.Signal[pdfPictureOCRFormValues]
+}
+
+type pdfPictureOCRFormValues struct {
+	language string
+	text     string
+}
+
+func (d *pdfPictureOCR) languageSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *pdfPictureOCRFormValues) *string { return &v.language })
+}
+
+func (d *pdfPictureOCR) textSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *pdfPictureOCRFormValues) *string { return &v.text })
 }
 
 func (s *Shell) registerPDFParityConversion(add func(command.Command)) {
 	add(command.Command{ID: "pd:searchable", Label: i18n.T("pdf.parity.searchable"), Enabled: s.pdfEditable, Run: func(string) {
 		v := s.activePDF()
 		if !v.pictureOCR.busy {
-			v.pictureOCR = pdfPictureOCR{open: true, searchable: true, language: "chi_sim+eng"}
+			v.pictureOCR = pdfPictureOCR{open: true, searchable: true, form: ui.NewSignal(pdfPictureOCRFormValues{language: "chi_sim+eng"})}
 		}
 	}})
 	add(command.Command{ID: "pd:picturetext", Label: i18n.T("pdf.parity.pictureText"), Enabled: s.pdfEditable, Run: func(string) {
 		v := s.activePDF()
 		if !v.pictureOCR.busy {
-			v.pictureOCR = pdfPictureOCR{open: true, language: "chi_sim+eng"}
+			v.pictureOCR = pdfPictureOCR{open: true, form: ui.NewSignal(pdfPictureOCRFormValues{language: "chi_sim+eng"})}
 		}
 	}})
 	add(command.Command{ID: "pd:to-ofd", Label: i18n.T("pdf.parity.toOFD"), Enabled: s.pdfEditable, Run: func(string) {
@@ -61,14 +73,11 @@ func (s *Shell) drawPDFPictureOCR(c *ui.Context, v *pdfDocument) {
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
 				ui.Row(c, func() {
-					bindField(c, &d.language, func(signal *ui.Signal[string]) *ui.SelectW {
-						// TODO(signals-field)
-						return ui.Select(c, signal, []ui.Option{
-							{Value: "chi_sim+eng", Label: i18n.T("pdf.ocr.simplifiedChineseEnglish")},
-							{Value: "chi_tra+eng", Label: i18n.T("pdf.ocr.traditionalChineseEnglish")},
-							{Value: "eng", Label: i18n.T("pdf.ocr.englishOnly")},
-						}).A11yLabel(i18n.T("pdf.parity.ocrLanguage")).Disabled(d.busy)
-					})
+					ui.Select(c, d.languageSignal(), []ui.Option{
+						{Value: "chi_sim+eng", Label: i18n.T("pdf.ocr.simplifiedChineseEnglish")},
+						{Value: "chi_tra+eng", Label: i18n.T("pdf.ocr.traditionalChineseEnglish")},
+						{Value: "eng", Label: i18n.T("pdf.ocr.englishOnly")},
+					}).A11yLabel(i18n.T("pdf.parity.ocrLanguage")).Disabled(d.busy).Changed()
 				}, layout.Middle(), layout.Gap(8))
 				if !d.searchable {
 					ui.Row(c, func() {
@@ -93,10 +102,7 @@ func (s *Shell) drawPDFPictureOCR(c *ui.Context, v *pdfDocument) {
 					label(c, d.err, 12, s.palette().Err)
 				}
 				if !d.searchable {
-					bindField(c, &d.text, func(signal *ui.Signal[string]) *ui.TextAreaW {
-						// TODO(signals-field)
-						return ui.TextArea(c, signal).ReadOnly().A11yLabel(i18n.T("pdf.parity.pictureText")).Layout(layout.H(170))
-					})
+					ui.TextArea(c, d.textSignal()).ReadOnly().A11yLabel(i18n.T("pdf.parity.pictureText")).Layout(layout.H(170)).Changed()
 				}
 			}, layout.Pad(16), layout.Gap(8))
 		}, OnOK: func() bool {
@@ -104,8 +110,8 @@ func (s *Shell) drawPDFPictureOCR(c *ui.Context, v *pdfDocument) {
 				s.runPDFSearchable(v, d)
 				return !d.busy && d.err == ""
 			}
-			if d.text != "" && !d.busy {
-				c.Window().WriteClipboard(d.text)
+			if d.textSignal().Peek() != "" && !d.busy {
+				c.Window().WriteClipboard(d.textSignal().Peek())
 			}
 			return false
 		}}, &d.open)
@@ -162,14 +168,24 @@ func (s *Shell) startPDFOCR(d *pdfPictureOCR, recognize func(context.Context, st
 			return nil, err
 		}
 		value, err := recognize(ctx, language, rec)
-		return func() error { d.text = value; return nil }, err
+		return func() error { d.textSignal().Set(value); return nil }, err
 	})
 }
 
 func (s *Shell) runPDFOCRJob(d *pdfPictureOCR, run func(context.Context, string) (func() error, error)) {
 	ctx, cancel := context.WithCancel(context.Background())
-	d.cancel, d.busy, d.text, d.err = cancel, true, "", ""
-	language := d.language
+	{
+		var nextCancel context.CancelFunc
+		var nextBusy bool
+		var nextText string
+		var nextErr string
+		nextCancel, nextBusy, nextText, nextErr = cancel, true, "", ""
+		d.cancel = nextCancel
+		d.busy = nextBusy
+		d.textSignal().Set(nextText)
+		d.err = nextErr
+	}
+	language := d.languageSignal().Peek()
 	work := func() {
 		apply, err := run(ctx, language)
 		finish := func() {
@@ -258,7 +274,19 @@ func (s *Shell) finishPDFOCRSelection(v *pdfDocument, g *pdfGesture) bool {
 	r.Max.X, r.Max.Y = min(w, r.Max.X), min(h, r.Max.Y)
 	if r.Max.X-r.Min.X >= 4 && r.Max.Y-r.Min.Y >= 4 {
 		d := &v.pictureOCR
-		d.open, d.page, d.region, d.text, d.err = true, g.page, r, "", ""
+		{
+			var nextOpen bool
+			var nextPage int
+			var nextRegion engine.Rect
+			var nextText string
+			var nextErr string
+			nextOpen, nextPage, nextRegion, nextText, nextErr = true, g.page, r, "", ""
+			d.open = nextOpen
+			d.page = nextPage
+			d.region = nextRegion
+			d.textSignal().Set(nextText)
+			d.err = nextErr
+		}
 		s.setPDFTool(v, "select")
 		s.runPDFRegionOCR(v, d)
 	}

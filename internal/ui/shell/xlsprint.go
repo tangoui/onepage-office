@@ -36,11 +36,25 @@ const (
 )
 
 type xlsPrintView struct {
-	open, busy, grid, headers                         bool
+	open, busy                                        bool
 	paperOverride, orientationOverride, scaleOverride bool
 	rangeMode, scaling, orientation, paper, copies    string
 	colour                                            string
 	pages                                             []xlsPrintPage
+	form                                              *ui.Signal[xlsPrintViewFormValues]
+}
+
+type xlsPrintViewFormValues struct {
+	grid    bool
+	headers bool
+}
+
+func (d *xlsPrintView) gridSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *xlsPrintViewFormValues) *bool { return &v.grid })
+}
+
+func (d *xlsPrintView) headersSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *xlsPrintViewFormValues) *bool { return &v.headers })
 }
 
 type xlsPrintTrack struct {
@@ -238,10 +252,7 @@ func xlsPaginateAxis(tracks []xlsPrintTrack, available float32, breaks []int) []
 func (x *xlsDocument) openPrint() {
 	ws, _ := x.current()
 	settings := ws.PrintSettings()
-	x.printView = xlsPrintView{
-		open: true, grid: settings.Grid, headers: settings.Headings, rangeMode: xlsPrintSheet, scaling: xlsNoFit,
-		orientation: "word.view.portrait", paper: xlsA4, copies: "1", colour: "pdf.print.color",
-	}
+	x.printView = xlsPrintView{open: true, rangeMode: xlsPrintSheet, scaling: xlsNoFit, orientation: "word.view.portrait", paper: xlsA4, copies: "1", colour: "pdf.print.color", form: ui.NewSignal(xlsPrintViewFormValues{grid: settings.Grid, headers: settings.Headings})}
 	v := &x.printView
 	if settings.Landscape {
 		v.orientation = "word.view.landscape"
@@ -301,7 +312,7 @@ func (x *xlsDocument) refreshPrint() {
 				settings.FitHeight = 1
 			}
 		}
-		settings.Headings = v.headers
+		settings.Headings = v.headersSignal().Peek()
 		regions := settings.Areas
 		if v.rangeMode == xlsPrintRange {
 			region := view.Primary()
@@ -347,16 +358,10 @@ func (s *Shell) drawXLSPrint(c *ui.Context, x *xlsDocument) {
 				s.xlsField(c, i18n.T("pdf.print.copies"), &v.copies, nil)
 				pdfDeskTitle(c, i18n.T("pdf.print.layout"), p)
 				s.pdfPropertySelect(c, i18n.T("pdf.print.range"), &v.rangeMode, localizedChoices(xlsPrintSheet, xlsPrintBook, xlsPrintRange), x.refreshPrint)
-				if bindField(c, &v.grid, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("ribbon.toolbar.gridlines"), signal)
-				}).Changed() {
+				if ui.Checkbox(c, i18n.T("ribbon.toolbar.gridlines"), v.gridSignal()).Changed() {
 					widget.Changed(c)
 				}
-				if bindField(c, &v.headers, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("shell.properties.title"), signal)
-				}).Changed() {
+				if ui.Checkbox(c, i18n.T("shell.properties.title"), v.headersSignal()).Changed() {
 					x.refreshPrint()
 				}
 				pdfDeskTitle(c, i18n.T("word.view.paper"), p)
@@ -389,7 +394,7 @@ func (s *Shell) drawXLSPrint(c *ui.Context, x *xlsDocument) {
 					ui.Key(c, i, func() {
 						ui.Div(c, layout.Size(maxW, maxW*page.height/page.width), layout.Shrink(0)).
 							Bg(p.Paper).Shadow(paperShadow()).Paint(func(l *paint.List, r geom.Rect) {
-							paintXLSPrintPage(c, l, r, page, v.grid, v.headers, v.colour == "pdf.print.blackAndWhite")
+							paintXLSPrintPage(c, l, r, page, v.gridSignal().Peek(), v.headersSignal().Peek(), v.colour == "pdf.print.blackAndWhite")
 						})
 					})
 				}
@@ -604,7 +609,7 @@ func (s *Shell) dispatchXLSPrint(x *xlsDocument) {
 		return
 	}
 	v.busy = true
-	data, err := makeXLSPrintPDF(v.pages, v.grid, v.headers, v.colour == "pdf.print.blackAndWhite")
+	data, err := makeXLSPrintPDF(v.pages, v.gridSignal().Peek(), v.headersSignal().Peek(), v.colour == "pdf.print.blackAndWhite")
 	if err == nil {
 		err = s.pdf.print(data, copies)
 	}

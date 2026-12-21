@@ -3,6 +3,7 @@ package shell
 import (
 	"context"
 	"errors"
+	"github.com/tangoui/tango/ui"
 	"slices"
 	"time"
 	"unicode/utf8"
@@ -32,16 +33,34 @@ type macroRun struct {
 }
 
 type macroShell struct {
-	permissions          map[*workspace.Doc]*macro.Permission
-	disabled             bool
-	open, editing        bool
-	owner                *workspace.Doc
-	entries              []macroEntry
-	index                int
-	name, source, status string
-	run                  *macroRun
-	showMessage          bool
-	message              string
+	permissions   map[*workspace.Doc]*macro.Permission
+	disabled      bool
+	open, editing bool
+	owner         *workspace.Doc
+	entries       []macroEntry
+	index         int
+	status        string
+	run           *macroRun
+	showMessage   bool
+	editor        *ui.Signal[macroShellEditorValues]
+	messageState  *ui.Signal[string]
+}
+
+type macroShellEditorValues struct {
+	name   string
+	source string
+}
+
+func (d *macroShell) messageSignal() *ui.Signal[string] {
+	return formSignal(&d.messageState)
+}
+
+func (d *macroShell) nameSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.editor), func(v *macroShellEditorValues) *string { return &v.name })
+}
+
+func (d *macroShell) sourceSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.editor), func(v *macroShellEditorValues) *string { return &v.source })
 }
 
 func (s *Shell) SetMacrosDisabled(disabled bool) {

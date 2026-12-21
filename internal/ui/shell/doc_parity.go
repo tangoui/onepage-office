@@ -150,7 +150,15 @@ func (s *Shell) runWordParity(id string) {
 	case "d:word-art":
 		v.wordArt = wordArtDialog{open: true, color: "2B6CF0", prior: e.CurrentWordArt()}
 		if art := v.wordArt.prior; art != nil {
-			v.wordArt.value, v.wordArt.color, v.wordArt.shadow = art.Text, art.Color, art.Shadow
+			{
+				var nextValue string
+				var nextColor string
+				var nextShadow bool
+				nextValue, nextColor, nextShadow = art.Text, art.Color, art.Shadow
+				v.wordArt.value = nextValue
+				v.wordArt.color = nextColor
+				v.wordArt.shadowSignal().Set(nextShadow)
+			}
 		}
 	case "d:smart-art":
 		v.processDiagram = wordProcessDialog{open: true}

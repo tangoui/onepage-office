@@ -76,15 +76,12 @@ func (s *Shell) drawDiagram(c *ui.Context, tab *workspace.Doc, v *diagramDocumen
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
 				label(c, i18n.T("addons.nodeText"), 13, p.Ink)
-				bindField(c, &v.draft, func(signal *ui.Signal[string]) *ui.InputW {
-					// TODO(signals-field)
-					return ui.Input(c, signal).A11yLabel(i18n.T("addons.nodeText")).Layout(uilayout.Grow(1))
-				})
+				ui.Input(c, v.draftSignal()).A11yLabel(i18n.T("addons.nodeText")).Layout(uilayout.Grow(1)).Changed()
 			}, uilayout.Pad(16), uilayout.Gap(8), uilayout.Stretch())
 		},
 		OnOK: func() bool {
-			if n := v.model.Find(v.selected); n != nil && n.Label != v.draft {
-				value := v.draft
+			if n := v.model.Find(v.selected); n != nil && n.Label != v.draftSignal().Peek() {
+				value := v.draftSignal().Peek()
 				for len(value) > 2048 {
 					_, size := utf8.DecodeLastRuneInString(value)
 					value = value[:len(value)-size]
@@ -239,7 +236,13 @@ func (v *diagramDocument) pick(tab *workspace.Doc, id int) {
 
 func (v *diagramDocument) startRename() {
 	if n := v.model.Find(v.selected); n != nil {
-		v.draft, v.edit = n.Label, true
+		{
+			var nextDraft string
+			var nextEdit bool
+			nextDraft, nextEdit = n.Label, true
+			v.draftSignal().Set(nextDraft)
+			v.edit = nextEdit
+		}
 	}
 }
 

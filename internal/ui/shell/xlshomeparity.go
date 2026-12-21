@@ -48,7 +48,7 @@ func (s *Shell) xlsHomeParityMenu(c *ui.Context, x *xlsDocument, title string) [
 	case i18n.T("sheet.dropdown.formatSettings"):
 		if x.doc.RibbonTab == "ribbon.tab.data" {
 			return []widget.MenuItem{item("sheet.dropdown.outlineSettings", "gear", func() {
-				x.outlineSettings = xlsOutlineSettings{open: true, name: ws.Name(), summary: ws.OutlineSummary()}
+				x.outlineSettings = xlsOutlineSettings{name: ws.Name(), form: ui.NewSignal(xlsOutlineSettingsFormValues{open: true, summary: ws.OutlineSummary()})}
 			})}
 		}
 		return []widget.MenuItem{item("sheet.menus.formatCells", "grid", func() { x.openFormat(0) })}

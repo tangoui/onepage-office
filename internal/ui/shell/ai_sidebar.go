@@ -3,6 +3,7 @@ package shell
 import (
 	"context"
 	"errors"
+	"github.com/tangoui/tango/ui"
 	"net/http/httptrace"
 	"net/url"
 	"slices"
@@ -48,30 +49,46 @@ type aiWriteback struct {
 }
 
 type aiConversation struct {
-	markdownView *aiView
-	lastSent     int
-	open         bool
-	markdown     bool
-	draft        *aiDraft
-	entries      []*aiResult
-	active       *aiResult
-	cancel       context.CancelFunc
-	host         string
-	scrollEnd    bool
-	question     string
+	markdownView  *aiView
+	lastSent      int
+	open          bool
+	markdown      bool
+	draft         *aiDraft
+	entries       []*aiResult
+	active        *aiResult
+	cancel        context.CancelFunc
+	host          string
+	scrollEnd     bool
+	questionState *ui.Signal[string]
+}
+
+func (d *aiConversation) questionSignal() *ui.Signal[string] {
+	return formSignal(&d.questionState)
 }
 
 type aiDraft struct {
 	prepareCancel context.CancelFunc
 	format        aiFormat
 	operation     ai.Operation
-	instruction   string
 	input         aiInput
 	provider      ai.Provider
 	plan          ai.Plan
 	ready         bool
-	trust         bool
 	errorKey      string
+	form          *ui.Signal[aiDraftFormValues]
+}
+
+type aiDraftFormValues struct {
+	instruction string
+	trust       bool
+}
+
+func (d *aiDraft) instructionSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *aiDraftFormValues) *string { return &v.instruction })
+}
+
+func (d *aiDraft) trustSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *aiDraftFormValues) *bool { return &v.trust })
 }
 
 type aiResult struct {
@@ -154,7 +171,7 @@ func (s *Shell) beginAI(operation ai.Operation, arg string) {
 	}
 	defer s.changed()
 	chat.discardDraft()
-	chat.draft = &aiDraft{format: format, operation: operation, instruction: arg}
+	chat.draft = &aiDraft{format: format, operation: operation, form: ui.NewSignal(aiDraftFormValues{instruction: arg})}
 	if !aiNeedsInstruction(operation) || strings.TrimSpace(arg) != "" {
 		s.prepareAIDraft(chat)
 	}
@@ -170,7 +187,9 @@ func (s *Shell) prepareAIDraft(chat *aiConversation) {
 	if draft.prepareCancel != nil {
 		return
 	}
-	draft.ready, draft.errorKey, draft.trust = false, "", false
+	draft.ready = false
+	draft.errorKey = ""
+	draft.trustSignal().Set(false)
 	provider := aiDefaultProvider(s.st.Settings().AI)
 	endpoint, err := ai.NormalizeEndpoint(provider.Endpoint)
 	if err != nil || strings.TrimSpace(provider.Model) == "" {
@@ -179,7 +198,7 @@ func (s *Shell) prepareAIDraft(chat *aiConversation) {
 	draft.provider = provider
 	draft.provider.Endpoint = endpoint
 	if draft.input.task.Operation == "" {
-		draft.input, err = draft.format.capture(draft.operation, draft.instruction)
+		draft.input, err = draft.format.capture(draft.operation, draft.instructionSignal().Peek())
 		if err != nil {
 			draft.errorKey = aiChatError(err)
 			return
@@ -297,7 +316,7 @@ func (s *Shell) sendAI(chat *aiConversation) {
 		return
 	}
 	remote := !ai.IsLocal(current.Endpoint)
-	if remote && draft.trust && !slices.Contains(settings.TrustedIDs, current.ID) && current.ID != "" {
+	if remote && draft.trustSignal().Peek() && !slices.Contains(settings.TrustedIDs, current.ID) && current.ID != "" {
 		if err := s.st.UpdateAI(func(v *store.AISettings) error {
 			p := aiDefaultProvider(*v)
 			endpoint, _ := ai.NormalizeEndpoint(p.Endpoint)

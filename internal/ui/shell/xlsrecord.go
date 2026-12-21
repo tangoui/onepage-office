@@ -13,12 +13,17 @@ import (
 )
 
 type xlsRecordDialog struct {
-	open, adding bool
+	adding       bool
 	worksheet    string
 	region       sheet.Range
 	row          int
 	column, find string
 	fields       []string
+	openState    *ui.Signal[bool]
+}
+
+func (d *xlsRecordDialog) openSignal() *ui.Signal[bool] {
+	return formSignal(&d.openState)
 }
 
 func (x *xlsDocument) openXLSRecord() error {
@@ -28,7 +33,7 @@ func (x *xlsDocument) openXLSRecord() error {
 	if right-left+1 > 256 {
 		return i18n.Error("sheet.parity.rangeTooLarge")
 	}
-	d := xlsRecordDialog{open: true, worksheet: ws.Name(), region: region, column: strconv.Itoa(left)}
+	d := xlsRecordDialog{worksheet: ws.Name(), region: region, column: strconv.Itoa(left), openState: ui.NewSignal[bool](true)}
 	d.load(ws, max(top+1, min(v.Active().Row, bottom)), top == bottom)
 	x.advanced.record = d
 	return nil
@@ -47,12 +52,12 @@ func (d *xlsRecordDialog) load(ws *sheet.Sheet, row int, adding bool) {
 
 func (s *Shell) drawXLSRecord(c *ui.Context, x *xlsDocument) {
 	d := &x.advanced.record
-	if !d.open {
+	if !d.openSignal().Get(c) {
 		return
 	}
 	ws := x.book.Sheet(d.worksheet)
 	if ws == nil {
-		d.open = false
+		d.openSignal().Set(false)
 		return
 	}
 	top, left, bottom, right := d.region.Limits()
@@ -73,7 +78,7 @@ func (s *Shell) drawXLSRecord(c *ui.Context, x *xlsDocument) {
 			d.load(ws, row, false)
 		}
 	}
-	xlsAdvancedModal(c, &d.open, i18n.T("sheet.parity.record"), 525, func() {
+	xlsAdvancedModal(c, d.openSignal(), i18n.T("sheet.parity.record"), 525, func() {
 		ui.Column(c, func() {
 			s.xlsAdvancedField(c, i18n.T("sheet.parity.searchColumn"), &d.column, options)
 			s.xlsAdvancedField(c, i18n.T("sheet.parity.searchValue"), &d.find, nil)

@@ -12,11 +12,15 @@ import (
 )
 
 type xlsValidationDialog struct {
-	open   bool
-	name   string
-	region sheet.Range
-	rule   sheet.ValidationRule
-	list   string
+	name      string
+	region    sheet.Range
+	rule      sheet.ValidationRule
+	list      string
+	openState *ui.Signal[bool]
+}
+
+func (d *xlsValidationDialog) openSignal() *ui.Signal[bool] {
+	return formSignal(&d.openState)
 }
 
 func (x *xlsDocument) openXLSValidation() error {
@@ -31,17 +35,17 @@ func (x *xlsDocument) openXLSValidation() error {
 	if rule.Operator == "" {
 		rule.Operator = "between"
 	}
-	x.advanced.validation = xlsValidationDialog{true, ws.Name(), v.Primary(), rule, strings.Join(rule.Choices, ", ")}
+	x.advanced.validation = xlsValidationDialog{name: ws.Name(), region: v.Primary(), rule: rule, list: strings.Join(rule.Choices, ", "), openState: ui.NewSignal[bool](true)}
 	return nil
 }
 
 func (s *Shell) drawXLSValidation(c *ui.Context, x *xlsDocument) {
 	d := &x.advanced.validation
-	if !d.open {
+	if !d.openSignal().Get(c) {
 		return
 	}
 	r := &d.rule
-	xlsAdvancedModal(c, &d.open, i18n.T("sheet.parity.validity"), 460, func() {
+	xlsAdvancedModal(c, d.openSignal(), i18n.T("sheet.parity.validity"), 460, func() {
 		ui.Column(c, func() {
 			label(c, xlsAdvancedRange(d.region), 12, s.palette().Ink3)
 			s.xlsAdvancedField(c, i18n.T("sheet.advancedvalidation.allow"), &r.Type, xlsOptions(

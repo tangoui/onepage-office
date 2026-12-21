@@ -111,8 +111,22 @@ func (x *xlsDocument) fillWith(src sheet.Range, dir sheet.Dir, n int, fill func(
 }
 
 type xlsSeriesDialog struct {
-	open                       bool
-	direction, mode, step, end string
+	open      bool
+	step, end string
+	form      *ui.Signal[xlsSeriesDialogFormValues]
+}
+
+type xlsSeriesDialogFormValues struct {
+	direction string
+	mode      string
+}
+
+func (d *xlsSeriesDialog) directionSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *xlsSeriesDialogFormValues) *string { return &v.direction })
+}
+
+func (d *xlsSeriesDialog) modeSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *xlsSeriesDialogFormValues) *string { return &v.mode })
 }
 
 func (x *xlsDocument) openSeries() {
@@ -122,7 +136,7 @@ func (x *xlsDocument) openSeries() {
 	if right-left > bottom-top {
 		dir = i18n.T("slides.menus.rows")
 	}
-	x.series = xlsSeriesDialog{open: true, direction: dir, mode: i18n.T("sheet.fill.linear"), step: "1"}
+	x.series = xlsSeriesDialog{open: true, step: "1", form: ui.NewSignal(xlsSeriesDialogFormValues{direction: dir, mode: i18n.T("sheet.fill.linear")})}
 }
 
 func (s *Shell) drawXLSSeries(c *ui.Context, x *xlsDocument) {
@@ -138,17 +152,11 @@ func (s *Shell) drawXLSSeries(c *ui.Context, x *xlsDocument) {
 				ui.Row(c, func() {
 					ui.Column(c, func() {
 						label(c, i18n.T("sheet.fill.seriesIn"), 12.5, p.Ink2)
-						bindField(c, &d.direction, func(signal *ui.Signal[string]) *ui.RadioGroupW {
-							// TODO(signals-field)
-							return ui.RadioGroup(c, signal, ui.Opts(i18n.T("slides.menus.rows"), i18n.T("slides.menus.columns")))
-						})
+						ui.RadioGroup(c, d.directionSignal(), ui.Opts(i18n.T("slides.menus.rows"), i18n.T("slides.menus.columns"))).Changed()
 					}, layout.Grow(1))
 					ui.Column(c, func() {
 						label(c, i18n.T("pdf.export.type"), 12.5, p.Ink2)
-						bindField(c, &d.mode, func(signal *ui.Signal[string]) *ui.RadioGroupW {
-							// TODO(signals-field)
-							return ui.RadioGroup(c, signal, ui.Opts(i18n.T("sheet.fill.linear"), i18n.T("sheet.fill.growth")))
-						})
+						ui.RadioGroup(c, d.modeSignal(), ui.Opts(i18n.T("sheet.fill.linear"), i18n.T("sheet.fill.growth"))).Changed()
 					}, layout.Grow(1))
 				}, layout.Gap(12))
 				for _, field := range []struct {
@@ -190,7 +198,7 @@ func (x *xlsDocument) runSeries() error {
 	start := view.Primary().Start
 	n := view.Primary().End.Row - start.Row + 1
 	limit := sheet.MaxRows - start.Row
-	horizontal := d.direction == i18n.T("slides.menus.rows")
+	horizontal := d.directionSignal().Peek() == i18n.T("slides.menus.rows")
 	if horizontal {
 		n, limit = view.Primary().End.Col-start.Col+1, sheet.MaxCols-start.Col
 	}
@@ -202,7 +210,7 @@ func (x *xlsDocument) runSeries() error {
 		v = cell.Value.Num
 	}
 	next := func(v float64) float64 { return v + step }
-	if d.mode == i18n.T("sheet.fill.growth") {
+	if d.modeSignal().Peek() == i18n.T("sheet.fill.growth") {
 		next = func(v float64) float64 { return v * step }
 	}
 	ascending := next(v) >= v

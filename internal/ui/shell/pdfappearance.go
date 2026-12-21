@@ -17,13 +17,40 @@ import (
 )
 
 type pdfAppearance struct {
-	cropOpen, cropAll, watermarkOpen          bool
-	cropPage                                  int
-	crop                                      engine.Rect
-	watermark, watermarkColor, watermarkRange string
-	watermarkLayout                           string
-	backgroundOpen                            bool
-	backgroundTitle, backgroundColor          string
+	cropOpen, watermarkOpen          bool
+	cropPage                         int
+	crop                             engine.Rect
+	backgroundOpen                   bool
+	backgroundTitle, backgroundColor string
+	watermarkForm                    *ui.Signal[pdfAppearanceWatermarkFormValues]
+	cropAllState                     *ui.Signal[bool]
+}
+
+type pdfAppearanceWatermarkFormValues struct {
+	watermark       string
+	watermarkColor  string
+	watermarkLayout string
+	watermarkRange  string
+}
+
+func (d *pdfAppearance) cropAllSignal() *ui.Signal[bool] {
+	return formSignal(&d.cropAllState)
+}
+
+func (d *pdfAppearance) watermarkSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.watermarkForm), func(v *pdfAppearanceWatermarkFormValues) *string { return &v.watermark })
+}
+
+func (d *pdfAppearance) watermarkColorSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.watermarkForm), func(v *pdfAppearanceWatermarkFormValues) *string { return &v.watermarkColor })
+}
+
+func (d *pdfAppearance) watermarkLayoutSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.watermarkForm), func(v *pdfAppearanceWatermarkFormValues) *string { return &v.watermarkLayout })
+}
+
+func (d *pdfAppearance) watermarkRangeSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.watermarkForm), func(v *pdfAppearanceWatermarkFormValues) *string { return &v.watermarkRange })
 }
 
 func (s *Shell) registerPDFAppearance(add func(command.Command)) {
@@ -37,8 +64,18 @@ func (s *Shell) registerPDFAppearance(add func(command.Command)) {
 
 func openPDFCustomWatermark(v *pdfDocument) {
 	d := &v.appearance
-	if d.watermark == "" {
-		d.watermark, d.watermarkColor, d.watermarkRange, d.watermarkLayout = i18n.T("word.watermark.internalUseOnlyDoNotDistribute"), i18n.T("word.watermark.lightRed"), i18n.T("word.watermark.entireDocument"), i18n.T("ribbon.toolbar.italic")
+	if d.watermarkSignal().Peek() == "" {
+		{
+			var nextWatermark string
+			var nextWatermarkColor string
+			var nextWatermarkRange string
+			var nextWatermarkLayout string
+			nextWatermark, nextWatermarkColor, nextWatermarkRange, nextWatermarkLayout = i18n.T("word.watermark.internalUseOnlyDoNotDistribute"), i18n.T("word.watermark.lightRed"), i18n.T("word.watermark.entireDocument"), i18n.T("ribbon.toolbar.italic")
+			d.watermarkSignal().Set(nextWatermark)
+			d.watermarkColorSignal().Set(nextWatermarkColor)
+			d.watermarkRangeSignal().Set(nextWatermarkRange)
+			d.watermarkLayoutSignal().Set(nextWatermarkLayout)
+		}
 	}
 	d.watermarkOpen = true
 }
@@ -140,15 +177,12 @@ func (s *Shell) drawPDFAppearanceDialogs(c *ui.Context, v *pdfDocument) {
 		widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("pdf.appearance.cropPages"), Width: 400, Centered: true, OK: i18n.T("ribbon.toolbar.crop"),
 			Body: func(c *ui.Context, _ int) {
 				ui.Column(c, func() {
-					bindField(c, &d.cropAll, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-						// TODO(signals-field)
-						return ui.Checkbox(c, i18n.T("pdf.appearance.applyToAllPages"), signal)
-					})
+					ui.Checkbox(c, i18n.T("pdf.appearance.applyToAllPages"), d.cropAllSignal()).Changed()
 				}, layout.Pad(16))
 			},
 			OnOK: func() bool {
 				pages := []int{d.cropPage}
-				if d.cropAll {
+				if d.cropAllSignal().Peek() {
 					for i := range v.Sizes {
 						if i != d.cropPage {
 							pages = append(pages, i)
@@ -167,34 +201,22 @@ func (s *Shell) drawPDFAppearanceDialogs(c *ui.Context, v *pdfDocument) {
 			Body: func(c *ui.Context, _ int) {
 				ui.Column(c, func() {
 					s.pdfFormRow(c, i18n.T("word.watermark.text"), func() {
-						bindField(c, &d.watermark, func(signal *ui.Signal[string]) *ui.InputW {
-							// TODO(signals-field)
-							return ui.Input(c, signal).A11yLabel(i18n.T("word.watermark.text")).Layout(layout.Grow(1))
-						})
+						ui.Input(c, d.watermarkSignal()).A11yLabel(i18n.T("word.watermark.text")).Layout(layout.Grow(1)).Changed()
 					})
 					s.pdfFormRow(c, i18n.T("word.appearance.color"), func() {
-						bindField(c, &d.watermarkColor, func(signal *ui.Signal[string]) *ui.SelectW {
-							// TODO(signals-field)
-							return ui.Select(c, signal, ui.Opts(i18n.T("word.watermark.lightRed"), i18n.T("word.appearance.lightGray"), i18n.T("word.appearance.lightBlue"))).A11yLabel(i18n.T("word.appearance.color")).Layout(layout.Grow(1))
-						})
+						ui.Select(c, d.watermarkColorSignal(), ui.Opts(i18n.T("word.watermark.lightRed"), i18n.T("word.appearance.lightGray"), i18n.T("word.appearance.lightBlue"))).A11yLabel(i18n.T("word.appearance.color")).Layout(layout.Grow(1)).Changed()
 					})
 					s.pdfFormRow(c, i18n.T("ribbon.toolbar.layout"), func() {
-						bindField(c, &d.watermarkLayout, func(signal *ui.Signal[string]) *ui.RadioGroupW {
-							// TODO(signals-field)
-							return ui.RadioGroup(c, signal, ui.Opts(i18n.T("ribbon.toolbar.italic"), i18n.T("word.watermark.horizontal")))
-						})
+						ui.RadioGroup(c, d.watermarkLayoutSignal(), ui.Opts(i18n.T("ribbon.toolbar.italic"), i18n.T("word.watermark.horizontal"))).Changed()
 					})
 					s.pdfFormRow(c, i18n.T("word.watermark.applyTo"), func() {
-						bindField(c, &d.watermarkRange, func(signal *ui.Signal[string]) *ui.SelectW {
-							// TODO(signals-field)
-							return ui.Select(c, signal, ui.Opts(i18n.T("word.watermark.entireDocument"), i18n.T("word.watermark.currentPage"))).A11yLabel(i18n.T("word.watermark.applyTo")).Layout(layout.Grow(1))
-						})
+						ui.Select(c, d.watermarkRangeSignal(), ui.Opts(i18n.T("word.watermark.entireDocument"), i18n.T("word.watermark.currentPage"))).A11yLabel(i18n.T("word.watermark.applyTo")).Layout(layout.Grow(1)).Changed()
 					})
 				}, layout.Pad(16), layout.Gap(10))
 			}, OnOK: func() bool {
-				opt := engine.Watermark{Text: d.watermark, Diagonal: d.watermarkLayout == i18n.T("ribbon.toolbar.italic")}
-				opt.Color = map[string][3]uint8{i18n.T("word.watermark.lightRed"): {229, 72, 77}, i18n.T("word.appearance.lightGray"): {31, 35, 40}, i18n.T("word.appearance.lightBlue"): {43, 108, 240}}[d.watermarkColor]
-				if d.watermarkRange == i18n.T("word.watermark.currentPage") {
+				opt := engine.Watermark{Text: d.watermarkSignal().Peek(), Diagonal: d.watermarkLayoutSignal().Peek() == i18n.T("ribbon.toolbar.italic")}
+				opt.Color = map[string][3]uint8{i18n.T("word.watermark.lightRed"): {229, 72, 77}, i18n.T("word.appearance.lightGray"): {31, 35, 40}, i18n.T("word.appearance.lightBlue"): {43, 108, 240}}[d.watermarkColorSignal().Peek()]
+				if d.watermarkRangeSignal().Peek() == i18n.T("word.watermark.currentPage") {
 					opt.Pages = []int{v.Current}
 				}
 				return s.setPDFWatermark(v, opt)

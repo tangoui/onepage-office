@@ -49,14 +49,28 @@ func (s *Shell) bindXLSExternalData(app *tango.App, surface *tango.Surface) {
 }
 
 type xlsExternalData struct {
-	open, previewing                  bool
+	previewing                        bool
 	action, worksheet, path, target   string
 	mode, encoding, delimiter, widths string
 	preview                           [][]sheet.Cell
 	formats                           []string
 	connection                        sheet.QueryConnection
-	password, query                   string
+	query                             string
 	bindings                          []sheet.QueryBinding
+	form                              *ui.Signal[xlsExternalDataFormValues]
+}
+
+type xlsExternalDataFormValues struct {
+	open     bool
+	password string
+}
+
+func (d *xlsExternalData) openSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *xlsExternalDataFormValues) *bool { return &v.open })
+}
+
+func (d *xlsExternalData) passwordSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *xlsExternalDataFormValues) *string { return &v.password })
 }
 
 func (s *Shell) xlsExternalMenu(x *xlsDocument) []widget.MenuItem {
@@ -89,9 +103,7 @@ func (x *xlsDocument) runXLSExternalData(action string) (bool, error) {
 		return false, nil
 	}
 	ws, view := x.current()
-	d := xlsExternalData{open: true, action: action, worksheet: ws.Name(), target: sheet.FormatRef(view.Active()),
-		mode: "delimited", encoding: "auto", delimiter: "auto",
-		connection: sheet.QueryConnection{Driver: sheet.QuerySQLite, TLS: true}}
+	d := xlsExternalData{action: action, worksheet: ws.Name(), target: sheet.FormatRef(view.Active()), mode: "delimited", encoding: "auto", delimiter: "auto", connection: sheet.QueryConnection{Driver: sheet.QuerySQLite, TLS: true}, form: ui.NewSignal(xlsExternalDataFormValues{open: true})}
 	if action == "x:query-refresh" || action == "x:data-manager" {
 		if action == "x:data-manager" {
 			d.bindings = x.book.Queries("")
@@ -109,14 +121,14 @@ func (x *xlsDocument) runXLSExternalData(action string) (bool, error) {
 
 func (s *Shell) drawXLSExternalData(c *ui.Context, x *xlsDocument) {
 	d := &x.advanced.external
-	if !d.open {
-		d.password = ""
+	if !d.openSignal().Peek() {
+		d.passwordSignal().Set("")
 		return
 	}
 	titles := map[string]string{"x:text-import": i18n.T("sheet.m6.textImport"),
 		"x:query": i18n.T("sheet.m6.databaseQuery"), "x:query-refresh": i18n.T("sheet.m6.refreshQuery"),
 		"x:data-manager": i18n.T("sheet.parity.dataManager")}
-	xlsAdvancedModal(c, &d.open, titles[d.action], 660, func() {
+	xlsAdvancedModal(c, d.openSignal(), titles[d.action], 660, func() {
 		ui.Column(c, func() {
 			switch d.action {
 			case "x:text-import":
@@ -257,7 +269,7 @@ func (s *Shell) previewXLSText(x *xlsDocument, d *xlsExternalData) error {
 		rows, err := xlsReadText(context.Background(), filename, options, 6)
 		finish := func() {
 			d.previewing = false
-			if x.book == nil || !d.open || d.action != "x:text-import" || d.path != filename {
+			if x.book == nil || !d.openSignal().Peek() || d.action != "x:text-import" || d.path != filename {
 				return
 			}
 			if err != nil {
@@ -301,10 +313,7 @@ func (s *Shell) drawXLSQuery(c *ui.Context, d *xlsExternalData, title string) {
 		s.xlsAdvancedField(c, i18n.T("sheet.m6.port"), &conn.Port, nil)
 		s.xlsAdvancedField(c, i18n.T("sheet.m6.database"), &conn.Database, nil)
 		s.xlsAdvancedField(c, i18n.T("sheet.m6.user"), &conn.User, nil)
-		bindField(c, &d.password, func(signal *ui.Signal[string]) *ui.InputW {
-			// TODO(signals-field)
-			return ui.Input(c, signal).Password().Placeholder(i18n.T("sheet.m6.password")).A11yLabel(i18n.T("sheet.m6.password"))
-		})
+		ui.Input(c, d.passwordSignal()).Password().Placeholder(i18n.T("sheet.m6.password")).A11yLabel(i18n.T("sheet.m6.password")).Changed()
 		bindField(c, &conn.TLS, func(signal *ui.Signal[bool]) *ui.CheckboxW {
 			// TODO(signals-field)
 			return ui.Checkbox(c, i18n.T("sheet.m6.tls"), signal)
@@ -368,8 +377,8 @@ func (s *Shell) applyXLSExternalData(x *xlsDocument, d *xlsExternalData) error {
 			return ops, nil
 		})
 	}
-	conn, password, workbook := d.connection, d.password, ws.Name()
-	d.password = ""
+	conn, password, workbook := d.connection, d.passwordSignal().Peek(), ws.Name()
+	d.passwordSignal().Set("")
 	storeDir := s.st.DataDir()
 	if !valid {
 		return i18n.Error("sheet.m6.invalidRange")

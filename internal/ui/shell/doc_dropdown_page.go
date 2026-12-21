@@ -13,12 +13,16 @@ import (
 )
 
 type wordPageExtras struct {
-	action      string
-	count, gap  string
-	start, mode string
-	value       string
-	applyAll    bool
-	open        bool
+	action        string
+	count, gap    string
+	start, mode   string
+	value         string
+	open          bool
+	applyAllState *ui.Signal[bool]
+}
+
+func (d *wordPageExtras) applyAllSignal() *ui.Signal[bool] {
+	return formSignal(&d.applyAllState)
 }
 
 func (s *Shell) openWordPageExtras(v *wordDocument, action string) {
@@ -65,10 +69,7 @@ func (s *Shell) drawWordPageExtras(c *ui.Context, v *wordDocument) {
 						wordOptions([]string{"lrTb", "tbRl", "btLr"},
 							[]string{i18n.T("doc.parity.directionHorizontal"), i18n.T("doc.parity.directionVertical"),
 								i18n.T("doc.parity.directionCounterclockwise")}))
-					bindField(c, &p.applyAll, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-						// TODO(signals-field)
-						return ui.Checkbox(c, i18n.T("doc.dropdown.applyAllSections"), signal)
-					})
+					ui.Checkbox(c, i18n.T("doc.dropdown.applyAllSections"), p.applyAllSignal()).Changed()
 				case "lines":
 					wordTextField(c, i18n.T("doc.dropdown.startNumber"), &p.start)
 					wordTextField(c, i18n.T("doc.dropdown.numberInterval"), &p.count)
@@ -116,7 +117,7 @@ func (s *Shell) applyWordPageExtras(v *wordDocument) bool {
 	case "direction":
 		e.EditSections(func(sections []docx.Section) []docx.Section {
 			for i := range sections {
-				if p.applyAll || i == e.SectionIndex() {
+				if p.applyAllSignal().Peek() || i == e.SectionIndex() {
 					sections[i].TextDirection = p.value
 				}
 			}

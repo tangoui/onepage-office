@@ -32,7 +32,11 @@ type diagramDocument struct {
 	selected, connecting int
 	drag                 *diagramDrag
 	edit, print          bool
-	draft                string
+	draftState           *ui.Signal[string]
+}
+
+func (d *diagramDocument) draftSignal() *ui.Signal[string] {
+	return formSignal(&d.draftState)
 }
 
 func (v *diagramDocument) layout() diagram.Scene {

@@ -15,9 +15,19 @@ import (
 )
 
 type xlsReviewState struct {
-	languageOpen, skipProofing, skipDraft bool
-	toolbar, enterSpeech                  bool
-	speech                                *xlsReadingRun
+	languageOpen, skipProofing bool
+	toolbar                    bool
+	speech                     *xlsReadingRun
+	enterSpeechState           *ui.Signal[bool]
+	skipDraftState             *ui.Signal[bool]
+}
+
+func (d *xlsReviewState) skipDraftSignal() *ui.Signal[bool] {
+	return formSignal(&d.skipDraftState)
+}
+
+func (d *xlsReviewState) enterSpeechSignal() *ui.Signal[bool] {
+	return formSignal(&d.enterSpeechState)
 }
 
 type xlsReadingRun struct {
@@ -44,18 +54,24 @@ func (s *Shell) xlsReviewDropdown(c *ui.Context, x *xlsDocument, title string) [
 		return []widget.MenuItem{
 			entry("ribbon.toolbar.spelling", "check", func() { s.run(c, "x:spell") }),
 			entry("sheet.dropdown.proofingLanguage", "gear", func() {
-				d.languageOpen, d.skipDraft = true, d.skipProofing
+				{
+					var nextLanguageOpen bool
+					var nextSkipDraft bool
+					nextLanguageOpen, nextSkipDraft = true, d.skipProofing
+					d.languageOpen = nextLanguageOpen
+					d.skipDraftSignal().Set(nextSkipDraft)
+				}
 			}),
 		}
 	case i18n.T("m6d.readAloud"):
 		enter := entry("sheet.dropdown.enterSpeech", "", func() {
-			d.enterSpeech = !d.enterSpeech
+			d.enterSpeechSignal().Set(!d.enterSpeechSignal().Peek())
 			d.toolbar = true
-			if d.enterSpeech {
+			if d.enterSpeechSignal().Peek() {
 				c.SetFocus(x.gridID)
 			}
 		})
-		enter.Checked = d.enterSpeech
+		enter.Checked = d.enterSpeechSignal().Peek()
 		toolbar := entry("sheet.dropdown.showSpeech", "", func() { d.toolbar = true })
 		toolbar.Checked = d.toolbar
 		return []widget.MenuItem{
@@ -122,13 +138,10 @@ func (s *Shell) drawXLSProofingLanguage(c *ui.Context, x *xlsDocument) {
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
 				label(c, i18n.T("sheet.dropdown.englishProofing"), 13, s.palette().Ink)
-				bindField(c, &d.skipDraft, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("sheet.dropdown.skipProofing"), signal)
-				})
+				ui.Checkbox(c, i18n.T("sheet.dropdown.skipProofing"), d.skipDraftSignal()).Changed()
 			}, layout.Pad(16), layout.Gap(8))
 		},
-		OnOK: func() bool { d.skipProofing = d.skipDraft; return true },
+		OnOK: func() bool { d.skipProofing = d.skipDraftSignal().Peek(); return true },
 	}, &d.languageOpen)
 }
 
@@ -231,14 +244,12 @@ func (s *Shell) drawXLSSpeech(c *ui.Context, x *xlsDocument) {
 				d.stopSpeech()
 			}
 		}
-		bindField(c, &d.enterSpeech, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-			// TODO(signals-field)
-			return ui.Checkbox(c, i18n.T("sheet.dropdown.enterSpeech"), signal)
-		})
+		ui.Checkbox(c, i18n.T("sheet.dropdown.enterSpeech"), d.enterSpeechSignal()).Changed()
 		ui.Div(c, layout.Grow(1))
 		if ui.Button(c, i18n.T("m6d.speechClose")).Clicked() {
 			d.stopSpeech()
-			d.toolbar, d.enterSpeech = false, false
+			d.toolbar = false
+			d.enterSpeechSignal().Set(false)
 		}
 	}, layout.H(42), layout.PadVH(0, 12), layout.Gap(8), layout.Middle(), layout.Shrink(0)).Bg(s.palette().Panel2)
 }

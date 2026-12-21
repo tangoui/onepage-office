@@ -228,13 +228,10 @@ func (s *Shell) drawPDFAIActions(c *ui.Context, chat *aiConversation) {
 			}
 		}, layout.Gap(8))
 		label := i18n.T("ai.pdfQuestion")
-		bindField(c, &chat.question, func(signal *ui.Signal[string]) *ui.TextAreaW {
-			// TODO(signals-field)
-			return ui.TextArea(c, signal).Rows(3).A11yLabel(label).Placeholder(label).Layout(layout.MinW(0))
-		}).Changed()
-		if ui.Button(c, i18n.T("ai.preview")).Primary().Disabled(strings.TrimSpace(chat.question) == "").Clicked() {
-			s.beginAI(ai.Question, chat.question)
-			chat.question = ""
+		ui.TextArea(c, chat.questionSignal()).Rows(3).A11yLabel(label).Placeholder(label).Layout(layout.MinW(0)).Changed()
+		if ui.Button(c, i18n.T("ai.preview")).Primary().Disabled(strings.TrimSpace(chat.questionSignal().Peek()) == "").Clicked() {
+			s.beginAI(ai.Question, chat.questionSignal().Peek())
+			chat.questionSignal().Set("")
 			widget.Changed(c)
 		}
 	}, layout.Pad(12), layout.Gap(7), layout.MinW(0), layout.Shrink(0))

@@ -14,12 +14,16 @@ import (
 )
 
 type pdfContentDialog struct {
-	open  bool
-	tool  string
-	page  int
-	area  engine.Rect
-	text  string
-	table pdfTableEditor
+	open      bool
+	tool      string
+	page      int
+	area      engine.Rect
+	table     pdfTableEditor
+	textState *ui.Signal[string]
+}
+
+func (d *pdfContentDialog) textSignal() *ui.Signal[string] {
+	return formSignal(&d.textState)
 }
 
 func (s *Shell) registerPDFPageContent(add func(command.Command)) {
@@ -91,13 +95,10 @@ func (s *Shell) drawPDFPageContent(c *ui.Context, v *pdfDocument) {
 	widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("pdf.parity." + d.tool), Width: 400, Centered: true,
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
-				bindField(c, &d.text, func(signal *ui.Signal[string]) *ui.InputW {
-					// TODO(signals-field)
-					return ui.Input(c, signal).A11yLabel(i18n.T("word.insert.content")).Placeholder(i18n.T("word.insert.content"))
-				})
+				ui.Input(c, d.textSignal()).A11yLabel(i18n.T("word.insert.content")).Placeholder(i18n.T("word.insert.content")).Changed()
 			}, layout.Pad(16), layout.Gap(8))
 		}, OnOK: func() bool {
-			content := engine.PageContent{Bounds: d.area, Text: strings.TrimSpace(d.text)}
+			content := engine.PageContent{Bounds: d.area, Text: strings.TrimSpace(d.textSignal().Peek())}
 			if content.Text == "" {
 				return false
 			}

@@ -182,7 +182,7 @@ func (s *Shell) saveWord(doc *workspace.Doc, v *wordDocument, saveAs, overwrite,
 		if encoding == "" {
 			encoding = textformat.UTF8
 		}
-		s.docSave.text = wordTextSave{open: true, doc: doc, path: path, encoding: string(encoding), closeAfter: closeAfter}
+		s.docSave.text = wordTextSave{open: true, doc: doc, path: path, closeAfter: closeAfter, encodingState: ui.NewSignal[string](string(encoding))}
 		return false
 	}
 	return s.finishWordSave(doc, v, path, v.textEncoding, closeAfter)

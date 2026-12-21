@@ -15,10 +15,23 @@ import (
 )
 
 type xlsTableBatchDialog struct {
-	open, header                         bool
 	key, sheetName, region, column, name string
 	sheets                               []string
 	selected                             []bool
+	form                                 *ui.Signal[xlsTableBatchDialogFormValues]
+}
+
+type xlsTableBatchDialogFormValues struct {
+	open   bool
+	header bool
+}
+
+func (d *xlsTableBatchDialog) openSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *xlsTableBatchDialogFormValues) *bool { return &v.open })
+}
+
+func (d *xlsTableBatchDialog) headerSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *xlsTableBatchDialogFormValues) *bool { return &v.header })
 }
 
 func (s *Shell) xlsTableBatchMenu(x *xlsDocument, title string) []widget.MenuItem {
@@ -39,10 +52,7 @@ func (s *Shell) xlsTableBatchMenu(x *xlsDocument, title string) []widget.MenuIte
 
 func (x *xlsDocument) openXLSTableBatch(key string) {
 	ws, view := x.current()
-	d := xlsTableBatchDialog{open: true, key: key, sheetName: ws.Name(), header: true,
-		region: xlsAdvancedRange(x.dataRegion()), column: sheet.FormatRef(sheet.Ref{Col: view.Active().Col}),
-		name: i18n.T("sheet.dropdown.batchName"),
-	}
+	d := xlsTableBatchDialog{key: key, sheetName: ws.Name(), region: xlsAdvancedRange(x.dataRegion()), column: sheet.FormatRef(sheet.Ref{Col: view.Active().Col}), name: i18n.T("sheet.dropdown.batchName"), form: ui.NewSignal(xlsTableBatchDialogFormValues{open: true, header: true})}
 	for _, name := range x.sheetNames() {
 		d.sheets = append(d.sheets, name)
 		d.selected = append(d.selected, true)
@@ -52,10 +62,10 @@ func (x *xlsDocument) openXLSTableBatch(key string) {
 
 func (s *Shell) drawXLSTableBatch(c *ui.Context, x *xlsDocument) {
 	d := &x.tableBatch
-	if !d.open {
+	if !d.openSignal().Get(c) {
 		return
 	}
-	xlsAdvancedModal(c, &d.open, i18n.T(d.key), 470, func() {
+	xlsAdvancedModal(c, d.openSignal(), i18n.T(d.key), 470, func() {
 		ui.Column(c, func() {
 			if d.key != "sheet.dropdown.splitWorkbook" {
 				label(c, i18n.T("sheet.dropdown.batchValues"), 13, s.palette().Ink2)
@@ -65,10 +75,7 @@ func (s *Shell) drawXLSTableBatch(c *ui.Context, x *xlsDocument) {
 			}
 			if d.key == "sheet.dropdown.splitWorksheet" {
 				s.xlsField(c, i18n.T("sheet.dropdown.splitColumn"), &d.column, nil)
-				bindField(c, &d.header, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("sheet.data.myDataHasHeaders"), signal)
-				})
+				ui.Checkbox(c, i18n.T("sheet.data.myDataHasHeaders"), d.headerSignal()).Changed()
 				return
 			}
 			if d.key != "sheet.dropdown.splitWorkbook" {
@@ -134,7 +141,7 @@ func (s *Shell) applyXLSTableBatch(x *xlsDocument, d *xlsTableBatchDialog) error
 			return i18n.Error("sheet.dropdown.batchRangeError")
 		}
 		before := len(x.book.Sheets())
-		if err := x.mutate(sheet.SplitWorksheetData{Sheet: d.sheetName, Region: region, KeyColumn: column.Col, Header: d.header}); err != nil {
+		if err := x.mutate(sheet.SplitWorksheetData{Sheet: d.sheetName, Region: region, KeyColumn: column.Col, Header: d.headerSignal().Peek()}); err != nil {
 			return err
 		}
 		return x.switchSheet(x.book.Sheets()[before].Name())

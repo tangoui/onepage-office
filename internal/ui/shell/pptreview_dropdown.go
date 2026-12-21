@@ -30,8 +30,8 @@ func (s *Shell) pptReviewDropdown(c *ui.Context, v *pptDocument, title string) [
 			s.pptMenuCommand(c, "slides.dropdown.review.spell", "check", "p:wps:spelling"),
 			{Label: label("language"), Run: func() {
 				d.showLanguage = true
-				if d.proofLanguage == "" {
-					d.proofLanguage = "en-US"
+				if d.proofLanguageSignal().Peek() == "" {
+					d.proofLanguageSignal().Set("en-US")
 				}
 			}},
 		}
@@ -89,14 +89,11 @@ func (s *Shell) drawPPTReviewDropdownDialogs(c *ui.Context, tab *workspace.Doc, 
 							options[i].Value = "ko-KR"
 						}
 					}
-					bindField(c, &d.proofLanguage, func(signal *ui.Signal[string]) *ui.RadioGroupW {
-						// TODO(signals-field)
-						return ui.RadioGroup(c, signal, options)
-					})
+					ui.RadioGroup(c, d.proofLanguageSignal(), options).Changed()
 				}, layout.Pad(16))
 			}, OnOK: func() bool {
 				restore := v.deckState()
-				if v.p.SetProofingLanguage(d.proofLanguage) > 0 {
+				if v.p.SetProofingLanguage(d.proofLanguageSignal().Peek()) > 0 {
 					v.finishPPTDeckEdit(tab, restore)
 				}
 				return true

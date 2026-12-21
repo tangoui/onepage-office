@@ -47,12 +47,12 @@ func TestPDFToolPasswordRetriesWithoutOpeningDocument(t *testing.T) {
 	if _, ok := d.A11yFind(a11y.RoleDialog, "输入密码"); !ok {
 		t.Fatal("encrypted tools input should request a password")
 	}
-	s.pdf.tools.password = "incorrect"
+	s.pdf.tools.passwordSignal().Set("incorrect")
 	click(t, d, a11y.RoleButton, "打开")
 	if !s.pdf.tools.passwordOpen {
 		t.Fatal("invalid password closed the prompt")
 	}
-	s.pdf.tools.password = "fixture-owner"
+	s.pdf.tools.passwordSignal().Set("fixture-owner")
 	click(t, d, a11y.RoleButton, "打开")
 	if s.pdf.tools.passwordOpen || len(s.currentPDFToolFiles()) != 1 || s.activePDF() != nil {
 		t.Fatal("valid password should attach the file to the tools page")

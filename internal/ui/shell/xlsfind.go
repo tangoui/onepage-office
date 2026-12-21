@@ -12,14 +12,40 @@ import (
 )
 
 type xlsFind struct {
-	open, focus              bool
-	mode, query, replacement string
-	position                 sheet.Ref
-	matched                  bool
+	open, focus bool
+	position    sheet.Ref
+	matched     bool
+	form        *ui.Signal[xlsFindFormValues]
+}
+
+type xlsFindFormValues struct {
+	mode        string
+	query       string
+	replacement string
+}
+
+func (d *xlsFind) modeSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *xlsFindFormValues) *string { return &v.mode })
+}
+
+func (d *xlsFind) querySignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *xlsFindFormValues) *string { return &v.query })
+}
+
+func (d *xlsFind) replacementSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *xlsFindFormValues) *string { return &v.replacement })
 }
 
 func (x *xlsDocument) openFind(mode string) {
-	x.find.open, x.find.focus, x.find.mode = true, true, mode
+	{
+		var nextOpen bool
+		var nextFocus bool
+		var nextMode string
+		nextOpen, nextFocus, nextMode = true, true, mode
+		x.find.open = nextOpen
+		x.find.focus = nextFocus
+		x.find.modeSignal().Set(nextMode)
+	}
 }
 
 func (s *Shell) drawXLSFind(c *ui.Context, x *xlsDocument) {
@@ -29,23 +55,15 @@ func (s *Shell) drawXLSFind(c *ui.Context, x *xlsDocument) {
 	}
 	p := s.palette()
 	ui.Row(c, func() {
-		bindField(c, &d.mode, func(signal *ui.Signal[string]) *ui.SelectW {
-			// TODO(signals-field)
-			return ui.Select(c, signal, ui.Opts(i18n.T("ribbon.toolbar.find"), i18n.T("word.review.replace"), i18n.T("word.review.goTo"))).A11yLabel(i18n.T("ribbon.toolbar.findAndReplace")).Layout(layout.W(85))
-		})
-		field := bindField(c, &d.query, func(signal *ui.Signal[string]) *ui.InputW {
-			// TODO(signals-field)
-			return ui.Input(c, signal).A11yLabel(d.mode).Placeholder(d.mode).Layout(layout.W(170))
-		})
+		ui.Select(c, d.modeSignal(), ui.Opts(i18n.T("ribbon.toolbar.find"), i18n.T("word.review.replace"), i18n.T("word.review.goTo"))).A11yLabel(i18n.T("ribbon.toolbar.findAndReplace")).Layout(layout.W(85)).Changed()
+		field := ui.Input(c, d.querySignal()).A11yLabel(d.modeSignal().Peek()).Placeholder(d.modeSignal().Peek()).Layout(layout.W(170))
+		field.Changed()
 		if d.focus {
 			field.Focus().SelectAll()
 			d.focus = false
 		}
-		if d.mode == i18n.T("word.review.replace") {
-			bindField(c, &d.replacement, func(signal *ui.Signal[string]) *ui.InputW {
-				// TODO(signals-field)
-				return ui.Input(c, signal).A11yLabel(i18n.T("word.spelling.replaceWith")).Placeholder(i18n.T("word.spelling.replaceWith")).Layout(layout.W(150))
-			})
+		if d.modeSignal().Peek() == i18n.T("word.review.replace") {
+			ui.Input(c, d.replacementSignal()).A11yLabel(i18n.T("word.spelling.replaceWith")).Placeholder(i18n.T("word.spelling.replaceWith")).Layout(layout.W(150)).Changed()
 			if s.xlsDialogButton(c, i18n.T("word.review.replace"), false, false) {
 				xlsToast(x.replaceFound(false))
 			}
@@ -53,10 +71,10 @@ func (s *Shell) drawXLSFind(c *ui.Context, x *xlsDocument) {
 				xlsToast(x.replaceFound(true))
 			}
 		}
-		if d.mode == i18n.T("word.review.goTo") {
+		if d.modeSignal().Peek() == i18n.T("word.review.goTo") {
 			if s.xlsDialogButton(c, i18n.T("sheet.find.goTo"), true, false) || field.Submitted() {
 				ws, v := x.current()
-				if err := v.GoTo(ws, d.query); err != nil {
+				if err := v.GoTo(ws, d.querySignal().Peek()); err != nil {
 					xlsToast(err)
 				} else {
 					v.Reveal(v.Active())
@@ -80,7 +98,7 @@ func (s *Shell) drawXLSFind(c *ui.Context, x *xlsDocument) {
 
 func (x *xlsDocument) findNext(previous bool) error {
 	d := &x.find
-	if d.query == "" {
+	if d.querySignal().Peek() == "" {
 		return nil
 	}
 	ws, v := x.current()
@@ -88,7 +106,7 @@ func (x *xlsDocument) findNext(previous bool) error {
 	if d.matched {
 		pos = d.position
 	}
-	needle := strings.ToLower(d.query)
+	needle := strings.ToLower(d.querySignal().Peek())
 	first, last, before, after := sheet.Ref{}, sheet.Ref{}, sheet.Ref{}, sheet.Ref{}
 	any, hasBefore, hasAfter := false, false, false
 	ws.Iter(xlsRange(0, 0, sheet.MaxRows-1, sheet.MaxCols-1), func(row, col int, cell sheet.Cell) bool {
@@ -130,16 +148,16 @@ func (x *xlsDocument) findNext(previous bool) error {
 
 func (x *xlsDocument) replaceFound(all bool) error {
 	d := &x.find
-	if d.query == "" {
+	if d.querySignal().Peek() == "" {
 		return nil
 	}
 	ws, _ := x.current()
 	var ops []sheet.Op
 	apply := func(r, c int, cell sheet.Cell) bool {
 		value := xlsCellText(cell.Value)
-		i := strings.Index(strings.ToLower(value), strings.ToLower(d.query))
-		if i >= 0 && i+len(d.query) <= len(value) {
-			value = value[:i] + d.replacement + value[i+len(d.query):]
+		i := strings.Index(strings.ToLower(value), strings.ToLower(d.querySignal().Peek()))
+		if i >= 0 && i+len(d.querySignal().Peek()) <= len(value) {
+			value = value[:i] + d.replacementSignal().Peek() + value[i+len(d.querySignal().Peek()):]
 			cell.Formula = ""
 			cell.Value = sheet.Value{Kind: sheet.String, Str: value}
 			ops = append(ops, sheet.SetCells{Sheet: ws.Name(), At: sheet.Ref{Row: r, Col: c}, Cells: [][]sheet.Cell{{cell}}})

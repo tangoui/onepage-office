@@ -1,6 +1,9 @@
 package shell
 
 import (
+	"github.com/tangoui/tango/ui"
+
+	"onepage-office/internal/core/pdf/engine"
 	"strings"
 	"testing"
 
@@ -17,7 +20,7 @@ func TestFindAndApplyRedactFromRibbon(t *testing.T) {
 	click(t, d, a11y.RoleButton, "密文")
 	click(t, d, a11y.RoleMenuItem, "查找并涂黑…")
 	v := s.activePDF()
-	v.redact.query.Keyword = "page 1"
+	ui.Field(v.redact.querySignal(), func(v *engine.RedactQuery) *string { return &v.Keyword }).Set("page 1")
 	click(t, d, a11y.RoleButton, "全部涂黑")
 	if len(s.pdfRedactionRegions(v)[0]) != 1 {
 		t.Fatal("the query should mark the matching region on page 1")

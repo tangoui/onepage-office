@@ -34,8 +34,8 @@ func TestPDFParityBookmarkTreeAndView(t *testing.T) {
 	click(t, d, a11y.RoleButton, "书签")
 	click(t, d, a11y.RoleCombobox, "书签操作")
 	click(t, d, a11y.RoleOption, "设为当前视图位置")
-	if v.pageAdjust.bookmarkOp != "position" || len(v.Outline) == 0 {
-		t.Fatalf("bookmark operation = %q, current outline = %+v", v.pageAdjust.bookmarkOp, v.Outline)
+	if v.pageAdjust.bookmarkOpSignal().Peek() != "position" || len(v.Outline) == 0 {
+		t.Fatalf("bookmark operation = %q, current outline = %+v", v.pageAdjust.bookmarkOpSignal().Peek(), v.Outline)
 	}
 	click(t, d, a11y.RoleButton, "Review")
 	if dir := os.Getenv("ONEPAGE_PDF_RIBBON_CAPTURE"); dir != "" {

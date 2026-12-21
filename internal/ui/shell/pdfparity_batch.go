@@ -19,11 +19,15 @@ import (
 )
 
 type pdfRibbonBatch struct {
-	open, busy bool
-	mode       string
-	prefix     string
-	files      []string
-	err        string
+	open, busy  bool
+	mode        string
+	files       []string
+	err         string
+	prefixState *ui.Signal[string]
+}
+
+func (d *pdfRibbonBatch) prefixSignal() *ui.Signal[string] {
+	return formSignal(&d.prefixState)
 }
 
 func (s *Shell) registerPDFRibbonBatch(add func(command.Command)) {
@@ -62,12 +66,9 @@ func (s *Shell) drawPDFRibbonBatch(c *ui.Context, v *pdfDocument) {
 					}
 				}
 				if isRename {
-					bindField(c, &d.prefix, func(signal *ui.Signal[string]) *ui.InputW {
-						// TODO(signals-field)
-						return ui.Input(c, signal).A11yLabel(i18n.T("pdf.parity.renamePrefix")).Placeholder(i18n.T("pdf.parity.renamePrefix"))
-					})
+					ui.Input(c, d.prefixSignal()).A11yLabel(i18n.T("pdf.parity.renamePrefix")).Placeholder(i18n.T("pdf.parity.renamePrefix")).Changed()
 				}
-				plan, _ := ops.PlanPDFRename(d.files, d.prefix)
+				plan, _ := ops.PlanPDFRename(d.files, d.prefixSignal().Peek())
 				ui.Scroll(c, func() {
 					for i, file := range d.files {
 						name := filepath.Base(file)
@@ -89,7 +90,7 @@ func (s *Shell) drawPDFRibbonBatch(c *ui.Context, v *pdfDocument) {
 				s.startPDFBatchPrint(v)
 				return false
 			}
-			plan, err := ops.PlanPDFRename(d.files, d.prefix)
+			plan, err := ops.PlanPDFRename(d.files, d.prefixSignal().Peek())
 			for _, p := range plan {
 				if s.ws.FindPath(p.Source) != nil {
 					err = i18n.Error("pdf.parity.renameOpenDocument")

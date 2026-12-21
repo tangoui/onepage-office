@@ -20,8 +20,25 @@ import (
 type pdfPagesDialog struct {
 	deleteOpen, extractOpen bool
 	pages                   []int
-	rangeText               string
-	remove, separate        bool
+	form                    *ui.Signal[pdfPagesDialogFormValues]
+}
+
+type pdfPagesDialogFormValues struct {
+	rangeText string
+	remove    bool
+	separate  bool
+}
+
+func (d *pdfPagesDialog) rangeTextSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *pdfPagesDialogFormValues) *string { return &v.rangeText })
+}
+
+func (d *pdfPagesDialog) removeSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *pdfPagesDialogFormValues) *bool { return &v.remove })
+}
+
+func (d *pdfPagesDialog) separateSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *pdfPagesDialogFormValues) *bool { return &v.separate })
 }
 
 func parsePDFRange(input string, count int) []int {
@@ -113,7 +130,7 @@ func (s *Shell) openPDFExtract(v *pdfDocument) {
 	for i, p := range pages {
 		parts[i] = strconv.Itoa(p)
 	}
-	v.pagesDialog = pdfPagesDialog{extractOpen: true, rangeText: strings.Join(parts, ",")}
+	v.pagesDialog = pdfPagesDialog{extractOpen: true, form: ui.NewSignal(pdfPagesDialogFormValues{rangeText: strings.Join(parts, ",")})}
 }
 
 func (s *Shell) drawPDFPageDialogs(c *ui.Context, v *pdfDocument) {
@@ -134,28 +151,19 @@ func (s *Shell) drawPDFPageDialogs(c *ui.Context, v *pdfDocument) {
 			ui.Column(c, func() {
 				ui.Row(c, func() {
 					label(c, i18n.T("pdf.convert.pageRange"), 13, s.palette().Ink2).Layout(layout.W(75))
-					bindField(c, &d.rangeText, func(signal *ui.Signal[string]) *ui.InputW {
-						// TODO(signals-field)
-						return ui.Input(c, signal).A11yLabel(i18n.T("pdf.convert.pageRange")).Layout(layout.Grow(1))
-					})
+					ui.Input(c, d.rangeTextSignal()).A11yLabel(i18n.T("pdf.convert.pageRange")).Layout(layout.Grow(1)).Changed()
 				}, layout.Middle())
 				label(c, fmt.Sprintf(i18n.T("pdf.pages.forExample135PagesTotal"), len(v.Sizes)), 12, s.palette().Ink3)
-				bindField(c, &d.remove, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("pdf.pages.deleteTheExtractedPagesFromTheOriginal"), signal)
-				})
-				bindField(c, &d.separate, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("pdf.pages.saveEachPageAsASeparateFile"), signal)
-				})
+				ui.Checkbox(c, i18n.T("pdf.pages.deleteTheExtractedPagesFromTheOriginal"), d.removeSignal()).Changed()
+				ui.Checkbox(c, i18n.T("pdf.pages.saveEachPageAsASeparateFile"), d.separateSignal()).Changed()
 			}, layout.Pad(16), layout.Gap(8))
 		}, OnOK: func() bool {
-			pages := parsePDFRange(d.rangeText, len(v.Sizes))
+			pages := parsePDFRange(d.rangeTextSignal().Peek(), len(v.Sizes))
 			if len(pages) == 0 {
 				widget.Toast(i18n.T("pdf.annot.invalidPageRange"))
 				return false
 			}
-			if d.remove && len(pages) == len(v.Sizes) {
+			if d.removeSignal().Peek() && len(pages) == len(v.Sizes) {
 				widget.Toast(i18n.T("pdfview.youCanTDeleteAllPages"))
 				return false
 			}
@@ -164,7 +172,7 @@ func (s *Shell) drawPDFPageDialogs(c *ui.Context, v *pdfDocument) {
 			}
 			path := s.ws.Active().Path
 			name := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)) + i18n.T("pdf.pages.extractedPdf")
-			out, err := s.pdf.output(i18n.T("ribbon.toolbar.extractPages"), name, d.separate)
+			out, err := s.pdf.output(i18n.T("ribbon.toolbar.extractPages"), name, d.separateSignal().Peek())
 			if err != nil {
 				s.pdfDialogError(err)
 				return false
@@ -173,11 +181,11 @@ func (s *Shell) drawPDFPageDialogs(c *ui.Context, v *pdfDocument) {
 				widget.Toast(i18n.T("shell.ofd.chooseADifferentSaveLocation"))
 				return false
 			}
-			if err := v.Session.Extract(pages, out, d.separate); err != nil {
+			if err := v.Session.Extract(pages, out, d.separateSignal().Peek()); err != nil {
 				widget.Toast(err.Error())
 				return false
 			}
-			if d.remove {
+			if d.removeSignal().Peek() {
 				s.applyPDFPageOp(v, v.Session.DeletePages(pages))
 			}
 			widget.Toast(fmt.Sprintf(i18n.T("pdf.pages.extractedPages"), len(pages)))

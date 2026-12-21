@@ -20,9 +20,13 @@ import (
 
 type wordSpeechState struct {
 	open      bool
-	rate      string
 	run       *wordSpeechRun
 	highlight docview.Selection
+	rateState *ui.Signal[string]
+}
+
+func (d *wordSpeechState) rateSignal() *ui.Signal[string] {
+	return formSignal(&d.rateState)
 }
 
 type wordSpeechRun struct {
@@ -40,8 +44,8 @@ func (s *Shell) registerWordSpeech(add func(command.Command)) {
 		Run: func(string) {
 			v := s.activeDocument()
 			v.speech.open = true
-			if v.speech.rate == "" {
-				v.speech.rate = "100"
+			if v.speech.rateSignal().Peek() == "" {
+				v.speech.rateSignal().Set("100")
 			}
 		}})
 }
@@ -89,14 +93,11 @@ func (s *Shell) drawWordSpeech(c *ui.Context, v *wordDocument) {
 		}
 		title := i18n.T("m6d.speechRate")
 		label(c, title, 13, p.Ink2)
-		if bindField(c, &d.rate, func(signal *ui.Signal[string]) *ui.SelectW {
-			// TODO(signals-field)
-			return ui.Select(c, signal, []ui.Option{
-				{Value: "50", Label: "0.5×"}, {Value: "75", Label: "0.75×"}, {Value: "100", Label: "1×"},
-				{Value: "125", Label: "1.25×"}, {Value: "150", Label: "1.5×"}, {Value: "200", Label: "2×"},
-			}).A11yLabel(title).Layout(layout.W(92))
-		}).Changed() && d.run != nil {
-			d.run.rate.Store(speechRate(d.rate))
+		if ui.Select(c, d.rateSignal(), []ui.Option{
+			{Value: "50", Label: "0.5×"}, {Value: "75", Label: "0.75×"}, {Value: "100", Label: "1×"},
+			{Value: "125", Label: "1.25×"}, {Value: "150", Label: "1.5×"}, {Value: "200", Label: "2×"},
+		}).A11yLabel(title).Layout(layout.W(92)).Changed() && d.run != nil {
+			d.run.rate.Store(speechRate(d.rateSignal().Peek()))
 		}
 		ui.Div(c, layout.Grow(1))
 		if ui.Button(c, i18n.T("m6d.speechClose")).Clicked() {
@@ -127,7 +128,7 @@ func (d *wordSpeechState) startSentences(ranges []docview.SpeechSentence, synth 
 	d.stop()
 	ctx, cancel := context.WithCancel(context.Background())
 	run := &wordSpeechRun{cancel: cancel, done: ui.NewSignal[*error](nil), current: ui.NewSignal(-1), sentences: ranges, shown: -1}
-	run.rate.Store(speechRate(d.rate))
+	run.rate.Store(speechRate(d.rateSignal().Peek()))
 	d.run = run
 	requests := make([]speech.Sentence, len(ranges))
 	for i, sentence := range ranges {

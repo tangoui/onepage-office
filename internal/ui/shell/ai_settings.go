@@ -50,11 +50,15 @@ func (s *Shell) bindAISettings(app *tango.App, surface *tango.Surface) {
 }
 
 type aiProviderDraft struct {
-	provider ai.Provider
-	original ai.Provider
-	tokens   string
-	key      string
-	clearKey bool
+	provider      ai.Provider
+	original      ai.Provider
+	tokens        string
+	key           string
+	clearKeyState *ui.Signal[bool]
+}
+
+func (d *aiProviderDraft) clearKeySignal() *ui.Signal[bool] {
+	return formSignal(&d.clearKeyState)
 }
 
 type aiSettingsState struct {
@@ -210,7 +214,7 @@ func (s *Shell) saveAIProvider() {
 		p.ID = rand.Text()
 	}
 	endpointChanged := draft.original.ID != "" && draft.original.Endpoint != p.Endpoint
-	updateKey := draft.key != "" || draft.clearKey || endpointChanged
+	updateKey := draft.key != "" || draft.clearKeySignal().Peek() || endpointChanged
 	err = s.updateAIProvider(draft.original, func(v *store.AISettings, index int) {
 		if index < 0 {
 			v.Providers = append(v.Providers, p)
@@ -347,7 +351,7 @@ func (s *Shell) startAIProbe(kind aiProbe, confirmed string) {
 	d.consent, d.pending = "", ""
 	key := strings.TrimSpace(d.draft.key)
 	v := s.st.Settings().AI
-	useSavedKey := key == "" && !d.draft.clearKey && d.draft.original.ID != "" && d.draft.original.Endpoint == endpoint
+	useSavedKey := key == "" && !d.draft.clearKeySignal().Peek() && d.draft.original.ID != "" && d.draft.original.Endpoint == endpoint
 	if useSavedKey {
 		index := aiProviderIndex(&v, p.ID)
 		if index < 0 || v.Providers[index].Endpoint != endpoint {

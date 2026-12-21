@@ -21,14 +21,40 @@ import (
 )
 
 type wordMailMerge struct {
-	open                 bool
-	source               string
-	path                 string
-	data                 *mailmerge.Recipients
-	filter, query, field string
-	matches              []int
-	index                int
-	preview              string
+	source  string
+	data    *mailmerge.Recipients
+	matches []int
+	index   int
+	preview string
+	form    *ui.Signal[wordMailMergeFormValues]
+}
+
+type wordMailMergeFormValues struct {
+	open   bool
+	path   string
+	field  string
+	filter string
+	query  string
+}
+
+func (d *wordMailMerge) openSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *wordMailMergeFormValues) *bool { return &v.open })
+}
+
+func (d *wordMailMerge) pathSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *wordMailMergeFormValues) *string { return &v.path })
+}
+
+func (d *wordMailMerge) fieldSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *wordMailMergeFormValues) *string { return &v.field })
+}
+
+func (d *wordMailMerge) filterSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *wordMailMergeFormValues) *string { return &v.filter })
+}
+
+func (d *wordMailMerge) querySignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *wordMailMergeFormValues) *string { return &v.query })
 }
 
 func (s *Shell) bindWordMailMerge(app *tango.App, parent *tango.Surface) {
@@ -50,7 +76,7 @@ func (s *Shell) bindWordMailMerge(app *tango.App, parent *tango.Surface) {
 
 func (s *Shell) registerWordMailMerge(add func(command.Command)) {
 	add(command.Command{ID: "d:merge", Label: i18n.T("m6d.mailMerge"), Enabled: s.wordReady,
-		Run: func(string) { s.activeDocument().merge.open = true }})
+		Run: func(string) { s.activeDocument().merge.openSignal().Set(true) }})
 }
 
 func (s *Shell) pickMailMergeSource(v *wordDocument) {
@@ -71,13 +97,13 @@ func (s *Shell) loadMailMergeSource(v *wordDocument, name string) {
 		widget.Toast(i18n.T("m6d.recipientReadError"))
 		return
 	}
-	v.merge = wordMailMerge{open: true, source: name, path: name, data: data, field: data.Fields[0]}
+	v.merge = wordMailMerge{source: name, data: data, form: ui.NewSignal(wordMailMergeFormValues{open: true, path: name, field: data.Fields[0]})}
 	v.merge.refilter()
 	v.merge.updatePreview(v.editor.Document)
 }
 
 func (d *wordMailMerge) refilter() {
-	d.matches = d.data.Filter(d.filter, d.query)
+	d.matches = d.data.Filter(d.filterSignal().Peek(), d.querySignal().Peek())
 	d.index = 0
 }
 
@@ -106,10 +132,10 @@ func (d *wordMailMerge) updatePreview(template *docx.Document) {
 
 func (s *Shell) drawWordMailMerge(c *ui.Context, v *wordDocument) {
 	d := &v.merge
-	if !d.open {
+	if !d.openSignal().Get(c) {
 		return
 	}
-	modalControl, writeOpen := widget.Modal(c, &d.open, i18n.T("m6d.mailMerge"))
+	modalControl := widget.Modal(c, d.openSignal(), i18n.T("m6d.mailMerge"))
 	modal := modalControl.Centered().Width(590).MaskClosable(false).
 		CancelText(i18n.T("pdf.print.cancel")).OkText(i18n.T("m6d.done")).Body(func() {
 		ui.Column(c, func() {
@@ -123,13 +149,10 @@ func (s *Shell) drawWordMailMerge(c *ui.Context, v *wordDocument) {
 				}
 			}, layout.Gap(10), layout.Middle())
 			ui.Row(c, func() {
-				bindField(c, &d.path, func(signal *ui.Signal[string]) *ui.InputW {
-					// TODO(signals-field)
-					return ui.Input(c, signal).Placeholder(i18n.T("m6d.recipientPath")).A11yLabel(i18n.T("m6d.recipientPath")).
-						Layout(layout.Grow(1), layout.MinW(0))
-				})
-				if ui.Button(c, i18n.T("m6d.loadRecipients")).Disabled(strings.TrimSpace(d.path) == "").Clicked() {
-					s.loadMailMergeSource(v, strings.TrimSpace(d.path))
+				ui.Input(c, d.pathSignal()).Placeholder(i18n.T("m6d.recipientPath")).A11yLabel(i18n.T("m6d.recipientPath")).
+					Layout(layout.Grow(1), layout.MinW(0)).Changed()
+				if ui.Button(c, i18n.T("m6d.loadRecipients")).Disabled(strings.TrimSpace(d.pathSignal().Peek()) == "").Clicked() {
+					s.loadMailMergeSource(v, strings.TrimSpace(d.pathSignal().Peek()))
 					widget.Changed(c)
 				}
 			}, layout.Gap(8), layout.Middle())
@@ -148,9 +171,8 @@ func (s *Shell) drawWordMailMerge(c *ui.Context, v *wordDocument) {
 			}, layout.Gap(6))
 		}, layout.Gap(10))
 	})
-	writeOpen()
 	if modal.Ok() {
-		d.open = false
+		d.openSignal().Set(false)
 	}
 }
 
@@ -158,12 +180,9 @@ func (s *Shell) drawWordMergeFields(c *ui.Context, v *wordDocument) {
 	d := &v.merge
 	fields := wordOptions(d.data.Fields, nil)
 	ui.Row(c, func() {
-		bindField(c, &d.field, func(signal *ui.Signal[string]) *ui.SelectW {
-			// TODO(signals-field)
-			return ui.Select(c, signal, fields).A11yLabel(i18n.T("m6d.mergeField")).Layout(layout.Grow(1), layout.MinW(0))
-		})
+		ui.Select(c, d.fieldSignal(), fields).A11yLabel(i18n.T("m6d.mergeField")).Layout(layout.Grow(1), layout.MinW(0)).Changed()
 		if ui.Button(c, i18n.T("m6d.insertMergeField")).Disabled(v.editor.Document.Settings.ReadOnly).Clicked() {
-			v.editor.InsertInline(docx.NewMergeField(d.field, v.editor.CurrentFont()))
+			v.editor.InsertInline(docx.NewMergeField(d.fieldSignal().Peek(), v.editor.CurrentFont()))
 			s.wordChanged(v)
 			d.updatePreview(v.editor.Document)
 			widget.Changed(c)
@@ -171,15 +190,9 @@ func (s *Shell) drawWordMergeFields(c *ui.Context, v *wordDocument) {
 	}, layout.Gap(8))
 	ui.Row(c, func() {
 		opts := append([]ui.Option{{Value: "", Label: i18n.T("m6d.allFields")}}, fields...)
-		fieldChanged := bindField(c, &d.filter, func(signal *ui.Signal[string]) *ui.SelectW {
-			// TODO(signals-field)
-			return ui.Select(c, signal, opts).A11yLabel(i18n.T("m6d.filterField")).Layout(layout.W(178))
-		}).Changed()
-		queryChanged := bindField(c, &d.query, func(signal *ui.Signal[string]) *ui.InputW {
-			// TODO(signals-field)
-			return ui.Input(c, signal).Placeholder(i18n.T("m6d.filterRecipients")).A11yLabel(i18n.T("m6d.filterRecipients")).
-				Layout(layout.Grow(1), layout.MinW(0))
-		}).Changed()
+		fieldChanged := ui.Select(c, d.filterSignal(), opts).A11yLabel(i18n.T("m6d.filterField")).Layout(layout.W(178)).Changed()
+		queryChanged := ui.Input(c, d.querySignal()).Placeholder(i18n.T("m6d.filterRecipients")).A11yLabel(i18n.T("m6d.filterRecipients")).
+			Layout(layout.Grow(1), layout.MinW(0)).Changed()
 		if fieldChanged || queryChanged {
 			d.refilter()
 			d.updatePreview(v.editor.Document)
@@ -245,7 +258,7 @@ func (s *Shell) finishWordMailMerge(v *wordDocument, choice int) {
 		}
 		tab := s.ws.New(kind.DOC)
 		tab.Payload, tab.Dirty = newWordDocumentFor(out), true
-		d.open = false
+		d.openSignal().Set(false)
 		return
 	}
 	if s.pdf.output == nil {
@@ -279,5 +292,5 @@ func (s *Shell) finishWordMailMerge(v *wordDocument, choice int) {
 		return
 	}
 	widget.Toast(i18n.T("m6d.mergeWritten"))
-	d.open = false
+	d.openSignal().Set(false)
 }

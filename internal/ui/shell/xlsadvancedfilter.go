@@ -13,9 +13,23 @@ import (
 )
 
 type xlsAdvancedFilter struct {
-	open, previewOnly, unique bool
-	source, criteria, target  string
-	mode, name, preview       string
+	previewOnly              bool
+	source, criteria, target string
+	mode, name, preview      string
+	form                     *ui.Signal[xlsAdvancedFilterFormValues]
+}
+
+type xlsAdvancedFilterFormValues struct {
+	open   bool
+	unique bool
+}
+
+func (d *xlsAdvancedFilter) openSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *xlsAdvancedFilterFormValues) *bool { return &v.open })
+}
+
+func (d *xlsAdvancedFilter) uniqueSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *xlsAdvancedFilterFormValues) *bool { return &v.unique })
 }
 
 func (x *xlsDocument) xlsFilterMenu(home bool) []widget.MenuItem {
@@ -44,7 +58,15 @@ func (x *xlsDocument) openAdvancedFilter(previewOnly bool) {
 	if d.name != ws.Name() {
 		*d = xlsAdvancedFilter{name: ws.Name(), mode: "in-place", source: xlsAdvancedRange(x.dataRegion())}
 	}
-	d.open, d.previewOnly, d.preview = true, previewOnly, ""
+	{
+		var nextOpen bool
+		var nextPreviewOnly bool
+		var nextPreview string
+		nextOpen, nextPreviewOnly, nextPreview = true, previewOnly, ""
+		d.openSignal().Set(nextOpen)
+		d.previewOnly = nextPreviewOnly
+		d.preview = nextPreview
+	}
 }
 
 func (d *xlsAdvancedFilter) operation() (sheet.AdvancedFilter, error) {
@@ -53,7 +75,7 @@ func (d *xlsAdvancedFilter) operation() (sheet.AdvancedFilter, error) {
 	if sourceErr != nil || criteriaErr != nil || source.Start.Sheet != "" && !strings.EqualFold(source.Start.Sheet, d.name) {
 		return sheet.AdvancedFilter{}, i18n.Error("sheet.dropdown.filterRanges")
 	}
-	op := sheet.AdvancedFilter{Sheet: d.name, Source: source, Criteria: criteria, Unique: d.unique}
+	op := sheet.AdvancedFilter{Sheet: d.name, Source: source, Criteria: criteria, Unique: d.uniqueSignal().Peek()}
 	if d.mode == "copy" && !d.previewOnly {
 		at, err := sheet.ParseRef(strings.TrimSpace(d.target))
 		if err != nil {
@@ -66,14 +88,14 @@ func (d *xlsAdvancedFilter) operation() (sheet.AdvancedFilter, error) {
 
 func (s *Shell) drawXLSAdvancedFilter(c *ui.Context, x *xlsDocument) {
 	d := &x.advanced.filterTools
-	if !d.open {
+	if !d.openSignal().Get(c) {
 		return
 	}
 	title := i18n.T("sheet.dropdown.advancedFilter")
 	if d.previewOnly {
 		title = i18n.T("sheet.dropdown.filterEffect")
 	}
-	xlsAdvancedModal(c, &d.open, title, 490, func() {
+	xlsAdvancedModal(c, d.openSignal(), title, 490, func() {
 		ui.Column(c, func() {
 			s.xlsAdvancedField(c, i18n.T("sheet.parity.source"), &d.source, nil)
 			s.xlsAdvancedField(c, i18n.T("sheet.dropdown.criteriaRange"), &d.criteria, nil)
@@ -84,10 +106,7 @@ func (s *Shell) drawXLSAdvancedFilter(c *ui.Context, x *xlsDocument) {
 					s.xlsAdvancedField(c, i18n.T("sheet.advanced.startingCell"), &d.target, nil)
 				}
 			}
-			bindField(c, &d.unique, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-				// TODO(signals-field)
-				return ui.Checkbox(c, i18n.T("sheet.dropdown.filterUnique"), signal)
-			})
+			ui.Checkbox(c, i18n.T("sheet.dropdown.filterUnique"), d.uniqueSignal()).Changed()
 			if s.xlsDialogButton(c, i18n.T("sheet.m6.preview"), false, x.calculating) {
 				op, err := d.operation()
 				if err == nil {

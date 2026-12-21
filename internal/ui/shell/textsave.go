@@ -15,7 +15,12 @@ import (
 type wordTextSave struct {
 	open, closeAfter bool
 	doc              *workspace.Doc
-	path, encoding   string
+	path             string
+	encodingState    *ui.Signal[string]
+}
+
+func (d *wordTextSave) encodingSignal() *ui.Signal[string] {
+	return formSignal(&d.encodingState)
 }
 
 func (s *Shell) drawWordTextSave(c *ui.Context) {
@@ -29,11 +34,8 @@ func (s *Shell) drawWordTextSave(c *ui.Context) {
 				p := s.palette()
 				label(c, filepath.Base(state.path), 13, p.Ink2)
 				label(c, i18n.T("shell.textsave.textEncoding"), 13, p.Ink)
-				bindField(c, &state.encoding, func(signal *ui.Signal[string]) *ui.SelectW {
-					// TODO(signals-field)
-					return ui.Select(c, signal, ui.Opts(string(textformat.UTF8), string(textformat.UTF16LE), string(textformat.UTF16BE),
-						string(textformat.GB18030), string(textformat.Big5), string(textformat.ShiftJIS))).A11yLabel(i18n.T("shell.textsave.textEncoding")).Layout(layout.W(210))
-				})
+				ui.Select(c, state.encodingSignal(), ui.Opts(string(textformat.UTF8), string(textformat.UTF16LE), string(textformat.UTF16BE),
+					string(textformat.GB18030), string(textformat.Big5), string(textformat.ShiftJIS))).A11yLabel(i18n.T("shell.textsave.textEncoding")).Layout(layout.W(210)).Changed()
 				label(c, i18n.T("shell.textsave.plainTextKeepsOnlyTheText"), 12, p.Ink3)
 			}, layout.Pad(16), layout.Gap(10))
 		}, OnOK: func() bool {
@@ -46,7 +48,7 @@ func (s *Shell) drawWordTextSave(c *ui.Context) {
 			if v == nil || v.editor == nil {
 				return true
 			}
-			return s.finishWordSave(doc, v, state.path, textformat.Encoding(state.encoding), state.closeAfter)
+			return s.finishWordSave(doc, v, state.path, textformat.Encoding(state.encodingSignal().Peek()), state.closeAfter)
 		},
 	}, &state.open)
 	if !state.open {

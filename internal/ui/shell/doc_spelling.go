@@ -70,22 +70,19 @@ func (s *Shell) drawWordProofingLanguage(c *ui.Context, v *wordDocument) {
 	})
 	found := false
 	for _, option := range options {
-		found = found || option.Value == r.proofingLanguage
+		found = found || option.Value == r.proofingLanguageSignal().Peek()
 	}
 	if !found {
-		options = append(options, ui.Option{Value: r.proofingLanguage, Label: r.proofingLanguage})
+		options = append(options, ui.Option{Value: r.proofingLanguageSignal().Peek(), Label: r.proofingLanguageSignal().Peek()})
 	}
 	widget.Dialog(c, &widget.DialogSpec{Title: title, Width: 435, Centered: true,
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
-				bindField(c, &r.proofingLanguage, func(signal *ui.Signal[string]) *ui.RadioGroupW {
-					// TODO(signals-field)
-					return ui.RadioGroup(c, signal, options).Vertical()
-				})
+				ui.RadioGroup(c, r.proofingLanguageSignal(), options).Vertical().Changed()
 			}, layout.Pad(16))
 		},
 		OnOK: func() bool {
-			v.editor.FormatText(func(props *docx.RunProps) { props.Language = r.proofingLanguage })
+			v.editor.FormatText(func(props *docx.RunProps) { props.Language = r.proofingLanguageSignal().Peek() })
 			s.wordChanged(v)
 			return true
 		},

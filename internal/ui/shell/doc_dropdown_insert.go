@@ -60,7 +60,7 @@ func (s *Shell) wordExtraInsertMenu(c *ui.Context, action string) []widget.MenuI
 			}
 			return fields
 		}})
-		add("doc.dropdown.codeBlock", func() { v.insert.codeOpen = true; v.insert.codeText = "" })
+		add("doc.dropdown.codeBlock", func() { v.insert.codeOpen = true; v.insert.codeTextSignal().Set("") })
 	}
 	return items
 }
@@ -73,17 +73,14 @@ func (s *Shell) drawWordCodeBlock(c *ui.Context, v *wordDocument) {
 	widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("doc.dropdown.codeBlock"), Width: 480, Centered: true,
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
-				bindField(c, &state.codeText, func(signal *ui.Signal[string]) *ui.TextAreaW {
-					// TODO(signals-field)
-					return ui.TextArea(c, signal).A11yLabel(i18n.T("doc.dropdown.codeBlock")).Rows(8)
-				})
+				ui.TextArea(c, state.codeTextSignal()).A11yLabel(i18n.T("doc.dropdown.codeBlock")).Rows(8).Changed()
 			}, layout.Pad(16))
 		},
 		OnOK: func() bool {
-			if state.codeText == "" {
+			if state.codeTextSignal().Peek() == "" {
 				return false
 			}
-			v.editor.InsertInline(&docx.Run{Text: state.codeText, Props: docx.RunProps{FontASCII: "Courier New", SizeHalfPt: 20}})
+			v.editor.InsertInline(&docx.Run{Text: state.codeTextSignal().Peek(), Props: docx.RunProps{FontASCII: "Courier New", SizeHalfPt: 20}})
 			s.wordChanged(v)
 			return true
 		}}, &state.codeOpen)

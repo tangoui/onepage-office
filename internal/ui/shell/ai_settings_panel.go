@@ -145,12 +145,9 @@ func (s *Shell) drawAIProviderFields(c *ui.Context, draft *aiProviderDraft) {
 		if draft.original.ID != "" {
 			placeholder = "ai.keyKeep"
 		}
-		aiField(c, title, &draft.key, busy || draft.clearKey).Password().VisibilityToggle(false).Placeholder(i18n.T(placeholder))
+		aiField(c, title, &draft.key, busy || draft.clearKeySignal().Peek()).Password().VisibilityToggle(false).Placeholder(i18n.T(placeholder))
 		if draft.original.ID != "" {
-			if bindField(c, &draft.clearKey, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-				// TODO(signals-field)
-				return ui.Checkbox(c, i18n.T("ai.clearKey"), signal).Disabled(busy)
-			}).Changed() && draft.clearKey {
+			if ui.Checkbox(c, i18n.T("ai.clearKey"), draft.clearKeySignal()).Disabled(busy).Changed() && draft.clearKeySignal().Peek() {
 				draft.key = ""
 			}
 		}

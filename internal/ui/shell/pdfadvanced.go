@@ -21,16 +21,53 @@ type pdfAdvanced struct {
 	certificate                                            pdfCertView
 	compare                                                pdfCompareView
 	headerOpen, privacyOpen, verifyOpen, editing, editOpen bool
-	header                                                 engine.HeaderFooter
-	headerStart                                            string
-	headerNumber                                           bool
-	privacy                                                engine.PrivacyOptions
 	signatures                                             []*model.SignatureValidationResult
 	verifyErr                                              string
-	edit                                                   engine.TextEdit
-	editSize, editColor                                    string
 	editPage                                               int
 	editPoint                                              engine.Point
+	editForm                                               *ui.Signal[pdfAdvancedEditFormValues]
+	privacyState                                           *ui.Signal[engine.PrivacyOptions]
+	headerForm                                             *ui.Signal[pdfAdvancedHeaderFormValues]
+}
+
+type pdfAdvancedHeaderFormValues struct {
+	header       engine.HeaderFooter
+	headerStart  string
+	headerNumber bool
+}
+
+type pdfAdvancedEditFormValues struct {
+	edit      engine.TextEdit
+	editSize  string
+	editColor string
+}
+
+func (d *pdfAdvanced) headerSignal() *ui.Signal[engine.HeaderFooter] {
+	return ui.Field(formSignal(&d.headerForm), func(v *pdfAdvancedHeaderFormValues) *engine.HeaderFooter { return &v.header })
+}
+
+func (d *pdfAdvanced) headerStartSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.headerForm), func(v *pdfAdvancedHeaderFormValues) *string { return &v.headerStart })
+}
+
+func (d *pdfAdvanced) headerNumberSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.headerForm), func(v *pdfAdvancedHeaderFormValues) *bool { return &v.headerNumber })
+}
+
+func (d *pdfAdvanced) privacySignal() *ui.Signal[engine.PrivacyOptions] {
+	return formSignal(&d.privacyState)
+}
+
+func (d *pdfAdvanced) editSignal() *ui.Signal[engine.TextEdit] {
+	return ui.Field(formSignal(&d.editForm), func(v *pdfAdvancedEditFormValues) *engine.TextEdit { return &v.edit })
+}
+
+func (d *pdfAdvanced) editSizeSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.editForm), func(v *pdfAdvancedEditFormValues) *string { return &v.editSize })
+}
+
+func (d *pdfAdvanced) editColorSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.editForm), func(v *pdfAdvancedEditFormValues) *string { return &v.editColor })
 }
 
 var pdfNumberFormats = i18n.ByLocale(func() []ui.Option {
@@ -57,7 +94,7 @@ func (s *Shell) registerPDFAdvanced(add func(command.Command)) {
 	}})
 	add(command.Command{ID: "pd:priv", Label: i18n.T("ribbon.toolbar.removeHiddenInformation"), Enabled: enabled, Run: func(string) {
 		d := &s.activePDF().advanced
-		d.privacy = engine.PrivacyOptions{Metadata: true, Hidden: true, Attachments: true, Actions: true}
+		d.privacySignal().Set(engine.PrivacyOptions{Metadata: true, Hidden: true, Attachments: true, Actions: true})
 		d.privacyOpen = true
 	}})
 	add(command.Command{ID: "pd:verify", Label: i18n.T("ribbon.toolbar.validateSignature"), Enabled: enabled, Run: func(string) {
@@ -78,13 +115,19 @@ func (s *Shell) registerPDFAdvanced(add func(command.Command)) {
 
 func (s *Shell) openPDFHeaderFooter(v *pdfDocument, number bool) {
 	d := &v.advanced
-	if d.headerStart == "" {
-		d.headerStart = "1"
+	if d.headerStartSignal().Peek() == "" {
+		d.headerStartSignal().Set("1")
 	}
-	if number && d.header.Number == "" {
-		d.header.Number = i18n.T("pdf.advanced.pageNOfN")
+	if number && d.headerSignal().Peek().Number == "" {
+		ui.Field(d.headerSignal(), func(v *engine.HeaderFooter) *string { return &v.Number }).Set(i18n.T("pdf.advanced.pageNOfN"))
 	}
-	d.headerOpen, d.headerNumber = true, number
+	{
+		var nextHeaderOpen bool
+		var nextHeaderNumber bool
+		nextHeaderOpen, nextHeaderNumber = true, number
+		d.headerOpen = nextHeaderOpen
+		d.headerNumberSignal().Set(nextHeaderNumber)
+	}
 }
 
 func (s *Shell) openPDFAdvancedMenu(c *ui.Context, r geom.Rect, title string) bool {
@@ -111,9 +154,11 @@ func (s *Shell) openPDFAdvancedMenu(c *ui.Context, r geom.Rect, title string) bo
 				return engine.WriteMarginText(ctx, doc, "", "")
 			}) {
 				if number {
-					v.advanced.header.Number, v.advanced.headerStart = "", "1"
+					ui.Field(v.advanced.headerSignal(), func(v *engine.HeaderFooter) *string { return &v.Number }).Set("")
+					v.advanced.headerStartSignal().Set("1")
 				} else {
-					v.advanced.header.Header, v.advanced.header.Footer = "", ""
+					ui.Field(v.advanced.headerSignal(), func(v *engine.HeaderFooter) *string { return &v.Header }).Set("")
+					ui.Field(v.advanced.headerSignal(), func(v *engine.HeaderFooter) *string { return &v.Footer }).Set("")
 				}
 			}
 		}},
@@ -148,49 +193,37 @@ func (s *Shell) drawPDFHeaderFooterDialog(c *ui.Context, v *pdfDocument) {
 	widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("ribbon.toolbar.headerFooter"), Width: 460, Centered: true,
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
-				if !d.headerNumber {
+				if !d.headerNumberSignal().Peek() {
 					s.pdfFormRow(c, i18n.T("pdf.advanced.headerText"), func() {
-						bindField(c, &d.header.Header, func(signal *ui.Signal[string]) *ui.InputW {
-							// TODO(signals-field)
-							return ui.Input(c, signal).A11yLabel(i18n.T("pdf.advanced.headerText")).Placeholder(i18n.T("pdf.advanced.forExample2026BudgetReport")).Layout(layout.Grow(1), layout.H(30))
-						})
+						ui.Input(c, ui.Field(d.headerSignal(), func(v *engine.HeaderFooter) *string { return &v.Header })).A11yLabel(i18n.T("pdf.advanced.headerText")).Placeholder(i18n.T("pdf.advanced.forExample2026BudgetReport")).Layout(layout.Grow(1), layout.H(30)).Changed()
 					})
 					s.pdfFormRow(c, i18n.T("pdf.advanced.footerText"), func() {
-						bindField(c, &d.header.Footer, func(signal *ui.Signal[string]) *ui.InputW {
-							// TODO(signals-field)
-							return ui.Input(c, signal).A11yLabel(i18n.T("pdf.advanced.footerText")).Placeholder(i18n.T("pdf.advanced.forExampleInternalUseOnly")).Layout(layout.Grow(1), layout.H(30))
-						})
+						ui.Input(c, ui.Field(d.headerSignal(), func(v *engine.HeaderFooter) *string { return &v.Footer })).A11yLabel(i18n.T("pdf.advanced.footerText")).Placeholder(i18n.T("pdf.advanced.forExampleInternalUseOnly")).Layout(layout.Grow(1), layout.H(30)).Changed()
 					})
 					return
 				}
 				s.pdfFormRow(c, i18n.T("ribbon.toolbar.format"), func() {
-					bindField(c, &d.header.Number, func(signal *ui.Signal[string]) *ui.SelectW {
-						// TODO(signals-field)
-						return ui.Select(c, signal, pdfNumberFormats()).A11yLabel(i18n.T("ribbon.toolbar.format")).Layout(layout.Grow(1), layout.H(30))
-					})
+					ui.Select(c, ui.Field(d.headerSignal(), func(v *engine.HeaderFooter) *string { return &v.Number }), pdfNumberFormats()).A11yLabel(i18n.T("ribbon.toolbar.format")).Layout(layout.Grow(1), layout.H(30)).Changed()
 				})
 				s.pdfFormRow(c, i18n.T("pdf.advanced.startingPageNumber"), func() {
-					bindField(c, &d.headerStart, func(signal *ui.Signal[string]) *ui.InputW {
-						// TODO(signals-field)
-						return ui.Input(c, signal).A11yLabel(i18n.T("pdf.advanced.startingPageNumber")).Layout(layout.Size(84, 30))
-					})
+					ui.Input(c, d.headerStartSignal()).A11yLabel(i18n.T("pdf.advanced.startingPageNumber")).Layout(layout.Size(84, 30)).Changed()
 				})
 				s.pdfDialogNote(c, i18n.T("pdf.advanced.pageNumbersAppearOnTheRightSideOf"))
 			}, layout.Pad(16), layout.Gap(10))
 		}, OnOK: func() bool {
-			if !d.headerNumber {
+			if !d.headerNumberSignal().Peek() {
 				return s.runPDFRewrite(v, i18n.T("pdf.advanced.headerAndFooterUpdated"), false, func(ctx context.Context, doc engine.Doc) ([]byte, error) {
-					return engine.WriteMarginText(ctx, doc, d.header.Header, d.header.Footer)
+					return engine.WriteMarginText(ctx, doc, d.headerSignal().Peek().Header, d.headerSignal().Peek().Footer)
 				})
 			}
-			start, err := strconv.Atoi(strings.TrimSpace(d.headerStart))
+			start, err := strconv.Atoi(strings.TrimSpace(d.headerStartSignal().Peek()))
 			if err != nil || start < 0 {
 				widget.Toast(i18n.T("pdf.advanced.enterAValidStartingPageNumber"))
 				return false
 			}
-			d.header.Start = start
+			ui.Field(d.headerSignal(), func(v *engine.HeaderFooter) *int { return &v.Start }).Set(start)
 			return s.runPDFRewrite(v, i18n.T("pdf.advanced.headerAndFooterUpdated"), false, func(ctx context.Context, doc engine.Doc) ([]byte, error) {
-				return engine.WritePageNumbers(ctx, doc, d.header.Number, start)
+				return engine.WritePageNumbers(ctx, doc, d.headerSignal().Peek().Number, start)
 			})
 		}}, &d.headerOpen)
 }
@@ -202,34 +235,16 @@ func (s *Shell) drawPDFPrivacyDialog(c *ui.Context, v *pdfDocument) {
 			ui.Column(c, func() {
 				s.pdfDialogNote(c, i18n.T("pdf.advanced.removeHiddenInformationBeforeSharingThisFile"))
 				ui.Div(c, layout.H(8))
-				bindField(c, &d.privacy.Metadata, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("pdf.advanced.documentPropertiesAuthorCreationToolModificationDate"), signal)
-				})
-				bindField(c, &d.privacy.Annotations, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("pdf.advanced.annotationsAndComments"), signal)
-				})
-				bindField(c, &d.privacy.Hidden, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("pdf.advanced.hiddenTextAndLayers"), signal)
-				})
-				bindField(c, &d.privacy.Attachments, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("pdf.advanced.attachments"), signal)
-				})
-				bindField(c, &d.privacy.Actions, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("pdf.advanced.scriptsAndFormActions"), signal)
-				})
-				bindField(c, &d.privacy.ExternalLinks, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("pdf.advanced.linksToExternalWebPages"), signal)
-				})
+				ui.Checkbox(c, i18n.T("pdf.advanced.documentPropertiesAuthorCreationToolModificationDate"), ui.Field(d.privacySignal(), func(v *engine.PrivacyOptions) *bool { return &v.Metadata })).Changed()
+				ui.Checkbox(c, i18n.T("pdf.advanced.annotationsAndComments"), ui.Field(d.privacySignal(), func(v *engine.PrivacyOptions) *bool { return &v.Annotations })).Changed()
+				ui.Checkbox(c, i18n.T("pdf.advanced.hiddenTextAndLayers"), ui.Field(d.privacySignal(), func(v *engine.PrivacyOptions) *bool { return &v.Hidden })).Changed()
+				ui.Checkbox(c, i18n.T("pdf.advanced.attachments"), ui.Field(d.privacySignal(), func(v *engine.PrivacyOptions) *bool { return &v.Attachments })).Changed()
+				ui.Checkbox(c, i18n.T("pdf.advanced.scriptsAndFormActions"), ui.Field(d.privacySignal(), func(v *engine.PrivacyOptions) *bool { return &v.Actions })).Changed()
+				ui.Checkbox(c, i18n.T("pdf.advanced.linksToExternalWebPages"), ui.Field(d.privacySignal(), func(v *engine.PrivacyOptions) *bool { return &v.ExternalLinks })).Changed()
 			}, layout.Pad(16))
 		}, OnOK: func() bool {
 			return s.runPDFRewrite(v, i18n.T("pdf.advanced.hiddenInformationRemoved"), true, func(ctx context.Context, doc engine.Doc) ([]byte, error) {
-				return engine.CleanPrivacy(ctx, doc, d.privacy)
+				return engine.CleanPrivacy(ctx, doc, d.privacySignal().Peek())
 			})
 		}}, &d.privacyOpen)
 }
@@ -333,14 +348,20 @@ func (s *Shell) openPDFOriginalText(v *pdfDocument, page int, point engine.Point
 	}
 	if err := v.Session.WithDoc(func(doc engine.Doc) error {
 		var err error
-		d.edit, err = engine.OriginalTextAt(context.Background(), doc, page, point)
+		{
+			var nextEdit engine.TextEdit
+			var nextValue2 error
+			nextEdit, nextValue2 = engine.OriginalTextAt(context.Background(), doc, page, point)
+			d.editSignal().Set(nextEdit)
+			err = nextValue2
+		}
 		return err
 	}); err != nil {
 		return
 	}
 	d.editPage, d.editPoint = page, point
-	d.editSize = strconv.FormatFloat(d.edit.FontSize, 'f', -1, 64)
-	d.editColor = fmt.Sprintf("#%02X%02X%02X", d.edit.Color[0], d.edit.Color[1], d.edit.Color[2])
+	d.editSizeSignal().Set(strconv.FormatFloat(d.editSignal().Peek().FontSize, 'f', -1, 64))
+	d.editColorSignal().Set(fmt.Sprintf("#%02X%02X%02X", d.editSignal().Peek().Color[0], d.editSignal().Peek().Color[1], d.editSignal().Peek().Color[2]))
 	d.editOpen = true
 }
 
@@ -349,37 +370,34 @@ func (s *Shell) drawPDFOriginalTextDialog(c *ui.Context, v *pdfDocument) {
 	widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("ribbon.toolbar.editText"), Width: 460, Centered: true,
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
-				bindField(c, &d.edit.Text, func(signal *ui.Signal[string]) *ui.TextAreaW {
-					// TODO(signals-field)
-					return ui.TextArea(c, signal).A11yLabel(i18n.T("pdf.advanced.originalText")).Rows(4)
-				})
+				ui.TextArea(c, ui.Field(d.editSignal(), func(v *engine.TextEdit) *string { return &v.Text })).A11yLabel(i18n.T("pdf.advanced.originalText")).Rows(4).Changed()
 				s.pdfFormRow(c, i18n.T("ribbon.toolbar.fontSize"), func() {
-					bindField(c, &d.editSize, func(signal *ui.Signal[string]) *ui.InputW {
-						// TODO(signals-field)
-						return ui.Input(c, signal).A11yLabel(i18n.T("ribbon.toolbar.fontSize")).Layout(layout.W(84))
-					})
+					ui.Input(c, d.editSizeSignal()).A11yLabel(i18n.T("ribbon.toolbar.fontSize")).Layout(layout.W(84)).Changed()
 				})
 				s.pdfFormRow(c, i18n.T("word.appearance.color"), func() {
-					bindField(c, &d.editColor, func(signal *ui.Signal[string]) *ui.InputW {
-						// TODO(signals-field)
-						return ui.Input(c, signal).A11yLabel(i18n.T("word.appearance.color")).Placeholder("#000000").Layout(layout.W(120))
-					})
+					ui.Input(c, d.editColorSignal()).A11yLabel(i18n.T("word.appearance.color")).Placeholder("#000000").Layout(layout.W(120)).Changed()
 				})
 			}, layout.Pad(16), layout.Gap(10))
 		}, OnOK: func() bool {
-			size, err := strconv.ParseFloat(d.editSize, 64)
-			value := strings.TrimPrefix(strings.TrimSpace(d.editColor), "#")
+			size, err := strconv.ParseFloat(d.editSizeSignal().Peek(), 64)
+			value := strings.TrimPrefix(strings.TrimSpace(d.editColorSignal().Peek()), "#")
 			color, colorErr := strconv.ParseUint(value, 16, 24)
 			if err != nil || size <= 0 || colorErr != nil || len(value) != 6 {
 				widget.Toast(i18n.T("pdf.advanced.enterAValidFontSizeAndColor"))
 				return false
 			}
-			d.edit.FontSize, d.edit.Color = size, [3]uint8{uint8(color >> 16), uint8(color >> 8), uint8(color)}
+			{
+				var nextFontSize float64
+				var nextColor [3]uint8
+				nextFontSize, nextColor = size, [3]uint8{uint8(color >> 16), uint8(color >> 8), uint8(color)}
+				ui.Field(d.editSignal(), func(v *engine.TextEdit) *float64 { return &v.FontSize }).Set(nextFontSize)
+				ui.Field(d.editSignal(), func(v *engine.TextEdit) *[3]uint8 { return &v.Color }).Set(nextColor)
+			}
 			var fallback bool
 			ok := s.runPDFRewrite(v, i18n.T("pdf.advanced.textUpdated"), false, func(ctx context.Context, doc engine.Doc) ([]byte, error) {
 				var data []byte
 				var err error
-				data, fallback, err = engine.EditOriginalText(ctx, doc, d.editPage, d.editPoint, d.edit)
+				data, fallback, err = engine.EditOriginalText(ctx, doc, d.editPage, d.editPoint, d.editSignal().Peek())
 				return data, err
 			})
 			if ok && fallback {

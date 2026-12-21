@@ -78,18 +78,19 @@ func (s *Shell) drawXLSAdvanced(c *ui.Context, x *xlsDocument) {
 }
 
 type xlsPivotDialog struct {
-	open                                        bool
 	sourceSheet, source, destination, target    string
 	row, column, value, filter, choice, summary string
+	openState                                   *ui.Signal[bool]
+}
+
+func (d *xlsPivotDialog) openSignal() *ui.Signal[bool] {
+	return formSignal(&d.openState)
 }
 
 func (x *xlsDocument) openXLSPivot() error {
 	ws, _ := x.current()
 	source := x.dataRegion()
-	d := xlsPivotDialog{
-		open: true, sourceSheet: ws.Name(), source: xlsAdvancedRange(source),
-		destination: i18n.T("sheet.advanced.newWorksheet"), target: "A1", summary: string(sheet.PivotSum),
-	}
+	d := xlsPivotDialog{sourceSheet: ws.Name(), source: xlsAdvancedRange(source), destination: i18n.T("sheet.advanced.newWorksheet"), target: "A1", summary: string(sheet.PivotSum), openState: ui.NewSignal[bool](true)}
 	if headers, err := x.book.PivotHeaders(ws.Name(), source); err == nil {
 		d.row, d.value = headers[0], headers[len(headers)-1]
 	}
@@ -103,10 +104,10 @@ func xlsAdvancedRange(region sheet.Range) string {
 
 func (s *Shell) drawXLSPivot(c *ui.Context, x *xlsDocument) {
 	d := &x.advanced.pivot
-	if !d.open {
+	if !d.openSignal().Get(c) {
 		return
 	}
-	xlsAdvancedModal(c, &d.open, i18n.T("sheet.advanced.createPivottable"), 510, func() {
+	xlsAdvancedModal(c, d.openSignal(), i18n.T("sheet.advanced.createPivottable"), 510, func() {
 		ui.Column(c, func() {
 			s.xlsAdvancedField(c, i18n.T("sheet.advanced.dataRange"), &d.source, nil)
 			region, err := sheet.ParseRange(d.source)
@@ -236,16 +237,15 @@ func (x *xlsDocument) applyXLSPivot() error {
 
 // A select popup can extend beyond its dialog. MaskClosable(false) keeps
 // the dialog open while the popup handles the pointer press.
-func xlsAdvancedModal(c *ui.Context, open *bool, title string, width float32, body func(), apply func() error) {
-	modalControl, writeOpen := widget.Modal(c, open, title)
+func xlsAdvancedModal(c *ui.Context, open *ui.Signal[bool], title string, width float32, body func(), apply func() error) {
+	modalControl := widget.Modal(c, open, title)
 	modal := modalControl.Width(min(width, .92*c.Size().W)).Centered().
 		MaskClosable(false).OkText(i18n.T("sheet.advanced.ok")).CancelText(i18n.T("pdf.print.cancel")).Body(body)
-	writeOpen()
 	if modal.Ok() {
 		err := apply()
 		xlsToast(err)
 		if err == nil {
-			*open = false
+			open.Set(false)
 			widget.Changed(c)
 		}
 	}

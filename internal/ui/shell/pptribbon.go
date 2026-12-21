@@ -45,14 +45,18 @@ func (s *Shell) registerPPTRibbonCommands(add func(command.Command)) {
 
 type pptSearchState struct {
 	open, missing bool
-	query         string
 	lastQuery     string
 	lastSlide     *pptx.Slide
 	lastShape     int
+	queryState    *ui.Signal[string]
+}
+
+func (d *pptSearchState) querySignal() *ui.Signal[string] {
+	return formSignal(&d.queryState)
 }
 
 func (v *pptDocument) findSlideText() bool {
-	query := strings.ToLower(strings.TrimSpace(v.search.query))
+	query := strings.ToLower(strings.TrimSpace(v.search.querySignal().Peek()))
 	if query == "" {
 		return false
 	}
@@ -106,10 +110,7 @@ func (s *Shell) drawPPTSearch(c *ui.Context, v *pptDocument) {
 	query := i18n.T("ribbon.toolbar.find")
 	widget.Dialog(c, &widget.DialogSpec{Title: query, Width: 380, OK: i18n.T("ribbon.toolbar.next"),
 		Body: func(c *ui.Context, _ int) {
-			if bindField(c, &d.query, func(signal *ui.Signal[string]) *ui.InputW {
-				// TODO(signals-field)
-				return ui.Input(c, signal).A11yLabel(query)
-			}).Changed() {
+			if ui.Input(c, d.querySignal()).A11yLabel(query).Changed() {
 				d.missing = false
 			}
 			if d.missing {

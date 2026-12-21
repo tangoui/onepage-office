@@ -247,9 +247,23 @@ func (x *xlsDocument) travel(redo bool) {
 }
 
 type xlsPasteDialog struct {
-	open, skip, transpose bool
-	content, arithmetic   string
-	clip                  *xlsClipboard
+	open                bool
+	content, arithmetic string
+	clip                *xlsClipboard
+	form                *ui.Signal[xlsPasteDialogFormValues]
+}
+
+type xlsPasteDialogFormValues struct {
+	skip      bool
+	transpose bool
+}
+
+func (d *xlsPasteDialog) skipSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *xlsPasteDialogFormValues) *bool { return &v.skip })
+}
+
+func (d *xlsPasteDialog) transposeSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *xlsPasteDialogFormValues) *bool { return &v.transpose })
 }
 
 func (s *Shell) copyXLS(c *ui.Context, x *xlsDocument, cut bool) {
@@ -313,10 +327,10 @@ func (s *Shell) drawXLSPaste(c *ui.Context, x *xlsDocument) {
 	paste := func() bool {
 		mode := map[string]sheet.PasteMode{i18n.T("ribbon.toolbar.equation"): sheet.PasteFormulas, i18n.T("ribbon.toolbar.number"): sheet.PasteValues, i18n.T("ribbon.toolbar.format"): sheet.PasteFormats}[d.content]
 		mode |= map[string]sheet.PasteMode{i18n.T("sheet.clipboard.add"): sheet.PasteAdd, i18n.T("sheet.clipboard.subtract"): sheet.PasteSubtract, i18n.T("sheet.clipboard.multiply"): sheet.PasteMultiply, i18n.T("sheet.clipboard.divide"): sheet.PasteDivide}[d.arithmetic]
-		if d.skip {
+		if d.skipSignal().Peek() {
 			mode |= sheet.PasteSkipEmpty
 		}
-		if d.transpose {
+		if d.transposeSignal().Peek() {
 			mode |= sheet.PasteTranspose
 		}
 		err := x.pasteCells(d.clip, mode)
@@ -338,16 +352,10 @@ func (s *Shell) drawXLSPaste(c *ui.Context, x *xlsDocument) {
 				s.xlsDialogSection(c, "")
 				ui.Row(c, func() {
 					ui.Row(c, func() {
-						bindField(c, &d.skip, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-							// TODO(signals-field)
-							return ui.Checkbox(c, i18n.T("sheet.clipboard.skipBlanks"), signal)
-						})
+						ui.Checkbox(c, i18n.T("sheet.clipboard.skipBlanks"), d.skipSignal()).Changed()
 					}, layout.Grow(1), layout.Basis(0))
 					ui.Row(c, func() {
-						bindField(c, &d.transpose, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-							// TODO(signals-field)
-							return ui.Checkbox(c, i18n.T("sheet.clipboard.transpose"), signal)
-						})
+						ui.Checkbox(c, i18n.T("sheet.clipboard.transpose"), d.transposeSignal()).Changed()
 					}, layout.Grow(1), layout.Basis(0))
 				}, layout.Gap(16))
 			}, layout.PadVH(13, 16), layout.Gap(4))

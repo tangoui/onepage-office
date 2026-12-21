@@ -15,11 +15,24 @@ import (
 )
 
 type pdfTableEditor struct {
-	value                            engine.PDFTable
-	cell                             engine.PDFTableCell
-	selected, size, rowSpan, colSpan string
-	dirty                            bool
-	err                              string
+	value                      engine.PDFTable
+	selected, rowSpan, colSpan string
+	dirty                      bool
+	err                        string
+	form                       *ui.Signal[pdfTableEditorFormValues]
+}
+
+type pdfTableEditorFormValues struct {
+	cell engine.PDFTableCell
+	size string
+}
+
+func (d *pdfTableEditor) cellSignal() *ui.Signal[engine.PDFTableCell] {
+	return ui.Field(formSignal(&d.form), func(v *pdfTableEditorFormValues) *engine.PDFTableCell { return &v.cell })
+}
+
+func (d *pdfTableEditor) sizeSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *pdfTableEditorFormValues) *string { return &v.size })
 }
 
 func (s *Shell) openPDFTableEditor(v *pdfDocument, page int, table engine.PDFTable, row, column int) {
@@ -52,26 +65,26 @@ func (s *Shell) editPDFTableAt(v *pdfDocument, page int, pt engine.Point) bool {
 }
 
 func (d *pdfTableEditor) selectCell(row, col int) {
-	d.cell = engine.PDFTableCell{Row: row, Column: col, RowSpan: 1, ColumnSpan: 1}
+	d.cellSignal().Set(engine.PDFTableCell{Row: row, Column: col, RowSpan: 1, ColumnSpan: 1})
 	for _, cell := range d.value.Cells {
 		if row >= cell.Row && row < cell.Row+cell.RowSpan && col >= cell.Column && col < cell.Column+cell.ColumnSpan {
-			d.cell = cell
+			d.cellSignal().Set(cell)
 			break
 		}
 	}
-	d.selected = fmt.Sprintf("%d,%d", d.cell.Row, d.cell.Column)
-	if d.cell.Font == "" {
-		d.cell.Font = "Noto Sans SC"
+	d.selected = fmt.Sprintf("%d,%d", d.cellSignal().Peek().Row, d.cellSignal().Peek().Column)
+	if d.cellSignal().Peek().Font == "" {
+		ui.Field(d.cellSignal(), func(v *engine.PDFTableCell) *string { return &v.Font }).Set("Noto Sans SC")
 	}
-	if d.cell.Align == "" {
-		d.cell.Align = "left"
+	if d.cellSignal().Peek().Align == "" {
+		ui.Field(d.cellSignal(), func(v *engine.PDFTableCell) *string { return &v.Align }).Set("left")
 	}
-	if d.cell.Size == 0 {
-		d.cell.Size = 12
+	if d.cellSignal().Peek().Size == 0 {
+		ui.Field(d.cellSignal(), func(v *engine.PDFTableCell) *float64 { return &v.Size }).Set(12)
 	}
-	d.size = strconv.FormatFloat(d.cell.Size, 'f', -1, 64)
-	d.rowSpan = strconv.Itoa(d.cell.RowSpan)
-	d.colSpan = strconv.Itoa(d.cell.ColumnSpan)
+	d.sizeSignal().Set(strconv.FormatFloat(d.cellSignal().Peek().Size, 'f', -1, 64))
+	d.rowSpan = strconv.Itoa(d.cellSignal().Peek().RowSpan)
+	d.colSpan = strconv.Itoa(d.cellSignal().Peek().ColumnSpan)
 	d.dirty = false
 }
 
@@ -79,9 +92,9 @@ func (d *pdfTableEditor) applyCell() bool {
 	if !d.dirty {
 		return true
 	}
-	cell := d.cell
+	cell := d.cellSignal().Peek()
 	var err error
-	cell.Size, err = strconv.ParseFloat(strings.TrimSpace(d.size), 64)
+	cell.Size, err = strconv.ParseFloat(strings.TrimSpace(d.sizeSignal().Peek()), 64)
 	if err != nil || cell.Size < 1 || cell.Size > 96 {
 		d.err = i18n.T("ribbon.toolbar.fontSize")
 		return false
@@ -92,7 +105,15 @@ func (d *pdfTableEditor) applyCell() bool {
 		d.err = err.Error()
 		return false
 	}
-	d.cell, d.dirty, d.err = cell, false, ""
+	{
+		var nextCell engine.PDFTableCell
+		var nextDirty bool
+		var nextErr string
+		nextCell, nextDirty, nextErr = cell, false, ""
+		d.cellSignal().Set(nextCell)
+		d.dirty = nextDirty
+		d.err = nextErr
+	}
 	return true
 }
 
@@ -128,33 +149,21 @@ func (s *Shell) drawPDFTableEditor(c *ui.Context, v *pdfDocument, content *pdfCo
 						d.selectCell(r, j)
 					}
 				})
-				if bindField(c, &d.cell.Text, func(signal *ui.Signal[string]) *ui.TextAreaW {
-					// TODO(signals-field)
-					return ui.TextArea(c, signal).Rows(3).A11yLabel(i18n.T("word.insert.content"))
-				}).Changed() {
+				if ui.TextArea(c, ui.Field(d.cellSignal(), func(v *engine.PDFTableCell) *string { return &v.Text })).Rows(3).A11yLabel(i18n.T("word.insert.content")).Changed() {
 					d.dirty = true
 				}
 				ui.Row(c, func() {
-					if bindField(c, &d.cell.Font, func(signal *ui.Signal[string]) *ui.SelectW {
-						// TODO(signals-field)
-						return ui.Select(c, signal, ui.Opts("Noto Sans SC", "Helvetica", "Times-Roman", "Courier")).A11yLabel(i18n.T("ribbon.toolbar.font")).Layout(layout.Grow(1))
-					}).Changed() {
+					if ui.Select(c, ui.Field(d.cellSignal(), func(v *engine.PDFTableCell) *string { return &v.Font }), ui.Opts("Noto Sans SC", "Helvetica", "Times-Roman", "Courier")).A11yLabel(i18n.T("ribbon.toolbar.font")).Layout(layout.Grow(1)).Changed() {
 						d.dirty = true
 					}
-					if bindField(c, &d.size, func(signal *ui.Signal[string]) *ui.InputW {
-						// TODO(signals-field)
-						return ui.Input(c, signal).A11yLabel(i18n.T("ribbon.toolbar.fontSize")).Layout(layout.W(56))
-					}).Changed() {
+					if ui.Input(c, d.sizeSignal()).A11yLabel(i18n.T("ribbon.toolbar.fontSize")).Layout(layout.W(56)).Changed() {
 						d.dirty = true
 					}
-					if bindField(c, &d.cell.Align, func(signal *ui.Signal[string]) *ui.SelectW {
-						// TODO(signals-field)
-						return ui.Select(c, signal, []ui.Option{
-							{Value: "left", Label: i18n.T("ribbon.toolbar.alignLeft")},
-							{Value: "center", Label: i18n.T("ribbon.toolbar.center")},
-							{Value: "right", Label: i18n.T("ribbon.toolbar.alignRight")},
-						}).A11yLabel(i18n.T("ribbon.toolbar.align")).Layout(layout.Grow(1))
-					}).Changed() {
+					if ui.Select(c, ui.Field(d.cellSignal(), func(v *engine.PDFTableCell) *string { return &v.Align }), []ui.Option{
+						{Value: "left", Label: i18n.T("ribbon.toolbar.alignLeft")},
+						{Value: "center", Label: i18n.T("ribbon.toolbar.center")},
+						{Value: "right", Label: i18n.T("ribbon.toolbar.alignRight")},
+					}).A11yLabel(i18n.T("ribbon.toolbar.align")).Layout(layout.Grow(1)).Changed() {
 						d.dirty = true
 					}
 				}, layout.Gap(8))
@@ -198,8 +207,8 @@ func (s *Shell) drawPDFTableAxes(c *ui.Context, d *pdfTableEditor) {
 			index, size int
 			add, remove string
 		}{
-			{false, d.cell.Row, d.value.Rows, "ribbon.toolbar.insertAbove", "word.insert.deleteRows"},
-			{true, d.cell.Column, d.value.Columns, "ribbon.toolbar.insertLeft", "word.insert.deleteColumns"},
+			{false, d.cellSignal().Peek().Row, d.value.Rows, "ribbon.toolbar.insertAbove", "word.insert.deleteRows"},
+			{true, d.cellSignal().Peek().Column, d.value.Columns, "ribbon.toolbar.insertLeft", "word.insert.deleteColumns"},
 		} {
 			if ui.Button(c, i18n.T(axis.add)).Disabled(axis.size >= 50).Clicked() {
 				d.changeAxis(axis.column, axis.index, true)
@@ -219,5 +228,5 @@ func (d *pdfTableEditor) changeAxis(column bool, index int, insert bool) {
 		d.err = err.Error()
 		return
 	}
-	d.selectCell(min(d.cell.Row, d.value.Rows-1), min(d.cell.Column, d.value.Columns-1))
+	d.selectCell(min(d.cellSignal().Peek().Row, d.value.Rows-1), min(d.cellSignal().Peek().Column, d.value.Columns-1))
 }

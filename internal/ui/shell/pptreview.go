@@ -22,16 +22,30 @@ import (
 
 type pptReviewState struct {
 	commentOpen                               bool
-	proofLanguage, commentScope               string
+	commentScope                              string
 	showLanguage, advancedMarkup              bool
 	speech                                    pptSpeechState
 	comments, listComments, compare, sections bool
-	commentText, sectionName                  string
 	before                                    *pptx.Presentation
 	changes                                   []pptx.SlideChange
 	index                                     int
 	selected                                  int
 	beforeImage, afterImage                   image.Image
+	proofLanguageState                        *ui.Signal[string]
+	sectionNameState                          *ui.Signal[string]
+	commentTextState                          *ui.Signal[string]
+}
+
+func (d *pptReviewState) commentTextSignal() *ui.Signal[string] {
+	return formSignal(&d.commentTextState)
+}
+
+func (d *pptReviewState) sectionNameSignal() *ui.Signal[string] {
+	return formSignal(&d.sectionNameState)
+}
+
+func (d *pptReviewState) proofLanguageSignal() *ui.Signal[string] {
+	return formSignal(&d.proofLanguageState)
 }
 
 func (s *Shell) registerPPTReview(add func(command.Command)) {
@@ -47,17 +61,27 @@ func (s *Shell) registerPPTReview(add func(command.Command)) {
 	}
 	register("comment", i18n.T("ribbon.toolbar.newComment2"), func(v *pptDocument) {
 		v.viewMode = 0
-		v.review.comments, v.review.listComments, v.review.commentText = true, false, ""
+		v.review.comments = true
+		v.review.listComments = false
+		v.review.commentTextSignal().Set("")
 	})
 	register("comments", i18n.T("ribbon.toolbar.commentsList"), func(v *pptDocument) {
 		v.viewMode = 0
 		v.review.comments, v.review.listComments, v.review.advancedMarkup = true, true, false
 	})
 	register("section", i18n.T("ribbon.toolbar.section"), func(v *pptDocument) {
-		v.review.sections, v.review.sectionName, v.review.index = true, "", v.index
+		{
+			var nextSections bool
+			var nextSectionName string
+			var nextIndex int
+			nextSections, nextSectionName, nextIndex = true, "", v.index
+			v.review.sections = nextSections
+			v.review.sectionNameSignal().Set(nextSectionName)
+			v.review.index = nextIndex
+		}
 		for _, group := range v.p.Sections() {
 			if group.First == v.index {
-				v.review.sectionName = group.Name
+				v.review.sectionNameSignal().Set(group.Name)
 			}
 		}
 	})
@@ -146,17 +170,14 @@ func (s *Shell) drawPPTReview(c *ui.Context, v *pptDocument, tab *workspace.Doc)
 					label(c, i18n.T(key), 13, p.Ink2)
 				}
 				if !d.listComments {
-					bindField(c, &d.commentText, func(signal *ui.Signal[string]) *ui.TextAreaW {
-						// TODO(signals-field)
-						return ui.TextArea(c, signal).Placeholder(i18n.T("pdf.right.writeSomething")).A11yLabel(i18n.T("word.review.commentText")).Rows(3)
-					})
+					ui.TextArea(c, d.commentTextSignal()).Placeholder(i18n.T("pdf.right.writeSomething")).A11yLabel(i18n.T("word.review.commentText")).Rows(3).Changed()
 				}
 			}, layout.Pad(16), layout.Gap(10))
 		}, OnOK: func() bool {
 			if d.listComments {
 				return true
 			}
-			if err := v.current().AddComment(i18n.T("slides.review.editor"), d.commentText, 300, 300, time.Now()); err != nil {
+			if err := v.current().AddComment(i18n.T("slides.review.editor"), d.commentTextSignal().Peek(), 300, 300, time.Now()); err != nil {
 				widget.Toast(err.Error())
 				return false
 			}
@@ -170,14 +191,17 @@ func (s *Shell) drawPPTReview(c *ui.Context, v *pptDocument, tab *workspace.Doc)
 				for _, section := range v.p.Sections() {
 					button := fmt.Sprintf(i18n.T("slides.review.slide"), section.First+1, section.Name)
 					if ui.Button(c, button).Small().Clicked() {
-						d.index, d.sectionName = section.First, section.Name
+						{
+							var nextIndex int
+							var nextSectionName string
+							nextIndex, nextSectionName = section.First, section.Name
+							d.index = nextIndex
+							d.sectionNameSignal().Set(nextSectionName)
+						}
 					}
 				}
 				label(c, fmt.Sprintf(i18n.T("slides.review.startFromSlide"), d.index+1), 13, p.Ink2)
-				bindField(c, &d.sectionName, func(signal *ui.Signal[string]) *ui.InputW {
-					// TODO(signals-field)
-					return ui.Input(c, signal).Placeholder(i18n.T("slides.review.sectionName")).A11yLabel(i18n.T("slides.review.sectionName"))
-				})
+				ui.Input(c, d.sectionNameSignal()).Placeholder(i18n.T("slides.review.sectionName")).A11yLabel(i18n.T("slides.review.sectionName")).Changed()
 			}, layout.Pad(16), layout.Gap(8))
 		}, Alternate: i18n.T("slides.review.deleteSection"), OnAlternate: func() bool {
 			if v.p.RemoveSection(d.index) {
@@ -185,7 +209,7 @@ func (s *Shell) drawPPTReview(c *ui.Context, v *pptDocument, tab *workspace.Doc)
 			}
 			return true
 		}, OnOK: func() bool {
-			if err := v.p.SetSection(d.index, d.sectionName); err != nil {
+			if err := v.p.SetSection(d.index, d.sectionNameSignal().Peek()); err != nil {
 				widget.Toast(err.Error())
 				return false
 			}

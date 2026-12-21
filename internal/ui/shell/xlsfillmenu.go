@@ -15,17 +15,30 @@ import (
 )
 
 type xlsFillMenuDialog struct {
-	open, byRow            bool
 	action, sheet          string
 	value, position, other string
 	region                 sheet.Range
+	form                   *ui.Signal[xlsFillMenuDialogFormValues]
+}
+
+type xlsFillMenuDialogFormValues struct {
+	open  bool
+	byRow bool
+}
+
+func (d *xlsFillMenuDialog) openSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *xlsFillMenuDialogFormValues) *bool { return &v.open })
+}
+
+func (d *xlsFillMenuDialog) byRowSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *xlsFillMenuDialogFormValues) *bool { return &v.byRow })
 }
 
 func (x *xlsDocument) xlsFillMenu() []widget.MenuItem {
 	ws, v := x.current()
 	open := func(action, position string) func() {
 		return func() {
-			x.advanced.fillMenu = xlsFillMenuDialog{open: true, action: action, sheet: ws.Name(), region: v.Primary(), position: position}
+			x.advanced.fillMenu = xlsFillMenuDialog{action: action, sheet: ws.Name(), region: v.Primary(), position: position, form: ui.NewSignal(xlsFillMenuDialogFormValues{open: true})}
 			if action == "fillDate" {
 				x.advanced.fillMenu.value = time.Now().Format(time.DateOnly)
 			}
@@ -57,10 +70,10 @@ func (x *xlsDocument) xlsFillMenu() []widget.MenuItem {
 
 func (s *Shell) drawXLSFillMenuDialog(c *ui.Context, x *xlsDocument) {
 	d := &x.advanced.fillMenu
-	if !d.open {
+	if !d.openSignal().Get(c) {
 		return
 	}
-	xlsAdvancedModal(c, &d.open, i18n.T("sheet.dropdown."+d.action), 500, func() {
+	xlsAdvancedModal(c, d.openSignal(), i18n.T("sheet.dropdown."+d.action), 500, func() {
 		ui.Column(c, func() {
 			label(c, xlsAdvancedRange(d.region), 12, s.palette().Ink3)
 			switch d.action {
@@ -75,10 +88,7 @@ func (s *Shell) drawXLSFillMenuDialog(c *ui.Context, x *xlsDocument) {
 			case "fillDate":
 				s.xlsAdvancedField(c, i18n.T("sheet.dropdown.startDate"), &d.value, nil)
 				s.xlsAdvancedField(c, i18n.T("sheet.fill.stepValue"), &d.position, nil)
-				bindField(c, &d.byRow, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("slides.menus.rows"), signal)
-				})
+				ui.Checkbox(c, i18n.T("slides.menus.rows"), d.byRowSignal()).Changed()
 			case "fillAcrossSheets":
 				var options []ui.Option
 				for _, name := range x.sheetNames() {
@@ -109,7 +119,7 @@ func (s *Shell) drawXLSFillMenuDialog(c *ui.Context, x *xlsDocument) {
 			if err != nil {
 				return i18n.Error("sheet.fill.enterAValidStepValue")
 			}
-			ops = append(ops, sheet.FillDates{Sheet: d.sheet, Range: d.region, Start: d.value, Step: step, ByRow: d.byRow})
+			ops = append(ops, sheet.FillDates{Sheet: d.sheet, Range: d.region, Start: d.value, Step: step, ByRow: d.byRowSignal().Peek()})
 		case "fillAcrossSheets":
 			ops = append(ops, sheet.FillAcrossSheets{Sheet: d.sheet, Target: d.other, Range: d.region})
 		}

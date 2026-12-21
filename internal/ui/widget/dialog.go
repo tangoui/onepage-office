@@ -46,13 +46,11 @@ func ModalOpen(c *ui.Context) bool {
 }
 
 // Modal wraps the Tango dialog so document canvases can gate raw pointer events.
-func Modal(c *ui.Context, open *bool, title string) (*ui.ModalW, func()) {
-	if *open {
+func Modal(c *ui.Context, open *ui.Signal[bool], title string) *ui.ModalW {
+	if open.Get(c) {
 		windowFor(c).modal.current = true
 	}
-	// TODO(signals-field)
-	signal, writeBack := FieldSignal(c, "modal:"+title, open)
-	return ui.Modal(c, signal, title), writeBack
+	return ui.Modal(c, open, title)
 }
 
 // ModalMask creates a full-screen overlay and traps focus in it.
@@ -69,9 +67,17 @@ func Dialog(c *ui.Context, spec *DialogSpec, open *bool) {
 }
 
 func DialogWithTab(c *ui.Context, spec *DialogSpec, open *bool, initialTab int) {
+	dialogWithOpen(c, spec, weak.Make(open), *open, func() { *open = false }, initialTab)
+}
+
+// DialogSignal uses the same open signal as the application.
+func DialogSignal(c *ui.Context, spec *DialogSpec, open *ui.Signal[bool]) {
+	dialogWithOpen(c, spec, weak.Make(open), open.Get(c), func() { open.Set(false) }, 0)
+}
+
+func dialogWithOpen(c *ui.Context, spec *DialogSpec, key any, open bool, close func(), initialTab int) {
 	states := windowFor(c).dialogs
-	key := weak.Make(open)
-	if !*open {
+	if !open {
 		delete(states, key)
 		return
 	}
@@ -83,7 +89,7 @@ func DialogWithTab(c *ui.Context, spec *DialogSpec, open *bool, initialTab int) 
 	pop := popupState(c)
 	p := pop.palette
 	closeDialog := func() {
-		*open = false
+		close()
 		delete(states, key)
 		Changed(c)
 	}

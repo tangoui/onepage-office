@@ -29,17 +29,41 @@ import (
 type recordDesktop func(context.Context, screencap.Options, func(screencap.Frame) error) error
 
 type pptScreenCapture struct {
-	open, cursor, exclude, denied bool
-	discarded                     bool
-	displays                      []screen.Display
-	display, err                  string
-	target                        *pptx.Slide
-	cancel, stop                  context.CancelFunc
-	closeControls                 func()
-	countdown                     time.Time
-	minimizing                    chan struct{}
-	away, wasMinimized            bool
-	recording, saving             bool
+	denied             bool
+	discarded          bool
+	displays           []screen.Display
+	err                string
+	target             *pptx.Slide
+	cancel, stop       context.CancelFunc
+	closeControls      func()
+	countdown          time.Time
+	minimizing         chan struct{}
+	away, wasMinimized bool
+	recording, saving  bool
+	form               *ui.Signal[pptScreenCaptureFormValues]
+}
+
+type pptScreenCaptureFormValues struct {
+	open    bool
+	display string
+	cursor  bool
+	exclude bool
+}
+
+func (d *pptScreenCapture) openSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *pptScreenCaptureFormValues) *bool { return &v.open })
+}
+
+func (d *pptScreenCapture) displaySignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *pptScreenCaptureFormValues) *string { return &v.display })
+}
+
+func (d *pptScreenCapture) cursorSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *pptScreenCaptureFormValues) *bool { return &v.cursor })
+}
+
+func (d *pptScreenCapture) excludeSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *pptScreenCaptureFormValues) *bool { return &v.exclude })
 }
 
 func (s *Shell) bindPPTScreen(app *tango.App, surface *tango.Surface) {
@@ -73,9 +97,15 @@ func (s *Shell) registerPPTScreenCapture(add func(command.Command)) {
 		Run: func(string) {
 			v := s.activePPT()
 			d := &v.screenCapture
-			*d = pptScreenCapture{open: true, exclude: true}
+			*d = pptScreenCapture{form: ui.NewSignal(pptScreenCaptureFormValues{open: true, exclude: true})}
 			if displays, err := s.desktop.displays(); err == nil && len(displays) > 0 {
-				d.displays, d.display = displays, displays[0].ID
+				{
+					var nextDisplays []screen.Display
+					var nextDisplay string
+					nextDisplays, nextDisplay = displays, displays[0].ID
+					d.displays = nextDisplays
+					d.displaySignal().Set(nextDisplay)
+				}
 			} else {
 				d.err = i18n.T("capture.sourceError")
 			}
@@ -84,11 +114,11 @@ func (s *Shell) registerPPTScreenCapture(add func(command.Command)) {
 
 func (s *Shell) drawPPTScreenCapture(c *ui.Context, tab *workspace.Doc, v *pptDocument) {
 	d := &v.screenCapture
-	if !d.open {
+	if !d.openSignal().Get(c) {
 		return
 	}
 	busy := d.cancel != nil
-	modalControl, writeOpen := widget.Modal(c, &d.open, i18n.T("m6d.screenRecord"))
+	modalControl := widget.Modal(c, d.openSignal(), i18n.T("m6d.screenRecord"))
 	modalControl.Centered().Width(465).NoFooter().
 		MaskClosable(false).Keyboard(!busy).Closable(!busy).Body(func() {
 		ui.Column(c, func() {
@@ -107,19 +137,10 @@ func (s *Shell) drawPPTScreenCapture(c *ui.Context, tab *workspace.Doc, v *pptDo
 				label(c, i18n.T("m6d.screenRecordStarting"), 13, s.palette().Ink)
 			default:
 				if len(d.displays) > 0 {
-					bindField(c, &d.display, func(signal *ui.Signal[string]) *ui.SelectW {
-						// TODO(signals-field)
-						return ui.Select(c, signal, displayOptions(d.displays)).Width(365).A11yLabel(i18n.T("capture.display"))
-					})
+					ui.Select(c, d.displaySignal(), displayOptions(d.displays)).Width(365).A11yLabel(i18n.T("capture.display")).Changed()
 				}
-				bindField(c, &d.cursor, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("capture.includeCursor"), signal)
-				})
-				bindField(c, &d.exclude, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("capture.excludeOffice"), signal).Disabled(runtime.GOOS == "linux")
-				})
+				ui.Checkbox(c, i18n.T("capture.includeCursor"), d.cursorSignal()).Changed()
+				ui.Checkbox(c, i18n.T("capture.excludeOffice"), d.excludeSignal()).Disabled(runtime.GOOS == "linux").Changed()
 				if runtime.GOOS == "linux" {
 					ui.Paragraph(c, i18n.T("capture.minimizeRecording")).Size(13)
 				}
@@ -144,7 +165,6 @@ func (s *Shell) drawPPTScreenCapture(c *ui.Context, tab *workspace.Doc, v *pptDo
 			}
 		}, layout.Gap(10))
 	})
-	writeOpen()
 }
 
 func recordWithWindowExclusion(ctx context.Context, record recordDesktop, opts screencap.Options,
@@ -172,8 +192,8 @@ func (s *Shell) startPPTScreen(tab *workspace.Doc, v *pptDocument) {
 	d.err, d.denied = "", false
 	w.activeCapture = d
 	d.closeControls = func() { w.activeCapture = nil }
-	opts := screencap.Options{DisplayID: d.display, IncludeCursor: d.cursor,
-		ExcludeOwnWindows: d.exclude, MaxFPS: pptmedia.ScreenFPS}
+	opts := screencap.Options{DisplayID: d.displaySignal().Peek(), IncludeCursor: d.cursorSignal().Peek(),
+		ExcludeOwnWindows: d.excludeSignal().Peek(), MaxFPS: pptmedia.ScreenFPS}
 	post, authorize, record := s.pdf.post, s.desktop.authorize, w.recordDesktop
 	settings := s.st.Settings()
 	shortcut, limit := settings.ScreenStopShortcut(), settings.ScreenRecordingLimit()
@@ -346,7 +366,7 @@ func (s *Shell) finishPPTScreen(tab *workspace.Doc, v *pptDocument, video []byte
 	d := &v.screenCapture
 	slide := d.target
 	discarded := d.discarded
-	options := pptScreenCapture{open: true, displays: d.displays, display: d.display, exclude: d.exclude, cursor: d.cursor}
+	options := pptScreenCapture{displays: d.displays, form: ui.NewSignal(pptScreenCaptureFormValues{open: true, display: d.displaySignal().Peek(), exclude: d.excludeSignal().Peek(), cursor: d.cursorSignal().Peek()})}
 	d.close()
 	switch {
 	case discarded, errors.Is(err, context.Canceled):

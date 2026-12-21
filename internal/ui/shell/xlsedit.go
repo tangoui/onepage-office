@@ -527,10 +527,14 @@ func paintXLSReferences(l *paint.List, x *xlsDocument, g sheetview.Grid, name st
 }
 
 type xlsFunctions struct {
-	open     bool
-	category string
-	selected string
-	query    string
+	open       bool
+	category   string
+	selected   string
+	queryState *ui.Signal[string]
+}
+
+func (d *xlsFunctions) querySignal() *ui.Signal[string] {
+	return formSignal(&d.queryState)
 }
 
 func (x *xlsDocument) openFunctions(name string) {
@@ -555,12 +559,9 @@ func (s *Shell) drawXLSFunctions(c *ui.Context, x *xlsDocument) {
 			ui.Column(c, func() {
 				ui.Row(c, func() {
 					label(c, i18n.T("sheet.edit.searchForAFunction"), 12.5, p.Ink2).Layout(layout.W(85))
-					if bindField(c, &f.query, func(signal *ui.Signal[string]) *ui.InputW {
-						// TODO(signals-field)
-						return ui.Input(c, signal).A11yLabel(i18n.T("sheet.edit.searchForAFunction")).Placeholder(i18n.T("sheet.edit.enterAFunctionNameOrWhatItDoes")).
-							Layout(layout.Grow(1), layout.MinW(0))
-					}).Changed() {
-						query := strings.TrimSpace(f.query)
+					if ui.Input(c, f.querySignal()).A11yLabel(i18n.T("sheet.edit.searchForAFunction")).Placeholder(i18n.T("sheet.edit.enterAFunctionNameOrWhatItDoes")).
+						Layout(layout.Grow(1), layout.MinW(0)).Changed() {
+						query := strings.TrimSpace(f.querySignal().Peek())
 						for _, fn := range xlsFunctionsList {
 							if strings.HasPrefix(fn.Name, strings.ToUpper(query)) || strings.Contains(fn.Desc, query) {
 								f.category, f.selected = i18n.T("home.all"), fn.Name

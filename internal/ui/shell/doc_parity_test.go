@@ -72,10 +72,10 @@ func TestWordParityRibbonCommands(t *testing.T) {
 
 	click(t, d, a11y.RoleTab, i18n.T("ribbon.tab.references"))
 	click(t, d, a11y.RoleButton, i18n.T("m6d.mailMerge"))
-	if !v.merge.open {
+	if !v.merge.openSignal().Peek() {
 		t.Fatal("Mail merge did not open")
 	}
-	v.merge.open = false
+	v.merge.openSignal().Set(false)
 	s.changed()
 	d.Settle()
 

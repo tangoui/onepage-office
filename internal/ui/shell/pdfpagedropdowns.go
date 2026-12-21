@@ -148,8 +148,13 @@ func (s *Shell) pdfSmartLayoutMenu(c *ui.Context) []widget.MenuItem {
 }
 
 type pdfCatalogDialog struct {
-	open                  bool
-	operation, key, title string
+	open           bool
+	operation, key string
+	titleState     *ui.Signal[string]
+}
+
+func (d *pdfCatalogDialog) titleSignal() *ui.Signal[string] {
+	return formSignal(&d.titleState)
 }
 
 func (s *Shell) pdfCatalogMenu(v *pdfDocument) []widget.MenuItem {
@@ -160,7 +165,7 @@ func (s *Shell) pdfCatalogMenu(v *pdfDocument) []widget.MenuItem {
 		{"delete", "pdf.dropdown.deleteCatalog", "trash"},
 	} {
 		items = append(items, widget.MenuItem{Label: i18n.T(entry.key), Icon: entry.icon, Run: func() {
-			v.catalog = pdfCatalogDialog{open: true, operation: entry.op, key: entry.key, title: i18n.T("ribbon.toolbar.tableOfContents")}
+			v.catalog = pdfCatalogDialog{open: true, operation: entry.op, key: entry.key, titleState: ui.NewSignal[string](i18n.T("ribbon.toolbar.tableOfContents"))}
 		}})
 	}
 	return items
@@ -180,16 +185,13 @@ func (s *Shell) drawPDFCatalogDialog(c *ui.Context, v *pdfDocument) {
 					ui.Paragraph(c, i18n.T("pdf.dropdown.deleteCatalogQuestion"))
 				} else {
 					key := i18n.T("ribbon.toolbar.tableOfContents")
-					bindField(c, &d.title, func(signal *ui.Signal[string]) *ui.InputW {
-						// TODO(signals-field)
-						return ui.Input(c, signal).A11yLabel(key).Placeholder(key).Layout(layout.Self(layout.AlignStretch))
-					})
+					ui.Input(c, d.titleSignal()).A11yLabel(key).Placeholder(key).Layout(layout.Self(layout.AlignStretch)).Changed()
 				}
 			}, layout.Pad(16))
 		},
 		OnOK: func() bool {
 			ok := s.runPDFRewrite(v, title, false, func(ctx context.Context, doc engine.Doc) ([]byte, error) {
-				return engine.WritePDFCatalog(ctx, doc, d.operation, d.title, i18n.T("pdf.pages.page"))
+				return engine.WritePDFCatalog(ctx, doc, d.operation, d.titleSignal().Peek(), i18n.T("pdf.pages.page"))
 			})
 			if ok && d.operation != "delete" {
 				v.Jump(0, 0, false)

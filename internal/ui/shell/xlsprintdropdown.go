@@ -13,17 +13,21 @@ import (
 )
 
 type xlsCustomPrintDialog struct {
-	open        bool
 	title, name string
 	margins     [4]string
 	scale       string
+	openState   *ui.Signal[bool]
+}
+
+func (d *xlsCustomPrintDialog) openSignal() *ui.Signal[bool] {
+	return formSignal(&d.openState)
 }
 
 func (x *xlsDocument) openXLSCustomPrint(title string) {
 	ws, _ := x.current()
 	settings := ws.PrintSettings()
 	m := settings.Margins
-	d := xlsCustomPrintDialog{open: true, title: title, name: ws.Name(), scale: strconv.Itoa(max(100, settings.Scale))}
+	d := xlsCustomPrintDialog{title: title, name: ws.Name(), scale: strconv.Itoa(max(100, settings.Scale)), openState: ui.NewSignal[bool](true)}
 	if settings.Scale >= 10 {
 		d.scale = strconv.Itoa(settings.Scale)
 	}
@@ -35,12 +39,12 @@ func (x *xlsDocument) openXLSCustomPrint(title string) {
 
 func (s *Shell) drawXLSCustomPrint(c *ui.Context, x *xlsDocument) {
 	d := &x.advanced.customPrint
-	if !d.open {
+	if !d.openSignal().Get(c) {
 		return
 	}
 	margins := d.title == "sheet.dropdown.customMargins" || d.title == "word.view.pageSetup"
 	scale := d.title == "sheet.dropdown.customPrintScale" || d.title == "word.view.pageSetup"
-	xlsAdvancedModal(c, &d.open, i18n.T(d.title), 470, func() {
+	xlsAdvancedModal(c, d.openSignal(), i18n.T(d.title), 470, func() {
 		ui.Column(c, func() {
 			if margins {
 				label(c, i18n.T("sheet.dropdown.marginInches"), 13, s.palette().Ink2)

@@ -153,12 +153,9 @@ func (s *Shell) drawAIDraft(c *ui.Context, chat *aiConversation) {
 			} else if draft.operation == ai.Formula {
 				key = "ai.xlsFormulaInstruction"
 			}
-			bindField(c, &draft.instruction, func(signal *ui.Signal[string]) *ui.TextAreaW {
-				// TODO(signals-field)
-				return ui.TextArea(c, signal).Rows(3).A11yLabel(i18n.T(key)).
-					Placeholder(i18n.T(key)).Layout(layout.MinW(0))
-			}).Changed()
-			if ui.Button(c, i18n.T("ai.preview")).Disabled(strings.TrimSpace(draft.instruction) == "").Clicked() {
+			ui.TextArea(c, draft.instructionSignal()).Rows(3).A11yLabel(i18n.T(key)).
+				Placeholder(i18n.T(key)).Layout(layout.MinW(0)).Changed()
+			if ui.Button(c, i18n.T("ai.preview")).Disabled(strings.TrimSpace(draft.instructionSignal().Peek()) == "").Clicked() {
 				s.prepareAIDraft(chat)
 				widget.Changed(c)
 			}
@@ -187,10 +184,7 @@ func (s *Shell) drawAIDraft(c *ui.Context, chat *aiConversation) {
 			}
 			if !ai.IsLocal(draft.provider.Endpoint) && !slices.Contains(s.st.Settings().AI.TrustedIDs, draft.provider.ID) {
 				ui.Text(c, i18n.T("ai.firstSend", "host", target.Hostname())).Size(12).Color(p.Warn).Layout(layout.MinW(0))
-				bindField(c, &draft.trust, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("ai.trustService"), signal)
-				}).Changed()
+				ui.Checkbox(c, i18n.T("ai.trustService"), draft.trustSignal()).Changed()
 			}
 		}
 		if draft.errorKey != "" {

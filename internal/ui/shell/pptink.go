@@ -22,8 +22,12 @@ type pptShowInk struct {
 }
 
 type pptInkReview struct {
-	open  bool
-	pages map[*pptx.Slide][]pptx.InkStroke
+	pages     map[*pptx.Slide][]pptx.InkStroke
+	openState *ui.Signal[bool]
+}
+
+func (d *pptInkReview) openSignal() *ui.Signal[bool] {
+	return formSignal(&d.openState)
 }
 
 func (s *Shell) drawPPTInkTools(c *ui.Context, show *pptShowState) {
@@ -152,7 +156,7 @@ func (s *Shell) reviewPPTInk(v *pptDocument, show *pptShowState) {
 	if len(show.ink.pages) == 0 {
 		return
 	}
-	v.ink = pptInkReview{open: true, pages: show.ink.pages}
+	v.ink = pptInkReview{pages: show.ink.pages, openState: ui.NewSignal[bool](true)}
 	if s.pdf.post != nil {
 		s.pdf.post(func() {})
 	}
@@ -160,15 +164,14 @@ func (s *Shell) reviewPPTInk(v *pptDocument, show *pptShowState) {
 
 func (s *Shell) drawPPTInkReview(c *ui.Context, tab *workspace.Doc, v *pptDocument) {
 	d := &v.ink
-	if !d.open {
+	if !d.openSignal().Get(c) {
 		return
 	}
-	modalControl, writeOpen := widget.Modal(c, &d.open, i18n.T("m6d.keepInk"))
+	modalControl := widget.Modal(c, d.openSignal(), i18n.T("m6d.keepInk"))
 	modal := modalControl.Width(400).Centered().MaskClosable(false).
 		OkText(i18n.T("m6d.keepInkButton")).CancelText(i18n.T("m6d.discardInk")).Body(func() {
 		label(c, i18n.T("m6d.keepInkPrompt"), 13, s.palette().Ink2)
 	})
-	writeOpen()
 	if modal.Ok() {
 		for slide, ink := range d.pages {
 			if !slices.Contains(v.p.Slides, slide) {
@@ -182,10 +185,10 @@ func (s *Shell) drawPPTInkReview(c *ui.Context, tab *workspace.Doc, v *pptDocume
 				v.versions[slide]++
 			}
 		}
-		d.open = false
+		d.openSignal().Set(false)
 		widget.Changed(c)
 	}
-	if !d.open {
+	if !d.openSignal().Peek() {
 		d.pages = nil
 	}
 }

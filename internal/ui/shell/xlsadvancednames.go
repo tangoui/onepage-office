@@ -13,10 +13,14 @@ import (
 )
 
 type xlsNameEditor struct {
-	open     bool
-	deleting bool
-	before   *sheet.DefinedName
-	value    sheet.DefinedName
+	deleting  bool
+	before    *sheet.DefinedName
+	value     sheet.DefinedName
+	openState *ui.Signal[bool]
+}
+
+func (d *xlsNameEditor) openSignal() *ui.Signal[bool] {
+	return formSignal(&d.openState)
 }
 
 func (x *xlsDocument) openXLSDefinedName() {
@@ -25,12 +29,12 @@ func (x *xlsDocument) openXLSDefinedName() {
 	start.Sheet, start.AbsCol, start.AbsRow = ws.Name(), true, true
 	end.Sheet, end.AbsCol, end.AbsRow = "", true, true
 	ref := sheet.FormatRef(start) + ":" + sheet.FormatRef(end)
-	x.advanced.names = xlsNameEditor{open: true, value: sheet.DefinedName{Ref: ref, Scope: "Workbook"}}
+	x.advanced.names = xlsNameEditor{value: sheet.DefinedName{Ref: ref, Scope: "Workbook"}, openState: ui.NewSignal[bool](true)}
 }
 
 func (s *Shell) drawXLSAdvancedNames(c *ui.Context, x *xlsDocument) {
 	d := &x.advanced.names
-	if x.namesOpen && !d.open && !d.deleting {
+	if x.namesOpen && !d.openSignal().Peek() && !d.deleting {
 		widget.Dialog(c, &widget.DialogSpec{
 			Title: i18n.T("ribbon.toolbar.nameManager"), Width: 600, Centered: true, NoCancel: true, OK: i18n.T("shell.commands.close"),
 			Body: func(c *ui.Context, _ int) {
@@ -52,7 +56,7 @@ func (s *Shell) drawXLSAdvancedNames(c *ui.Context, x *xlsDocument) {
 										label(c, item.Ref, 12, s.palette().Ink2).Ellipsis().Layout(layout.Grow(1), layout.MinW(0))
 										label(c, xlsNameScope(item.Scope), 12, s.palette().Ink3).Ellipsis().Layout(layout.W(80))
 										if s.xlsDialogButton(c, i18n.T("word.review.edit"), false, false) {
-											*d = xlsNameEditor{open: true, before: &item, value: item}
+											*d = xlsNameEditor{before: &item, value: item, openState: ui.NewSignal[bool](true)}
 										}
 										if s.xlsDialogButton(c, i18n.T("ribbon.toolbar.delete"), false, false) {
 											*d = xlsNameEditor{deleting: true, before: &item}
@@ -66,12 +70,12 @@ func (s *Shell) drawXLSAdvancedNames(c *ui.Context, x *xlsDocument) {
 			},
 		}, &x.namesOpen)
 	}
-	if d.open {
+	if d.openSignal().Peek() {
 		title := i18n.T("sheet.advancednames.newName2")
 		if d.before != nil {
 			title = i18n.T("sheet.advancednames.editName")
 		}
-		xlsAdvancedModal(c, &d.open, title, 440, func() {
+		xlsAdvancedModal(c, d.openSignal(), title, 440, func() {
 			ui.Column(c, func() {
 				s.xlsAdvancedField(c, i18n.T("shell.properties.name"), &d.value.Name, nil)
 				s.xlsAdvancedField(c, i18n.T("sheet.advancednames.refersTo"), &d.value.Ref, nil)

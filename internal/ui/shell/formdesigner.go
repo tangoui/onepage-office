@@ -32,11 +32,15 @@ type formDesignField struct {
 }
 
 type formDesigner struct {
-	open   bool
-	title  string
-	fields []formDesignField
-	serial int
-	page   int
+	open       bool
+	fields     []formDesignField
+	serial     int
+	page       int
+	titleState *ui.Signal[string]
+}
+
+func (d *formDesigner) titleSignal() *ui.Signal[string] {
+	return formSignal(&d.titleState)
 }
 
 func formFieldKind(k ops.FormFieldType) string {
@@ -52,8 +56,8 @@ func formFieldKind(k ops.FormFieldType) string {
 
 func (s *Shell) openFormDesigner() {
 	f := &s.formDesigner
-	if f.title == "" && f.serial == 0 {
-		f.title = i18n.T("addons.untitledForm")
+	if f.titleSignal().Peek() == "" && f.serial == 0 {
+		f.titleSignal().Set(i18n.T("addons.untitledForm"))
 		f.add(ops.FormText)
 	}
 	f.open = true
@@ -121,7 +125,7 @@ func writeDesignedForm(ctx context.Context, out io.Writer, v formDesigner) error
 	var pages []wordPrintFrame
 	for page := range slices.Chunk(fields, fieldsPerFormPage) {
 		frame := wordPrintFrame{size: size}
-		paintFormPage(&frame.list, geom.R(0, 0, size.W, size.H), v.title, page, false)
+		paintFormPage(&frame.list, geom.R(0, 0, size.W, size.H), v.titleSignal().Peek(), page, false)
 		pages = append(pages, frame)
 	}
 	base, err := buildWordPrintPDF(ctx, pages, false)
@@ -144,10 +148,7 @@ func (s *Shell) drawFormDesigner(c *ui.Context) {
 				ui.Column(c, func() {
 					name := i18n.T("addons.formTitle")
 					label(c, name, 13, p.Ink2)
-					bindField(c, &v.title, func(signal *ui.Signal[string]) *ui.InputW {
-						// TODO(signals-field)
-						return ui.Input(c, signal).A11yLabel(name)
-					})
+					ui.Input(c, v.titleSignal()).A11yLabel(name).Changed()
 					ui.Row(c, func() {
 						for _, kind := range []ops.FormFieldType{ops.FormText, ops.FormMultiline, ops.FormCheckbox} {
 							ui.Key(c, kind, func() {
@@ -217,7 +218,7 @@ func (s *Shell) drawFormPreview(c *ui.Context, v *formDesigner) {
 			fields = fields[start:min(start+fieldsPerFormPage, len(fields))]
 			const width = 338
 			ui.Div(c, layout.Size(width, width*formPageHeight/formPageWidth), layout.Shrink(0)).
-				Paint(func(l *paint.List, r geom.Rect) { paintFormPage(l, r, v.title, fields, true) }).Shadow(paperShadow())
+				Paint(func(l *paint.List, r geom.Rect) { paintFormPage(l, r, v.titleSignal().Peek(), fields, true) }).Shadow(paperShadow())
 		}, layout.Grow(1), layout.AlignItems(layout.AlignCenter), layout.MinH(0), layout.PadVH(4, 8))
 	}, layout.Grow(1), layout.MinW(0), layout.Stretch(), layout.Pad(12), layout.Gap(8)).Bg(p.Desk)
 }
@@ -226,11 +227,11 @@ func (s *Shell) exportDesignedForm(v formDesigner) {
 	if s.diagramOutput == nil {
 		return
 	}
-	if strings.TrimSpace(v.title) == "" || slices.ContainsFunc(v.fields, func(f formDesignField) bool { return strings.TrimSpace(f.label) == "" }) {
+	if strings.TrimSpace(v.titleSignal().Peek()) == "" || slices.ContainsFunc(v.fields, func(f formDesignField) bool { return strings.TrimSpace(f.label) == "" }) {
 		widget.Toast(i18n.T("addons.requiredFormLabels"))
 		return
 	}
-	path, err := s.diagramOutput(i18n.T("shell.filemenu.exportAsPdf"), v.title+".pdf", ".pdf")
+	path, err := s.diagramOutput(i18n.T("shell.filemenu.exportAsPdf"), v.titleSignal().Peek()+".pdf", ".pdf")
 	if err != nil {
 		s.pdfDialogError(err)
 		return

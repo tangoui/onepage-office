@@ -24,19 +24,47 @@ import (
 const pptMasterMode = 4
 
 type pptMasterEditor struct {
-	master *pptx.Master
-	page   *pptx.Layout
-	open   bool
-	action string
-	name   string
-	bg     string
+	master     *pptx.Master
+	page       *pptx.Layout
+	action     string
+	bg         string
+	values     [4]string
+	major      string
+	minor      string
+	rgb        string
+	fieldForm  *ui.Signal[pptMasterEditorFieldFormValues]
+	dialogForm *ui.Signal[pptMasterEditorDialogFormValues]
+}
+
+type pptMasterEditorDialogFormValues struct {
+	open bool
+	name string
+}
+
+type pptMasterEditorFieldFormValues struct {
 	field  string
-	values [4]string
-	major  string
-	minor  string
-	color  string
-	rgb    string
 	phType string
+	color  string
+}
+
+func (d *pptMasterEditor) openSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.dialogForm), func(v *pptMasterEditorDialogFormValues) *bool { return &v.open })
+}
+
+func (d *pptMasterEditor) nameSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.dialogForm), func(v *pptMasterEditorDialogFormValues) *string { return &v.name })
+}
+
+func (d *pptMasterEditor) fieldSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.fieldForm), func(v *pptMasterEditorFieldFormValues) *string { return &v.field })
+}
+
+func (d *pptMasterEditor) phTypeSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.fieldForm), func(v *pptMasterEditorFieldFormValues) *string { return &v.phType })
+}
+
+func (d *pptMasterEditor) colorSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.fieldForm), func(v *pptMasterEditorFieldFormValues) *string { return &v.color })
 }
 
 var masterColorKeys = []string{
@@ -60,7 +88,7 @@ func (v *pptDocument) openMaster() {
 }
 
 func (d *pptMasterEditor) selectPage(m *pptx.Master, l *pptx.Layout) {
-	*d = pptMasterEditor{master: m, page: l, color: masterColorKeys[0], phType: "body"}
+	*d = pptMasterEditor{master: m, page: l, fieldForm: ui.NewSignal(pptMasterEditorFieldFormValues{color: masterColorKeys[0], phType: "body"})}
 	d.load()
 }
 
@@ -79,7 +107,7 @@ func (d *pptMasterEditor) load() {
 	}
 	if t := d.master.Theme; t != nil {
 		d.major, d.minor = t.MajorFont, t.MinorFont
-		d.rgb = masterRGB(t, d.color)
+		d.rgb = masterRGB(t, d.colorSignal().Peek())
 	}
 }
 
@@ -137,7 +165,7 @@ func (s *Shell) drawPPTMaster(c *ui.Context, tab *workspace.Doc, v *pptDocument)
 			}, layout.Grow(1), layout.MinH(0)).Bg(p.Desk)
 		}, layout.Grow(1), layout.MinW(0), layout.MinH(0))
 	}, layout.Grow(1), layout.MinH(0)).Bg(p.Panel)
-	if d.open {
+	if d.openSignal().Peek() {
 		s.drawMasterDialog(c, tab, v)
 	}
 }
@@ -187,10 +215,16 @@ func (d *pptMasterEditor) part() string {
 
 func (s *Shell) pptMasterAction(c *ui.Context, d *pptMasterEditor, action, title string, disabled bool) {
 	if ui.Button(c, title).Disabled(disabled).Clicked() {
-		d.action, d.open = action, true
-		d.name = ""
+		{
+			var nextAction string
+			var nextOpen bool
+			nextAction, nextOpen = action, true
+			d.action = nextAction
+			d.openSignal().Set(nextOpen)
+		}
+		d.nameSignal().Set("")
 		if d.page != nil && action == "rename" {
-			d.name = pptLayoutName(d.page)
+			d.nameSignal().Set(pptLayoutName(d.page))
 		}
 		widget.Changed(c)
 	}
@@ -209,7 +243,7 @@ func (s *Shell) drawMasterDialog(c *ui.Context, tab *workspace.Doc, v *pptDocume
 	d := &v.master
 	title := map[string]string{"new": i18n.T("m6d.newLayout"), "copy": i18n.T("ribbon.toolbar.copy"),
 		"rename": i18n.T("m6d.renameLayout"), "delete": i18n.T("ribbon.toolbar.delete")}[d.action]
-	modalControl, writeOpen := widget.Modal(c, &d.open, title)
+	modalControl := widget.Modal(c, d.openSignal(), title)
 	uiDialog := modalControl.Centered().Width(420).OkText(i18n.T("sheet.advanced.ok")).
 		CancelText(i18n.T("pdf.print.cancel")).Body(func() {
 		if d.action == "delete" {
@@ -218,12 +252,8 @@ func (s *Shell) drawMasterDialog(c *ui.Context, tab *workspace.Doc, v *pptDocume
 		}
 		name := i18n.T("m6d.layoutName")
 		label(c, name, 13, s.palette().Ink2)
-		bindField(c, &d.name, func(signal *ui.Signal[string]) *ui.InputW {
-			// TODO(signals-field)
-			return ui.Input(c, signal).A11yLabel(name)
-		})
+		ui.Input(c, d.nameSignal()).A11yLabel(name).Changed()
 	})
-	writeOpen()
 	if !uiDialog.Ok() {
 		return
 	}
@@ -235,12 +265,12 @@ func (s *Shell) drawMasterDialog(c *ui.Context, tab *workspace.Doc, v *pptDocume
 			source = d.page
 		}
 		var l *pptx.Layout
-		l, err = v.p.CreateLayout(d.master, source, strings.TrimSpace(d.name))
+		l, err = v.p.CreateLayout(d.master, source, strings.TrimSpace(d.nameSignal().Peek()))
 		if err == nil {
 			d.selectPage(d.master, l)
 		}
 	case "rename":
-		err = v.p.EditLayout(d.page, strings.TrimSpace(d.name), d.page.Background, d.page.Shapes)
+		err = v.p.EditLayout(d.page, strings.TrimSpace(d.nameSignal().Peek()), d.page.Background, d.page.Shapes)
 	case "delete":
 		err = v.p.DeleteLayout(d.page)
 		if err == nil {
@@ -248,7 +278,7 @@ func (s *Shell) drawMasterDialog(c *ui.Context, tab *workspace.Doc, v *pptDocume
 		}
 	}
 	if s.reportMasterEdit(err) {
-		d.open = false
+		d.openSignal().Set(false)
 		v.masterChanged(tab)
 	}
 	widget.Changed(c)
@@ -322,22 +352,19 @@ func (s *Shell) drawMasterProperties(c *ui.Context, tab *workspace.Doc, v *pptDo
 				name = fmt.Sprintf(i18n.T("m6d.placeholderNumber"), len(options)+1)
 			}
 			options = append(options, ui.Option{Value: value, Label: name})
-			if value == d.field {
+			if value == d.fieldSignal().Peek() {
 				index = i
 			}
 		}
 	}
 	if len(options) > 0 {
 		if index < 0 {
-			d.field = options[0].Value
-			index, _ = strconv.Atoi(d.field)
+			d.fieldSignal().Set(options[0].Value)
+			index, _ = strconv.Atoi(d.fieldSignal().Peek())
 			d.loadPosition(shapes[index].(*pptx.SpShape), v.p)
 		}
-		if bindField(c, &d.field, func(signal *ui.Signal[string]) *ui.SelectW {
-			// TODO(signals-field)
-			return ui.Select(c, signal, options).A11yLabel(i18n.T("m6d.placeholder"))
-		}).Changed() {
-			index, _ = strconv.Atoi(d.field)
+		if ui.Select(c, d.fieldSignal(), options).A11yLabel(i18n.T("m6d.placeholder")).Changed() {
+			index, _ = strconv.Atoi(d.fieldSignal().Peek())
 			d.loadPosition(shapes[index].(*pptx.SpShape), v.p)
 		}
 		for i, name := range []string{i18n.T("m6d.positionX"), i18n.T("m6d.positionY"), i18n.T("m6d.positionWidth"), i18n.T("m6d.positionHeight")} {
@@ -361,14 +388,11 @@ func (s *Shell) drawMasterProperties(c *ui.Context, tab *workspace.Doc, v *pptDo
 			save(bg, next)
 		}
 	}
-	bindField(c, &d.phType, func(signal *ui.Signal[string]) *ui.SelectW {
-		// TODO(signals-field)
-		return ui.Select(c, signal, []ui.Option{
-			{Value: "body", Label: i18n.T("m6d.bodyPlaceholder")},
-			{Value: "title", Label: i18n.T("m6d.titlePlaceholder")},
-			{Value: "pic", Label: i18n.T("ribbon.toolbar.pictures")},
-		}).A11yLabel(i18n.T("m6d.placeholderType"))
-	})
+	ui.Select(c, d.phTypeSignal(), []ui.Option{
+		{Value: "body", Label: i18n.T("m6d.bodyPlaceholder")},
+		{Value: "title", Label: i18n.T("m6d.titlePlaceholder")},
+		{Value: "pic", Label: i18n.T("ribbon.toolbar.pictures")},
+	}).A11yLabel(i18n.T("m6d.placeholderType")).Changed()
 	if ui.Button(c, i18n.T("m6d.addPlaceholder")).Clicked() {
 		next := &pptx.Slide{Shapes: slices.Clone(shapes)}
 		num := 1
@@ -377,10 +401,10 @@ func (s *Shell) drawMasterProperties(c *ui.Context, tab *workspace.Doc, v *pptDo
 				num = max(num, sp.Placeholder.Index+1)
 			}
 		}
-		if d.phType == "title" {
+		if d.phTypeSignal().Peek() == "title" {
 			num = 0
 		}
-		next.AddShape(&pptx.SpShape{Name: d.phType, Placeholder: &pptx.PH{Type: d.phType, Index: num},
+		next.AddShape(&pptx.SpShape{Name: d.phTypeSignal().Peek(), Placeholder: &pptx.PH{Type: d.phTypeSignal().Peek(), Index: num},
 			Xfrm: dml.Xfrm{OffX: v.p.SlideWEMU / 10, OffY: v.p.SlideHEMU / 5,
 				ExtCX: v.p.SlideWEMU * 4 / 5, ExtCY: v.p.SlideHEMU / 6},
 			Text: &dml.TextBody{Paras: []dml.Para{{}}}})
@@ -398,17 +422,14 @@ func (s *Shell) drawMasterProperties(c *ui.Context, tab *workspace.Doc, v *pptDo
 	for i, key := range masterColorKeys {
 		options = append(options, ui.Option{Value: key, Label: keys[i]})
 	}
-	if bindField(c, &d.color, func(signal *ui.Signal[string]) *ui.SelectW {
-		// TODO(signals-field)
-		return ui.Select(c, signal, options).A11yLabel(i18n.T("m6d.themeColor"))
-	}).Changed() {
-		d.rgb = masterRGB(d.master.Theme, d.color)
+	if ui.Select(c, d.colorSignal(), options).A11yLabel(i18n.T("m6d.themeColor")).Changed() {
+		d.rgb = masterRGB(d.master.Theme, d.colorSignal().Peek())
 	}
 	field(i18n.T("m6d.themeColorHex"), &d.rgb)
 	if ui.Button(c, i18n.T("m6d.applyTheme")).Clicked() {
 		var changed map[string]string
-		if d.rgb != masterRGB(d.master.Theme, d.color) {
-			changed = map[string]string{d.color: strings.TrimPrefix(strings.TrimSpace(d.rgb), "#")}
+		if d.rgb != masterRGB(d.master.Theme, d.colorSignal().Peek()) {
+			changed = map[string]string{d.colorSignal().Peek(): strings.TrimPrefix(strings.TrimSpace(d.rgb), "#")}
 		}
 		if s.reportMasterEdit(v.p.SetMasterTheme(d.master, d.major, d.minor, changed)) {
 			v.masterChanged(tab)

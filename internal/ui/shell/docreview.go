@@ -35,15 +35,23 @@ type wordReviewState struct {
 	commentID, revisionID      int
 	hasComment, hasRevision    bool
 	commentText                string
-	find                       docview.FindOptions
 	replacement, page, message string
 	findTab, matchIndex        int
 	matches                    []docview.Selection
 	mode                       layout.RevisionView
 	proofingOpen               bool
-	proofingLanguage           string
 	authorOpen                 bool
 	authorName                 string
+	findState                  *ui.Signal[docview.FindOptions]
+	proofingLanguageState      *ui.Signal[string]
+}
+
+func (d *wordReviewState) proofingLanguageSignal() *ui.Signal[string] {
+	return formSignal(&d.proofingLanguageState)
+}
+
+func (d *wordReviewState) findSignal() *ui.Signal[docview.FindOptions] {
+	return formSignal(&d.findState)
 }
 
 var wordReviewCommands = i18n.ByLocale(func() map[string]string {
@@ -95,7 +103,7 @@ func (s *Shell) wordReviewCommand(key string) {
 		r.findFocus = true
 		r.findTab = map[string]int{"fr:find": 0, "fr:replace": 1, "fr:goto": 2}[key]
 		if text := e.SelectedText(); text != "" {
-			r.find.Query = text
+			ui.Field(r.findSignal(), func(v *docview.FindOptions) *string { return &v.Query }).Set(text)
 		}
 		r.matchIndex = -1
 		r.message = ""
@@ -333,10 +341,8 @@ func (s *Shell) drawWordReviewDialogs(c *ui.Context, v *wordDocument) {
 				return
 			}
 			wordField(c, i18n.T("word.review.findWhat"), func() {
-				field := bindField(c, &r.find.Query, func(signal *ui.Signal[string]) *ui.InputW {
-					// TODO(signals-field)
-					return ui.Input(c, signal).A11yLabel(i18n.T("word.review.findWhat")).Layout(uilayout.Stretch())
-				})
+				field := ui.Input(c, ui.Field(r.findSignal(), func(v *docview.FindOptions) *string { return &v.Query })).A11yLabel(i18n.T("word.review.findWhat")).Layout(uilayout.Stretch())
+				field.Changed()
 				if r.findFocus {
 					field.Focus()
 					r.findFocus = false
@@ -350,22 +356,13 @@ func (s *Shell) drawWordReviewDialogs(c *ui.Context, v *wordDocument) {
 				wordTextField(c, i18n.T("word.spelling.replaceWith"), &r.replacement)
 			}
 			ui.Row(c, func() {
-				bindField(c, &r.find.CaseSensitive, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("word.review.matchCase"), signal)
-				})
-				bindField(c, &r.find.WholeWord, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("word.review.findWholeWordsOnly"), signal)
-				})
-				bindField(c, &r.find.Wildcard, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("word.review.useWildcards"), signal)
-				})
+				ui.Checkbox(c, i18n.T("word.review.matchCase"), ui.Field(r.findSignal(), func(v *docview.FindOptions) *bool { return &v.CaseSensitive })).Changed()
+				ui.Checkbox(c, i18n.T("word.review.findWholeWordsOnly"), ui.Field(r.findSignal(), func(v *docview.FindOptions) *bool { return &v.WholeWord })).Changed()
+				ui.Checkbox(c, i18n.T("word.review.useWildcards"), ui.Field(r.findSignal(), func(v *docview.FindOptions) *bool { return &v.Wildcard })).Changed()
 			}, uilayout.Gap(8))
-			r.matches = e.Find(r.find)
+			r.matches = e.Find(r.findSignal().Peek())
 			status := r.message
-			if status == "" && r.find.Query != "" {
+			if status == "" && r.findSignal().Peek().Query != "" {
 				status = i18n.T("word.review.noMatchesFound")
 				if len(r.matches) > 0 {
 					status = fmt.Sprintf(i18n.T("word.review.matches"), len(r.matches))
@@ -377,13 +374,13 @@ func (s *Shell) drawWordReviewDialogs(c *ui.Context, v *wordDocument) {
 				if tab == 1 {
 					if ui.Button(c, i18n.T("word.review.replace")).Clicked() && r.matchIndex >= 0 && r.matchIndex < len(r.matches) {
 						e.ReplaceMatch(r.matches[r.matchIndex], r.replacement)
-						r.matches = e.Find(r.find)
+						r.matches = e.Find(r.findSignal().Peek())
 						r.matchIndex--
 						s.wordChanged(v)
 					}
 					if ui.Button(c, i18n.T("word.review.replaceAll")).Clicked() {
-						n := e.ReplaceAll(r.find, r.replacement)
-						r.matches = e.Find(r.find)
+						n := e.ReplaceAll(r.findSignal().Peek(), r.replacement)
+						r.matches = e.Find(r.findSignal().Peek())
 						r.matchIndex = -1
 						r.message = fmt.Sprintf(i18n.T("word.review.replacedMatches"), n)
 						s.wordChanged(v)

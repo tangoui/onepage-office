@@ -139,10 +139,10 @@ func TestSniffMislabeledDoc(t *testing.T) {
 		s.saveActiveDocument(false)
 		if fixture.ext == ".txt" {
 			state := s.docSave.text
-			if !state.open || state.doc != s.ws.Active() || state.encoding != string(textformat.UTF8) {
+			if !state.open || state.doc != s.ws.Active() || state.encodingSignal().Peek() != string(textformat.UTF8) {
 				t.Fatalf("TXT save did not offer encoding selection: %+v", state)
 			}
-			if !s.finishWordSave(state.doc, view, state.path, textformat.Encoding(state.encoding), false) {
+			if !s.finishWordSave(state.doc, view, state.path, textformat.Encoding(state.encodingSignal().Peek()), false) {
 				t.Fatal("saving as TXT failed")
 			}
 			s.docSave.text = wordTextSave{}

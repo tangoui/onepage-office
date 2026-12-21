@@ -27,9 +27,14 @@ import (
 
 type xlsObjectDialog struct {
 	open, vertical bool
-	label, value   string
+	label          string
 	sheet          string
 	at             sheet.Ref
+	valueState     *ui.Signal[string]
+}
+
+func (d *xlsObjectDialog) valueSignal() *ui.Signal[string] {
+	return formSignal(&d.valueState)
 }
 
 func (x *xlsDocument) insertXLSSymbol(name string, at sheet.Ref, symbol string) error {
@@ -49,9 +54,9 @@ func (x *xlsDocument) openXLSObject(label string) {
 	dd := xlsObjectDialog{open: true, label: label, sheet: ws.Name(), at: view.Active()}
 	switch label {
 	case i18n.T("ribbon.toolbar.link"):
-		dd.value = x.book.SheetLink(dd.sheet, dd.at)
+		dd.valueSignal().Set(x.book.SheetLink(dd.sheet, dd.at))
 	case i18n.T("ribbon.toolbar.comment"):
-		dd.value = x.book.SheetNote(dd.sheet, dd.at)
+		dd.valueSignal().Set(x.book.SheetNote(dd.sheet, dd.at))
 	}
 	x.objectDialog = dd
 }
@@ -61,44 +66,35 @@ func (s *Shell) drawXLSObjectDialog(c *ui.Context, x *xlsDocument) {
 	widget.Dialog(c, &widget.DialogSpec{Title: d.label, Width: 414, Body: func(c *ui.Context, _ int) {
 		ui.Column(c, func() {
 			if d.label == i18n.T("ribbon.toolbar.link") {
-				bindField(c, &d.value, func(signal *ui.Signal[string]) *ui.InputW {
-					// TODO(signals-field)
-					return ui.Input(c, signal).Placeholder(i18n.T("word.insert.address")).A11yLabel(i18n.T("word.insert.address"))
-				})
+				ui.Input(c, d.valueSignal()).Placeholder(i18n.T("word.insert.address")).A11yLabel(i18n.T("word.insert.address")).Changed()
 			} else if d.label == i18n.T("sheet.dropdown.moreSymbols") {
 				for _, group := range []string{"αβγδεθλμπσφω", "∑∏∫∂∇≠≈∈∉⊂⊆∅", "←↑→↓↔⇒⇔✓✕■□●○", "€£¥₹₩¢©®™§¶"} {
 					ui.Row(c, func() {
 						for _, symbol := range group {
 							if ui.Button(c, string(symbol)).Clicked() {
-								d.value = string(symbol)
+								d.valueSignal().Set(string(symbol))
 								widget.Changed(c)
 							}
 						}
 					}, layout.Gap(3))
 				}
-				bindField(c, &d.value, func(signal *ui.Signal[string]) *ui.InputW {
-					// TODO(signals-field)
-					return ui.Input(c, signal).A11yLabel(d.label)
-				})
+				ui.Input(c, d.valueSignal()).A11yLabel(d.label).Changed()
 
 			} else {
-				bindField(c, &d.value, func(signal *ui.Signal[string]) *ui.TextAreaW {
-					// TODO(signals-field)
-					return ui.TextArea(c, signal).Placeholder(i18n.T("sheet.drawing.enterText")).A11yLabel(d.label).Rows(3)
-				})
+				ui.TextArea(c, d.valueSignal()).Placeholder(i18n.T("sheet.drawing.enterText")).A11yLabel(d.label).Rows(3).Changed()
 			}
 		}, layout.Pad(16))
 	}, OnOK: func() bool {
 		var err error
 		switch d.label {
 		case i18n.T("ribbon.toolbar.link"):
-			err = x.mutate(sheet.SetSheetLink{Sheet: d.sheet, At: d.at, Target: d.value})
+			err = x.mutate(sheet.SetSheetLink{Sheet: d.sheet, At: d.at, Target: d.valueSignal().Peek()})
 		case i18n.T("ribbon.toolbar.comment"):
-			err = x.mutate(sheet.SetSheetNote{Sheet: d.sheet, At: d.at, Text: d.value})
+			err = x.mutate(sheet.SetSheetNote{Sheet: d.sheet, At: d.at, Text: d.valueSignal().Peek()})
 		case i18n.T("ribbon.toolbar.textBox"):
-			err = x.mutate(sheet.InsertSheetShape{Sheet: d.sheet, At: d.at, Preset: "rect", Text: d.value, TextBox: true, Vertical: d.vertical})
+			err = x.mutate(sheet.InsertSheetShape{Sheet: d.sheet, At: d.at, Preset: "rect", Text: d.valueSignal().Peek(), TextBox: true, Vertical: d.vertical})
 		case i18n.T("sheet.dropdown.moreSymbols"):
-			symbol := strings.TrimSpace(d.value)
+			symbol := strings.TrimSpace(d.valueSignal().Peek())
 			if r, size := utf8.DecodeRuneInString(symbol); size == 0 || size != len(symbol) || !unicode.IsGraphic(r) {
 				return false
 			}

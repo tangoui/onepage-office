@@ -11,7 +11,11 @@ import (
 
 type xlsStructureDialog struct {
 	open, insert bool
-	mode         string
+	modeState    *ui.Signal[string]
+}
+
+func (d *xlsStructureDialog) modeSignal() *ui.Signal[string] {
+	return formSignal(&d.modeState)
 }
 
 func (x *xlsDocument) openStructure(insert bool) {
@@ -19,7 +23,7 @@ func (x *xlsDocument) openStructure(insert bool) {
 	if insert {
 		mode = i18n.T("sheet.structure.shiftCellsDown")
 	}
-	x.structure = xlsStructureDialog{open: true, insert: insert, mode: mode}
+	x.structure = xlsStructureDialog{open: true, insert: insert, modeState: ui.NewSignal[string](mode)}
 }
 
 func (s *Shell) drawXLSStructure(c *ui.Context, x *xlsDocument) {
@@ -34,22 +38,19 @@ func (s *Shell) drawXLSStructure(c *ui.Context, x *xlsDocument) {
 	widget.Dialog(c, &widget.DialogSpec{Title: title, Width: 340, Centered: true,
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
-				bindField(c, &d.mode, func(signal *ui.Signal[string]) *ui.RadioGroupW {
-					// TODO(signals-field)
-					return ui.RadioGroup(c, signal, ui.Opts(horizontal, vertical, i18n.T("sheet.structure.entireRow"), i18n.T("sheet.structure.entireColumn"))).Vertical()
-				})
+				ui.RadioGroup(c, d.modeSignal(), ui.Opts(horizontal, vertical, i18n.T("sheet.structure.entireRow"), i18n.T("sheet.structure.entireColumn"))).Vertical().Changed()
 			}, layout.Pad(16))
 		},
 		OnOK: func() bool {
 			var err error
-			switch d.mode {
+			switch d.modeSignal().Peek() {
 			case i18n.T("sheet.structure.entireRow"):
 				err = x.changeAxis(true, d.insert, false)
 			case i18n.T("sheet.structure.entireColumn"):
 				err = x.changeAxis(false, d.insert, false)
 			default:
 				ws, v := x.current()
-				err = x.mutate(sheet.ShiftCells{Sheet: ws.Name(), Range: v.Primary(), Row: d.mode == vertical, Insert: d.insert})
+				err = x.mutate(sheet.ShiftCells{Sheet: ws.Name(), Range: v.Primary(), Row: d.modeSignal().Peek() == vertical, Insert: d.insert})
 				if err == nil {
 					x.recalc(nil)
 				}

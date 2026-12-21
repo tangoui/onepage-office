@@ -58,7 +58,7 @@ func TestPDFParityEditTableAfterReopen(t *testing.T) {
 	d.Inject(input.Pointer{Kind: input.Press, Pos: origin, Button: input.ButtonLeft, Clicks: 2})
 	d.Inject(input.Pointer{Kind: input.Release, Pos: origin, Button: input.ButtonLeft, Clicks: 2})
 	d.Settle()
-	if !v.contentDialog.open || v.contentDialog.table.cell.Text != "Initial" || v.contentDialog.table.cell.ColumnSpan != 2 {
+	if !v.contentDialog.open || v.contentDialog.table.cellSignal().Peek().Text != "Initial" || v.contentDialog.table.cellSignal().Peek().ColumnSpan != 2 {
 		t.Fatalf("reopened table editor = %+v, page = %+v", v.contentDialog, page)
 	}
 	click(t, d, a11y.RoleTextbox, "内容")

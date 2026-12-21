@@ -14,10 +14,24 @@ import (
 )
 
 type pptAnimationOptions struct {
-	deleteOpen, textOpen          bool
-	scope, duration, delay, build string
-	effect                        int
-	slide                         *pptx.Slide
+	deleteOpen, textOpen bool
+	duration, delay      string
+	effect               int
+	slide                *pptx.Slide
+	form                 *ui.Signal[pptAnimationOptionsFormValues]
+}
+
+type pptAnimationOptionsFormValues struct {
+	build string
+	scope string
+}
+
+func (d *pptAnimationOptions) buildSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *pptAnimationOptionsFormValues) *string { return &v.build })
+}
+
+func (d *pptAnimationOptions) scopeSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.form), func(v *pptAnimationOptionsFormValues) *string { return &v.scope })
 }
 
 func (v *pptDocument) autoPreviewAnimation() {
@@ -34,7 +48,9 @@ func (s *Shell) pptDeleteAnimationMenu(c *ui.Context, v *pptDocument) []widget.M
 			Run:      func() { v.deletePPTAnimations(s.ws.Active(), scope); widget.Changed(c) }})
 	}
 	return append(items, widget.MenuItem{Separator: true}, widget.MenuItem{Label: i18n.T("slides.dropdown.animation.moreDelete"),
-		Run: func() { v.anim.options = pptAnimationOptions{deleteOpen: true, scope: "slide"} }})
+		Run: func() {
+			v.anim.options = pptAnimationOptions{deleteOpen: true, form: ui.NewSignal(pptAnimationOptionsFormValues{scope: "slide"})}
+		}})
 }
 
 func (v *pptDocument) canDeletePPTAnimations(scope string) bool {
@@ -74,8 +90,7 @@ func (v *pptDocument) deletePPTAnimations(tab *workspace.Doc, scope string) {
 }
 
 func (v *pptDocument) openPPTTextEffectOptions(index int, effect pptx.Effect) {
-	v.anim.options = pptAnimationOptions{textOpen: true, slide: v.current(), effect: index,
-		duration: strconv.Itoa(effect.DurMs), delay: strconv.Itoa(effect.DelayMs), build: string(effect.TextBuild)}
+	v.anim.options = pptAnimationOptions{textOpen: true, slide: v.current(), effect: index, duration: strconv.Itoa(effect.DurMs), delay: strconv.Itoa(effect.DelayMs), form: ui.NewSignal(pptAnimationOptionsFormValues{build: string(effect.TextBuild)})}
 }
 
 func (s *Shell) drawPPTAnimationOptions(c *ui.Context, tab *workspace.Doc, v *pptDocument) {
@@ -84,31 +99,25 @@ func (s *Shell) drawPPTAnimationOptions(c *ui.Context, tab *workspace.Doc, v *pp
 		widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("ribbon.toolbar.removeAnimation"), Width: 430,
 			Body: func(c *ui.Context, _ int) {
 				ui.Column(c, func() {
-					bindField(c, &d.scope, func(signal *ui.Signal[string]) *ui.RadioGroupW {
-						// TODO(signals-field)
-						return ui.RadioGroup(c, signal, []ui.Option{
-							{Label: i18n.T("slides.dropdown.animation.object"), Value: "object"},
-							{Label: i18n.T("slides.dropdown.animation.slide"), Value: "slide"},
-							{Label: i18n.T("slides.dropdown.animation.deck"), Value: "deck"},
-						})
-					})
+					ui.RadioGroup(c, d.scopeSignal(), []ui.Option{
+						{Label: i18n.T("slides.dropdown.animation.object"), Value: "object"},
+						{Label: i18n.T("slides.dropdown.animation.slide"), Value: "slide"},
+						{Label: i18n.T("slides.dropdown.animation.deck"), Value: "deck"},
+					}).Changed()
 				}, layout.Pad(16))
 			},
-			OnOK: func() bool { v.deletePPTAnimations(tab, d.scope); return true }}, &d.deleteOpen)
+			OnOK: func() bool { v.deletePPTAnimations(tab, d.scopeSignal().Peek()); return true }}, &d.deleteOpen)
 	}
 	if d.textOpen {
 		widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("slides.dropdown.animation.moreText"), Width: 420,
 			Body: func(c *ui.Context, _ int) {
 				ui.Column(c, func() {
-					bindField(c, &d.build, func(signal *ui.Signal[string]) *ui.RadioGroupW {
-						// TODO(signals-field)
-						return ui.RadioGroup(c, signal, []ui.Option{
-							{Label: i18n.T("slides.parity.allText"), Value: ""},
-							{Label: i18n.T("slides.parity.byParagraph"), Value: string(pptx.TextByParagraph)},
-							{Label: i18n.T("slides.parity.byWord"), Value: string(pptx.TextByWord)},
-							{Label: i18n.T("slides.parity.byLetter"), Value: string(pptx.TextByLetter)},
-						})
-					})
+					ui.RadioGroup(c, d.buildSignal(), []ui.Option{
+						{Label: i18n.T("slides.parity.allText"), Value: ""},
+						{Label: i18n.T("slides.parity.byParagraph"), Value: string(pptx.TextByParagraph)},
+						{Label: i18n.T("slides.parity.byWord"), Value: string(pptx.TextByWord)},
+						{Label: i18n.T("slides.parity.byLetter"), Value: string(pptx.TextByLetter)},
+					}).Changed()
 					wordTextField(c, i18n.T("slides.dropdown.animation.durationMs"), &d.duration)
 					wordTextField(c, i18n.T("slides.dropdown.animation.delayMs"), &d.delay)
 				}, layout.Pad(16), layout.Gap(7))
@@ -119,7 +128,7 @@ func (s *Shell) drawPPTAnimationOptions(c *ui.Context, tab *workspace.Doc, v *pp
 					return false
 				}
 				if v.current() == d.slide && v.changeEffect(d.effect, func(e *pptx.Effect) {
-					e.TextBuild, e.DurMs, e.DelayMs = pptx.TextBuild(d.build), duration, delay
+					e.TextBuild, e.DurMs, e.DelayMs = pptx.TextBuild(d.buildSignal().Peek()), duration, delay
 				}) {
 					v.changed(tab)
 				}

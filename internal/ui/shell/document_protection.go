@@ -21,11 +21,35 @@ import (
 )
 
 type documentProtection struct {
-	open, permissions, remove           bool
-	openPassword, confirm, previous     string
-	noPrint, noCopy, noAnnotate, noEdit bool
-	doc                                 *workspace.Doc
+	open, permissions, remove       bool
+	openPassword, confirm, previous string
+	doc                             *workspace.Doc
+	form                            *ui.Signal[documentProtectionFormValues]
 }
+
+type documentProtectionFormValues struct {
+	noPrint    bool
+	noCopy     bool
+	noAnnotate bool
+	noEdit     bool
+}
+
+func (d *documentProtection) noPrintSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *documentProtectionFormValues) *bool { return &v.noPrint })
+}
+
+func (d *documentProtection) noCopySignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *documentProtectionFormValues) *bool { return &v.noCopy })
+}
+
+func (d *documentProtection) noAnnotateSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *documentProtectionFormValues) *bool { return &v.noAnnotate })
+}
+
+func (d *documentProtection) noEditSignal() *ui.Signal[bool] {
+	return ui.Field(formSignal(&d.form), func(v *documentProtectionFormValues) *bool { return &v.noEdit })
+}
+
 type lockedOffice struct {
 	open              bool
 	password, message string
@@ -183,10 +207,7 @@ func supportsOfficePassword(path string) bool {
 
 func (s *Shell) openDocumentProtection(permissions bool) {
 	if s.canProtectActive() {
-		s.protection = documentProtection{
-			open: true, doc: s.ws.Active(), permissions: permissions,
-			noPrint: true, noCopy: true, noEdit: true,
-		}
+		s.protection = documentProtection{open: true, doc: s.ws.Active(), permissions: permissions, form: ui.NewSignal(documentProtectionFormValues{noPrint: true, noCopy: true, noEdit: true})}
 	}
 }
 
@@ -217,22 +238,10 @@ func (s *Shell) drawDocumentProtection(c *ui.Context) {
 				if state.permissions {
 					s.protectionInput(c, i18n.T("shell.protection.permissionsPassword"), &state.openPassword)
 					label(c, i18n.T("shell.protection.withoutThePassword"), 13, s.palette().Ink2)
-					bindField(c, &state.noPrint, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-						// TODO(signals-field)
-						return ui.Checkbox(c, i18n.T("shell.protection.blockPrinting"), signal)
-					})
-					bindField(c, &state.noCopy, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-						// TODO(signals-field)
-						return ui.Checkbox(c, i18n.T("shell.protection.blockCopyingTextAndPictures"), signal)
-					})
-					bindField(c, &state.noAnnotate, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-						// TODO(signals-field)
-						return ui.Checkbox(c, i18n.T("shell.protection.blockAddingComments"), signal)
-					})
-					bindField(c, &state.noEdit, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-						// TODO(signals-field)
-						return ui.Checkbox(c, i18n.T("shell.protection.blockEditingContent"), signal)
-					})
+					ui.Checkbox(c, i18n.T("shell.protection.blockPrinting"), state.noPrintSignal()).Changed()
+					ui.Checkbox(c, i18n.T("shell.protection.blockCopyingTextAndPictures"), state.noCopySignal()).Changed()
+					ui.Checkbox(c, i18n.T("shell.protection.blockAddingComments"), state.noAnnotateSignal()).Changed()
+					ui.Checkbox(c, i18n.T("shell.protection.blockEditingContent"), state.noEditSignal()).Changed()
 				} else {
 					s.protectionInput(c, i18n.T("shell.protection.passwordToOpen"), &state.openPassword)
 					s.protectionInput(c, i18n.T("shell.protection.confirmPassword"), &state.confirm)
@@ -274,7 +283,7 @@ func (s *Shell) applyDocumentProtection(state *documentProtection) error {
 		permissions := ops.UnrestrictedPDF
 		if state.permissions {
 			user = v.Session.Password()
-			permissions = ops.PDFPermissions{Print: !state.noPrint, Copy: !state.noCopy, Annotate: !state.noAnnotate, Edit: !state.noEdit}
+			permissions = ops.PDFPermissions{Print: !state.noPrintSignal().Peek(), Copy: !state.noCopySignal().Peek(), Annotate: !state.noAnnotateSignal().Peek(), Edit: !state.noEditSignal().Peek()}
 		}
 		oldOwner := state.previous
 		if oldOwner == "" {

@@ -184,8 +184,13 @@ func (s *Shell) drawPPTReading(c *ui.Context, v *pptDocument) {
 }
 
 type pptPrintState struct {
-	open, notes bool
-	handout     int
+	open       bool
+	handout    int
+	notesState *ui.Signal[bool]
+}
+
+func (d *pptPrintState) notesSignal() *ui.Signal[bool] {
+	return formSignal(&d.notesState)
 }
 
 func pptHandouts(v *pptDocument, n int, notes bool) []wordPrintFrame {
@@ -258,15 +263,12 @@ func (s *Shell) drawPPTPrint(c *ui.Context, v *pptDocument) {
 				}
 			}
 		}, layout.Gap(8))
-		bindField(c, &state.notes, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-			// TODO(signals-field)
-			return ui.Checkbox(c, i18n.T("slides.commands.notesPage"), signal)
-		})
+		ui.Checkbox(c, i18n.T("slides.commands.notesPage"), state.notesSignal()).Changed()
 	}, OnOK: func() bool {
 		if s.pdf.print == nil {
 			return false
 		}
-		pages := pptHandouts(v, state.handout, state.notes)
+		pages := pptHandouts(v, state.handout, state.notesSignal().Peek())
 		printPDF := s.pdf.print
 		go func() {
 			data, err := buildWordPrintPDF(context.Background(), pages, false)

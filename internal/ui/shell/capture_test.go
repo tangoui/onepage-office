@@ -67,8 +67,8 @@ func TestCaptureSelectsDisplay(t *testing.T) {
 		return img, nil
 	}
 	s.openCapture()
-	if len(captured) != 0 || len(s.capture.displays) != 2 || s.capture.display != "left" {
-		t.Fatalf("initial selection %q, displays %v, captures %v", s.capture.display, s.capture.displays, captured)
+	if len(captured) != 0 || len(s.capture.displays) != 2 || s.capture.displaySignal().Peek() != "left" {
+		t.Fatalf("initial selection %q, displays %v, captures %v", s.capture.displaySignal().Peek(), s.capture.displays, captured)
 	}
 	uiDriver := ui.NewDriver(s.Draw, ui.DriverOptions{Width: 1400, Height: 900, Accessibility: true})
 	clickCaptureControl(t, uiDriver, a11y.RoleCombobox, i18n.T("capture.display"))

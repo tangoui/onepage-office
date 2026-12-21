@@ -27,12 +27,16 @@ import (
 
 type aiView struct {
 	path, output, failure string
-	options               markdown.Options
 	pending               bool
 	cancel                context.CancelFunc
 	preview               *image.RGBA
 	word                  *wordDocument
 	ppt                   *pptDocument
+	optionsState          *ui.Signal[markdown.Options]
+}
+
+func (d *aiView) optionsSignal() *ui.Signal[markdown.Options] {
+	return formSignal(&d.optionsState)
 }
 
 func (s *Shell) openAI() {
@@ -97,7 +101,7 @@ func (s *Shell) convertAI(a *aiView, path string) {
 	a.path, a.output, a.failure, a.pending, a.preview = path, "", "", true, nil
 	ctx, cancel := context.WithCancel(context.Background())
 	a.cancel = cancel
-	opts, post := a.options, s.pdf.post
+	opts, post := a.optionsSignal().Peek(), s.pdf.post
 	if ppt != nil {
 		output, err := convertPPTSnapshot(ctx, ppt, opts)
 		a.pending, a.output = false, output
@@ -220,7 +224,7 @@ func (s *Shell) openMarkdownSidebar(doc *workspace.Doc) {
 		path = wordDocumentDefaultName(doc.Title)
 	}
 	if chat.markdownView == nil {
-		chat.markdownView = &aiView{word: view, path: path, options: s.pdf.ai.options}
+		chat.markdownView = &aiView{word: view, path: path, optionsState: ui.NewSignal[markdown.Options](s.pdf.ai.optionsSignal().Peek())}
 		s.convertAI(chat.markdownView, path)
 	}
 }
@@ -330,7 +334,7 @@ func (s *Shell) drawMarkdownResultActions(c *ui.Context, a *aiView) {
 }
 
 func (s *Shell) drawMarkdownOptions(c *ui.Context, a *aiView) {
-	tables, images := !a.options.PlainTables, !a.options.OmitImages
+	tables, images := !a.optionsSignal().Peek().PlainTables, !a.optionsSignal().Peek().OmitImages
 	changed := bindField(c, &tables, func(signal *ui.Signal[bool]) *ui.CheckboxW {
 		// TODO(signals-field)
 		return ui.Checkbox(c, i18n.T("shell.ai.keepTablesAsTables"), signal)
@@ -339,16 +343,16 @@ func (s *Shell) drawMarkdownOptions(c *ui.Context, a *aiView) {
 		// TODO(signals-field)
 		return ui.Checkbox(c, i18n.T("shell.ai.convertChartsToText"), signal)
 	}).Changed() || changed
-	changed = bindField(c, &a.options.IncludeAnnots, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-		// TODO(signals-field)
-		return ui.Checkbox(c, i18n.T("shell.ai.includeComments"), signal)
-	}).Changed() || changed
-	changed = bindField(c, &a.options.PageMarkers, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-		// TODO(signals-field)
-		return ui.Checkbox(c, i18n.T("shell.ai.includePageNumbers"), signal)
-	}).Changed() || changed
+	changed = ui.Checkbox(c, i18n.T("shell.ai.includeComments"), ui.Field(a.optionsSignal(), func(v *markdown.Options) *bool { return &v.IncludeAnnots })).Changed() || changed
+	changed = ui.Checkbox(c, i18n.T("shell.ai.includePageNumbers"), ui.Field(a.optionsSignal(), func(v *markdown.Options) *bool { return &v.PageMarkers })).Changed() || changed
 	if changed {
-		a.options.PlainTables, a.options.OmitImages = !tables, !images
+		{
+			var nextPlainTables bool
+			var nextOmitImages bool
+			nextPlainTables, nextOmitImages = !tables, !images
+			ui.Field(a.optionsSignal(), func(v *markdown.Options) *bool { return &v.PlainTables }).Set(nextPlainTables)
+			ui.Field(a.optionsSignal(), func(v *markdown.Options) *bool { return &v.OmitImages }).Set(nextOmitImages)
+		}
 		if a.path != "" {
 			s.convertAI(a, a.path)
 		}

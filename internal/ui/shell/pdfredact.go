@@ -15,10 +15,14 @@ import (
 )
 
 type pdfRedactView struct {
-	query               engine.RedactQuery
 	findOpen, applyOpen bool
 	focus               bool
 	count               int
+	queryState          *ui.Signal[engine.RedactQuery]
+}
+
+func (d *pdfRedactView) querySignal() *ui.Signal[engine.RedactQuery] {
+	return formSignal(&d.queryState)
 }
 
 func (s *Shell) registerPDFRedaction(add func(command.Command)) {
@@ -48,7 +52,7 @@ func (s *Shell) openPDFRedactionMenu(c *ui.Context, r geom.Rect, title string) b
 			s.confirmPDFRedactions(v)
 		}},
 		{Label: i18n.T("pdf.dropdown.redactProperties"), Icon: "trash", Run: func() {
-			v.advanced.privacy = engine.PrivacyOptions{Metadata: true}
+			v.advanced.privacySignal().Set(engine.PrivacyOptions{Metadata: true})
 			v.advanced.privacyOpen = true
 		}},
 		{Separator: true},
@@ -61,7 +65,7 @@ func (s *Shell) openPDFRedactionMenu(c *ui.Context, r geom.Rect, title string) b
 }
 
 func (s *Shell) openPDFFindRedaction(v *pdfDocument) {
-	v.redact.query = engine.RedactQuery{Phone: true}
+	v.redact.querySignal().Set(engine.RedactQuery{Phone: true})
 	v.redact.findOpen, v.redact.focus = true, true
 }
 
@@ -111,28 +115,20 @@ func (s *Shell) drawPDFRedactionDialogContents(c *ui.Context, v *pdfDocument) {
 			ui.Column(c, func() {
 				ui.Row(c, func() {
 					label(c, i18n.T("ribbon.toolbar.find"), 13, p.Ink2).Layout(layout.W(94))
-					field := bindField(c, &d.query.Keyword, func(signal *ui.Signal[string]) *ui.InputW {
-						// TODO(signals-field)
-						return ui.Input(c, signal).A11yLabel(i18n.T("ribbon.toolbar.find")).Placeholder(i18n.T("pdf.redact.forExampleAPhoneNumberNationalIdNumber")).Layout(layout.Grow(1), layout.H(30))
-					})
+					field := ui.Input(c, ui.Field(d.querySignal(), func(v *engine.RedactQuery) *string { return &v.Keyword })).A11yLabel(i18n.T("ribbon.toolbar.find")).Placeholder(i18n.T("pdf.redact.forExampleAPhoneNumberNationalIdNumber")).Layout(layout.Grow(1), layout.H(30))
+					field.Changed()
 					if box, ok := c.RectOf(field.ID()); d.focus && ok && box.W > 0 {
 						field.Focus()
 						d.focus = false
 					}
 				}, layout.Middle())
 				ui.Column(c, func() {
-					bindField(c, &d.query.Phone, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-						// TODO(signals-field)
-						return ui.Checkbox(c, i18n.T("pdf.redact.alsoMatchMobilePhoneNumbers11Digits"), signal)
-					})
-					bindField(c, &d.query.Amount, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-						// TODO(signals-field)
-						return ui.Checkbox(c, i18n.T("pdf.redact.alsoMatchAmountsNumbersFollowedByFor10"), signal)
-					})
+					ui.Checkbox(c, i18n.T("pdf.redact.alsoMatchMobilePhoneNumbers11Digits"), ui.Field(d.querySignal(), func(v *engine.RedactQuery) *bool { return &v.Phone })).Changed()
+					ui.Checkbox(c, i18n.T("pdf.redact.alsoMatchAmountsNumbersFollowedByFor10"), ui.Field(d.querySignal(), func(v *engine.RedactQuery) *bool { return &v.Amount })).Changed()
 				})
 			}, layout.Pad(16), layout.Gap(8))
 		}, OnOK: func() bool {
-			return s.markPDFRedactionMatches(v, d.query)
+			return s.markPDFRedactionMatches(v, d.querySignal().Peek())
 		}}, &d.findOpen)
 	widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("pdf.redact.applyRedactions"), Width: 400, Centered: true, OK: i18n.T("pdf.redact.apply"),
 		Body: func(c *ui.Context, _ int) {

@@ -29,7 +29,11 @@ type wordFormatDialog struct {
 	para                                          docx.ParaProps
 	left, right, first, before, after, line, tabs string
 	align, rule, outline                          string
-	widow                                         bool
+	widowState                                    *ui.Signal[bool]
+}
+
+func (d *wordFormatDialog) widowSignal() *ui.Signal[bool] {
+	return formSignal(&d.widowState)
 }
 
 var wordFonts = []struct{ label, east, latin string }{
@@ -539,7 +543,7 @@ func (p *wordFormatDialog) beginParagraph(props docx.ParaProps) {
 	if p.rule == "auto" {
 		p.line = fmt.Sprintf("%g", float64(max(props.Line, 240))/240)
 	}
-	p.widow = props.WidowControl == nil || *props.WidowControl
+	p.widowSignal().Set(props.WidowControl == nil || *props.WidowControl)
 	p.outline = "9"
 	if props.OutlineSet {
 		p.outline = strconv.Itoa(props.OutlineLevel)
@@ -679,10 +683,7 @@ func (s *Shell) drawWordFormatDialogs(c *ui.Context, v *wordDocument) {
 					}, uilayout.H(76), uilayout.Pad(10), uilayout.Gap(7)).Bg(s.palette().Panel2)
 				} else {
 					label(c, i18n.T("ribbon.toolbar.pageBreak"), 12, s.palette().Ink2)
-					bindField(c, &p.widow, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-						// TODO(signals-field)
-						return ui.Checkbox(c, i18n.T("word.commands.widowOrphanControl"), signal)
-					})
+					ui.Checkbox(c, i18n.T("word.commands.widowOrphanControl"), p.widowSignal()).Changed()
 					bindField(c, &p.para.KeepNext, func(signal *ui.Signal[bool]) *ui.CheckboxW {
 						// TODO(signals-field)
 						return ui.Checkbox(c, i18n.T("word.commands.keepWithNext"), signal)
@@ -708,7 +709,7 @@ func (s *Shell) drawWordFormatDialogs(c *ui.Context, v *wordDocument) {
 			p.para.IndentFirstTwips = int(math.Round(parseWordNumber(p.first) * 20))
 			p.para.SpacingBeforeTwips = int(math.Round(parseWordNumber(p.before) * 20))
 			p.para.SpacingAfterTwips = int(math.Round(parseWordNumber(p.after) * 20))
-			widow := p.widow
+			widow := p.widowSignal().Peek()
 			p.para.WidowControl = &widow
 			p.para.TabStopsTwips = nil
 			for _, value := range strings.FieldsFunc(p.tabs, func(r rune) bool { return r == ',' || r == '，' }) {
