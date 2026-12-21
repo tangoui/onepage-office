@@ -427,7 +427,7 @@ func (s *Shell) xlsAIContextItems(x *xlsDocument, at *sheet.Ref) []widget.MenuIt
 func (s *Shell) drawXLSAIActions(c *ui.Context, format aiFormat) {
 	if format != nil && ui.Button(c, aiOperationLabel(ai.AnalyzeRange)).Primary().Disabled(!format.eligible(ai.AnalyzeRange)).Clicked() {
 		s.beginAI(ai.AnalyzeRange, "")
-		c.Invalidate()
+		widget.Changed(c)
 	}
 }
 
@@ -439,7 +439,7 @@ func (s *Shell) drawXLSAIFormulaButton(c *ui.Context, x *xlsDocument) {
 	if ui.Button(c, i18n.T("ai.tab")).Text().Small().A11yLabel(i18n.T("ai.xlsFormulaBar")).
 		Disabled(!format.eligible(ai.Formula)).Layout(layout.Shrink(0)).Clicked() {
 		s.beginAI(ai.Formula, "")
-		c.Invalidate()
+		widget.Changed(c)
 	}
 }
 

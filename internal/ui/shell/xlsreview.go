@@ -4,7 +4,6 @@ import (
 	"context"
 	"strings"
 	"sync/atomic"
-	"time"
 
 	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/ui/layout"
@@ -24,7 +23,7 @@ type xlsReviewState struct {
 type xlsReadingRun struct {
 	cancel context.CancelFunc
 	paused atomic.Bool
-	done   chan error
+	done   *ui.Signal[*error]
 }
 
 type xlsSpeechScope uint8
@@ -123,7 +122,10 @@ func (s *Shell) drawXLSProofingLanguage(c *ui.Context, x *xlsDocument) {
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
 				label(c, i18n.T("sheet.dropdown.englishProofing"), 13, s.palette().Ink)
-				ui.Checkbox(c, i18n.T("sheet.dropdown.skipProofing"), &d.skipDraft)
+				bindField(c, &d.skipDraft, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("sheet.dropdown.skipProofing"), signal)
+				})
 			}, layout.Pad(16), layout.Gap(8))
 		},
 		OnOK: func() bool { d.skipProofing = d.skipDraft; return true },
@@ -180,12 +182,13 @@ func (x *xlsDocument) startXLSSpeech(scope xlsSpeechScope, synth speech.Synthesi
 	d.stopSpeech()
 	d.toolbar = true
 	ctx, cancel := context.WithCancel(context.Background())
-	run := &xlsReadingRun{cancel: cancel, done: make(chan error, 1)}
+	run := &xlsReadingRun{cancel: cancel, done: ui.NewSignal[*error](nil)}
 	d.speech = run
 	go func() {
-		run.done <- speech.Read(ctx, text, synth, func() speech.Controls {
+		err := speech.Read(ctx, text, synth, func() speech.Controls {
 			return speech.Controls{Rate: 1, Paused: run.paused.Load()}
 		}, func(int) {})
+		run.done.Set(&err)
 	}()
 }
 
@@ -202,14 +205,12 @@ func (s *Shell) drawXLSSpeech(c *ui.Context, x *xlsDocument) {
 		return
 	}
 	if d.speech != nil {
-		select {
-		case err := <-d.speech.done:
+		if result := d.speech.done.Get(c); result != nil {
+			err := *result
 			d.stopSpeech()
 			if err != nil {
 				widget.Toast(i18n.T("m6d.speechUnavailable"))
 			}
-		default:
-			c.WakeAt(c.Now().Add(45 * time.Millisecond))
 		}
 	}
 	ui.Row(c, func() {
@@ -230,7 +231,10 @@ func (s *Shell) drawXLSSpeech(c *ui.Context, x *xlsDocument) {
 				d.stopSpeech()
 			}
 		}
-		ui.Checkbox(c, i18n.T("sheet.dropdown.enterSpeech"), &d.enterSpeech)
+		bindField(c, &d.enterSpeech, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+			// TODO(signals-field)
+			return ui.Checkbox(c, i18n.T("sheet.dropdown.enterSpeech"), signal)
+		})
 		ui.Div(c, layout.Grow(1))
 		if ui.Button(c, i18n.T("m6d.speechClose")).Clicked() {
 			d.stopSpeech()

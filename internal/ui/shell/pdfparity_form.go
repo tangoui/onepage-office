@@ -65,9 +65,15 @@ func (s *Shell) drawPDFFormFilling(c *ui.Context, v *pdfDocument) {
 						ui.Key(c, "text/"+field.ID, func() {
 							s.pdfFormRow(c, title, func() {
 								if field.Multiline {
-									ui.TextArea(c, &field.Value).A11yLabel(title).Disabled(field.Locked).Layout(layout.Grow(1), layout.H(72))
+									bindField(c, &field.Value, func(signal *ui.Signal[string]) *ui.TextAreaW {
+										// TODO(signals-field)
+										return ui.TextArea(c, signal).A11yLabel(title).Disabled(field.Locked).Layout(layout.Grow(1), layout.H(72))
+									})
 								} else {
-									ui.Input(c, &field.Value).A11yLabel(title).Disabled(field.Locked).Layout(layout.Grow(1))
+									bindField(c, &field.Value, func(signal *ui.Signal[string]) *ui.InputW {
+										// TODO(signals-field)
+										return ui.Input(c, signal).A11yLabel(title).Disabled(field.Locked).Layout(layout.Grow(1))
+									})
 								}
 							})
 						})
@@ -76,13 +82,19 @@ func (s *Shell) drawPDFFormFilling(c *ui.Context, v *pdfDocument) {
 						title := pdfFieldName(field.AltName, field.Name, field.ID)
 						ui.Key(c, "date/"+field.ID, func() {
 							s.pdfFormRow(c, title, func() {
-								ui.Input(c, &field.Value).Placeholder(field.Format).A11yLabel(title).Disabled(field.Locked).Layout(layout.Grow(1))
+								bindField(c, &field.Value, func(signal *ui.Signal[string]) *ui.InputW {
+									// TODO(signals-field)
+									return ui.Input(c, signal).Placeholder(field.Format).A11yLabel(title).Disabled(field.Locked).Layout(layout.Grow(1))
+								})
 							})
 						})
 					}
 					for _, field := range f.CheckBoxes {
 						ui.Key(c, "check/"+field.ID, func() {
-							ui.Checkbox(c, pdfFieldName(field.AltName, field.Name, field.ID), &field.Value).Disabled(field.Locked)
+							bindField(c, &field.Value, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+								// TODO(signals-field)
+								return ui.Checkbox(c, pdfFieldName(field.AltName, field.Name, field.ID), signal).Disabled(field.Locked)
+							})
 						})
 					}
 					for _, field := range f.RadioButtonGroups {
@@ -93,7 +105,10 @@ func (s *Shell) drawPDFFormFilling(c *ui.Context, v *pdfDocument) {
 							title := pdfFieldName(field.AltName, field.Name, field.ID)
 							ui.Key(c, "combo/"+field.ID, func() {
 								s.pdfFormRow(c, title, func() {
-									ui.Input(c, &field.Value).A11yLabel(title).Disabled(field.Locked).Layout(layout.Grow(1))
+									bindField(c, &field.Value, func(signal *ui.Signal[string]) *ui.InputW {
+										// TODO(signals-field)
+										return ui.Input(c, signal).A11yLabel(title).Disabled(field.Locked).Layout(layout.Grow(1))
+									})
 								})
 							})
 						} else {
@@ -105,14 +120,20 @@ func (s *Shell) drawPDFFormFilling(c *ui.Context, v *pdfDocument) {
 						ui.Key(c, "list/"+field.ID, func() {
 							s.pdfFormRow(c, title, func() {
 								if field.Multi {
-									ui.MultiSelect(c, &field.Values, ui.Opts(field.Options...)).A11yLabel(title).Disabled(field.Locked).Layout(layout.Grow(1))
+									bindField(c, &field.Values, func(signal *ui.Signal[[]string]) *ui.MultiSelectW {
+										// TODO(signals-field)
+										return ui.MultiSelect(c, signal, ui.Opts(field.Options...)).A11yLabel(title).Disabled(field.Locked).Layout(layout.Grow(1))
+									})
 									return
 								}
 								value := ""
 								if len(field.Values) != 0 {
 									value = field.Values[0]
 								}
-								if ui.Select(c, &value, ui.Opts(field.Options...)).A11yLabel(title).Disabled(field.Locked).Layout(layout.Grow(1)).Changed() {
+								if bindField(c, &value, func(signal *ui.Signal[string]) *ui.SelectW {
+									// TODO(signals-field)
+									return ui.Select(c, signal, ui.Opts(field.Options...)).A11yLabel(title).Disabled(field.Locked).Layout(layout.Grow(1))
+								}).Changed() {
 									field.Values = []string{value}
 								}
 							})
@@ -130,7 +151,10 @@ func (s *Shell) drawPDFFormFilling(c *ui.Context, v *pdfDocument) {
 func (s *Shell) drawPDFFormChoice(c *ui.Context, key, title string, value *string, choices []string, locked bool) {
 	ui.Key(c, key, func() {
 		s.pdfFormRow(c, title, func() {
-			ui.Select(c, value, ui.Opts(choices...)).A11yLabel(title).Disabled(locked).Layout(layout.Grow(1))
+			bindField(c, value, func(signal *ui.Signal[string]) *ui.SelectW {
+				// TODO(signals-field)
+				return ui.Select(c, signal, ui.Opts(choices...)).A11yLabel(title).Disabled(locked).Layout(layout.Grow(1))
+			})
 		})
 	})
 }

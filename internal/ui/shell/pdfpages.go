@@ -134,11 +134,20 @@ func (s *Shell) drawPDFPageDialogs(c *ui.Context, v *pdfDocument) {
 			ui.Column(c, func() {
 				ui.Row(c, func() {
 					label(c, i18n.T("pdf.convert.pageRange"), 13, s.palette().Ink2).Layout(layout.W(75))
-					ui.Input(c, &d.rangeText).A11yLabel(i18n.T("pdf.convert.pageRange")).Layout(layout.Grow(1))
+					bindField(c, &d.rangeText, func(signal *ui.Signal[string]) *ui.InputW {
+						// TODO(signals-field)
+						return ui.Input(c, signal).A11yLabel(i18n.T("pdf.convert.pageRange")).Layout(layout.Grow(1))
+					})
 				}, layout.Middle())
 				label(c, fmt.Sprintf(i18n.T("pdf.pages.forExample135PagesTotal"), len(v.Sizes)), 12, s.palette().Ink3)
-				ui.Checkbox(c, i18n.T("pdf.pages.deleteTheExtractedPagesFromTheOriginal"), &d.remove)
-				ui.Checkbox(c, i18n.T("pdf.pages.saveEachPageAsASeparateFile"), &d.separate)
+				bindField(c, &d.remove, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("pdf.pages.deleteTheExtractedPagesFromTheOriginal"), signal)
+				})
+				bindField(c, &d.separate, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("pdf.pages.saveEachPageAsASeparateFile"), signal)
+				})
 			}, layout.Pad(16), layout.Gap(8))
 		}, OnOK: func() bool {
 			pages := parsePDFRange(d.rangeText, len(v.Sizes))

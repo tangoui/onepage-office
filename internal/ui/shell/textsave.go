@@ -29,8 +29,11 @@ func (s *Shell) drawWordTextSave(c *ui.Context) {
 				p := s.palette()
 				label(c, filepath.Base(state.path), 13, p.Ink2)
 				label(c, i18n.T("shell.textsave.textEncoding"), 13, p.Ink)
-				ui.Select(c, &state.encoding, ui.Opts(string(textformat.UTF8), string(textformat.UTF16LE), string(textformat.UTF16BE),
-					string(textformat.GB18030), string(textformat.Big5), string(textformat.ShiftJIS))).A11yLabel(i18n.T("shell.textsave.textEncoding")).Layout(layout.W(210))
+				bindField(c, &state.encoding, func(signal *ui.Signal[string]) *ui.SelectW {
+					// TODO(signals-field)
+					return ui.Select(c, signal, ui.Opts(string(textformat.UTF8), string(textformat.UTF16LE), string(textformat.UTF16BE),
+						string(textformat.GB18030), string(textformat.Big5), string(textformat.ShiftJIS))).A11yLabel(i18n.T("shell.textsave.textEncoding")).Layout(layout.W(210))
+				})
 				label(c, i18n.T("shell.textsave.plainTextKeepsOnlyTheText"), 12, p.Ink3)
 			}, layout.Pad(16), layout.Gap(10))
 		}, OnOK: func() bool {

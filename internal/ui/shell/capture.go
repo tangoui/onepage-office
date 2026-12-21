@@ -221,8 +221,11 @@ func (s *Shell) drawCapture(c *ui.Context) {
 			ui.Column(c, func() {
 				if len(d.displays) > 1 {
 					ui.Row(c, func() {
-						ui.Select(c, &d.display, displayOptions(d.displays)).A11yLabel(i18n.T("capture.display")).Width(350).
-							Disabled(d.busy || d.ocrActive).Changed()
+						bindField(c, &d.display, func(signal *ui.Signal[string]) *ui.SelectW {
+							// TODO(signals-field)
+							return ui.Select(c, signal, displayOptions(d.displays)).A11yLabel(i18n.T("capture.display")).Width(350).
+								Disabled(d.busy || d.ocrActive)
+						}).Changed()
 						if ui.Button(c, i18n.T("capture.takeScreenshot")).Disabled(d.busy || d.ocrActive).Clicked() {
 							s.takeScreenshot()
 						}
@@ -300,14 +303,14 @@ func (s *Shell) drawCapturePreview(c *ui.Context, d *captureView) {
 		case e.Kind == input.Press && e.Button == input.ButtonLeft && r.Contains(e.Pos):
 			if d.pptPreset == "polygon" {
 				d.pptVertices = append(d.pptVertices, point)
-				c.Invalidate()
+				widget.Changed(c)
 				continue
 			}
 			d.start, d.end, d.dragging = point, point, true
-			c.Invalidate()
+			widget.Changed(c)
 		case e.Kind == input.Move && d.dragging:
 			d.end = point
-			c.Invalidate()
+			widget.Changed(c)
 		case e.Kind == input.Release && d.dragging:
 			d.dragging = false
 			selection := image.Rectangle{Min: d.start, Max: point}.Canon()
@@ -320,7 +323,7 @@ func (s *Shell) drawCapturePreview(c *ui.Context, d *captureView) {
 					d.setRegion(selection)
 				}
 			}
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}
 }
@@ -348,14 +351,20 @@ func (s *Shell) drawCaptureControls(c *ui.Context, d *captureView) {
 	ui.Row(c, func() {
 		for i, title := range []string{i18n.T("capture.left"), i18n.T("capture.top"), i18n.T("capture.width"), i18n.T("capture.height")} {
 			label(c, title, 12, s.palette().Ink2)
-			ui.Input(c, &d.fields[i]).A11yLabel(title).Layout(layout.W(56))
+			bindField(c, &d.fields[i], func(signal *ui.Signal[string]) *ui.InputW {
+				// TODO(signals-field)
+				return ui.Input(c, signal).A11yLabel(title).Layout(layout.W(56))
+			})
 		}
 		if ui.Button(c, i18n.T("capture.setRegion")).Clicked() {
 			d.applyRegionFields()
 		}
 	}, layout.Gap(6), layout.Middle())
 	ui.Row(c, func() {
-		ui.Checkbox(c, i18n.T("capture.markMode"), &d.marking)
+		bindField(c, &d.marking, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+			// TODO(signals-field)
+			return ui.Checkbox(c, i18n.T("capture.markMode"), signal)
+		})
 		if ui.Button(c, i18n.T("capture.markBorder")).Disabled(d.region.Empty()).Clicked() {
 			d.marks = append(d.marks, d.region)
 		}
@@ -381,11 +390,14 @@ func (s *Shell) drawCaptureControls(c *ui.Context, d *captureView) {
 				s.captureFeedback(err, "")
 			}
 		}
-		ui.Select(c, &d.language, []ui.Option{
-			{Value: "eng", Label: i18n.T("pdf.ocr.englishOnly")},
-			{Value: "chi_sim+eng", Label: i18n.T("pdf.ocr.simplifiedChineseEnglish")},
-			{Value: "chi_tra+eng", Label: i18n.T("pdf.ocr.traditionalChineseEnglish")},
-		}).A11yLabel(i18n.T("capture.ocrLanguage")).Layout(layout.W(160))
+		bindField(c, &d.language, func(signal *ui.Signal[string]) *ui.SelectW {
+			// TODO(signals-field)
+			return ui.Select(c, signal, []ui.Option{
+				{Value: "eng", Label: i18n.T("pdf.ocr.englishOnly")},
+				{Value: "chi_sim+eng", Label: i18n.T("pdf.ocr.simplifiedChineseEnglish")},
+				{Value: "chi_tra+eng", Label: i18n.T("pdf.ocr.traditionalChineseEnglish")},
+			}).A11yLabel(i18n.T("capture.ocrLanguage")).Layout(layout.W(160))
+		})
 		if ui.Button(c, i18n.T("capture.ocr")).Disabled(d.ocrActive).Clicked() {
 			s.recognizeCapture(d)
 		}
@@ -394,7 +406,10 @@ func (s *Shell) drawCaptureControls(c *ui.Context, d *captureView) {
 		label(c, i18n.T("capture.recognizing"), 12, s.palette().Ink2)
 	}
 	if d.ocrText != "" {
-		ui.TextArea(c, &d.ocrText).A11yLabel(i18n.T("capture.recognizedText")).ReadOnly().Rows(3)
+		bindField(c, &d.ocrText, func(signal *ui.Signal[string]) *ui.TextAreaW {
+			// TODO(signals-field)
+			return ui.TextArea(c, signal).A11yLabel(i18n.T("capture.recognizedText")).ReadOnly().Rows(3)
+		})
 		if ui.Button(c, i18n.T("capture.copyText")).Disabled(d.copyText == nil).Clicked() {
 			s.captureFeedback(d.copyText(d.ocrText), i18n.T("capture.copied"))
 		}

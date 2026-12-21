@@ -110,7 +110,7 @@ func (s *Shell) drawPPTThumbnails(c *ui.Context, tab *workspace.Doc, v *pptDocum
 				if hit.PressedNow {
 					pressed = i
 				}
-				if hit.FocusVisible {
+				if hit.FocusVisible() {
 					row.Border(2, popupFocusColor(c))
 				}
 				if selected {
@@ -128,13 +128,13 @@ func (s *Shell) drawPPTThumbnails(c *ui.Context, tab *workspace.Doc, v *pptDocum
 				rects = append(rects, row.Rect())
 				if hit.Clicked && !hit.PressedNow && !v.thumbDrag.active {
 					v.goTo(i, false)
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			})
 		}
 	}, layout.W(width), layout.Shrink(0), layout.Pad(12), layout.Gap(10))
 	v.thumbFocus = scroll.ID()
-	if scroll.Focusable(input.CursorDefault).FocusVisible {
+	if scroll.Focusable(input.CursorDefault).FocusVisible() {
 		scroll.Border(2, popupFocusColor(c))
 	}
 	if pos, ok := c.ContextMenuFor(v.thumbFocus); ok {
@@ -151,7 +151,7 @@ func (s *Shell) drawPPTThumbnails(c *ui.Context, tab *workspace.Doc, v *pptDocum
 			v.selectThumbnail(pressed, ev.Mods.Has(input.ModShift) || ev.Mods.Shortcut())
 			v.thumbDrag = pptThumbDrag{at: pressed, boundary: -1, start: ev.Pos.Y, active: true}
 			c.SetFocus(v.thumbFocus)
-			c.Invalidate()
+			widget.Changed(c)
 		case input.Move:
 			d := &v.thumbDrag
 			if !d.active || !d.moving && math.Abs(float64(ev.Pos.Y-d.start)) < 6 {
@@ -163,7 +163,7 @@ func (s *Shell) drawPPTThumbnails(c *ui.Context, tab *workspace.Doc, v *pptDocum
 				i = len(rects)
 			}
 			d.boundary = i
-			c.Invalidate()
+			widget.Changed(c)
 		case input.Release:
 			if ev.Button != input.ButtonLeft {
 				continue
@@ -174,11 +174,11 @@ func (s *Shell) drawPPTThumbnails(c *ui.Context, tab *workspace.Doc, v *pptDocum
 			}
 			if d.active {
 				v.thumbDrag = pptThumbDrag{}
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		case input.Cancel:
 			v.thumbDrag = pptThumbDrag{}
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}
 	for _, e := range c.EventsFor(v.thumbFocus) {
@@ -204,13 +204,13 @@ func (s *Shell) drawPPTThumbnails(c *ui.Context, tab *workspace.Doc, v *pptDocum
 				v.changed(tab)
 			}
 		}
-		c.Invalidate()
+		widget.Changed(c)
 	}
 	_, offset := scroll.Offset()
 	first, end = pptThumbWindow(offset, float64(max(scroll.Rect().H, c.Size().H/2)), stride, len(v.p.Slides))
 	if first != v.thumbFirst || end != v.thumbEnd {
 		v.thumbFirst, v.thumbEnd = first, end
-		c.Invalidate()
+		widget.Changed(c)
 	}
 	s.queuePPTThumbnailsIn(v, first, end)
 }
@@ -245,7 +245,7 @@ func (s *Shell) pptThumbMenu(c *ui.Context, tab *workspace.Doc, v *pptDocument, 
 		return widget.MenuItem{Label: name, Icon: icon, Run: func() {
 			if run() {
 				v.changed(tab)
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}}
 	}
@@ -333,9 +333,8 @@ func (s *Shell) queuePPTThumbnailsIn(v *pptDocument, first, end int) {
 		var thumbnails slidepaint.ThumbnailRenderer
 		for _, job := range jobs {
 			img := thumbnails.Draw(&job.slide, &presentation, 176, 99, slidepaint.Opt{Media: job.assets})
-			// The offscreen runner executes posted callbacks on the caller.
 			results <- pptThumbResult{job.target, job.generation, img}
-			post(func() {})
+			s.changed()
 		}
 	}()
 }

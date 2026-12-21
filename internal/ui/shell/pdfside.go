@@ -55,7 +55,7 @@ func (s *Shell) drawPDFSide(c *ui.Context, v *pdfDocument, width float32) {
 					if i == 2 {
 						s.loadPDFAnnots(v)
 					}
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}
 		}, layout.PadSE(6, 8, 8), layout.Gap(2))
@@ -99,7 +99,7 @@ func (s *Shell) drawPDFThumbs(c *ui.Context, v *pdfDocument, width float32) {
 				s.controlTip(c, box, hit, it.title, "", "")
 				if it.action != nil && hit.Clicked {
 					it.action()
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}
 		}, layout.PadVH(6, 8), layout.Gap(4))
@@ -129,7 +129,7 @@ func (s *Shell) drawPDFThumbs(c *ui.Context, v *pdfDocument, width float32) {
 	_, y := scroll.Offset()
 	if float32(y) != v.thumbOffset {
 		v.thumbOffset = float32(y)
-		c.Invalidate()
+		widget.Changed(c)
 	}
 	s.handlePDFThumbDrag(c, v, targets)
 	s.requestPDFThumbs(v, visible, c.PixelScale())
@@ -197,7 +197,7 @@ func (s *Shell) drawPDFThumb(c *ui.Context, v *pdfDocument, index int, y, width,
 	}
 	if selected && !v.thumbDragging {
 		v.SelectPage(index, modifiers.Has(input.ModMeta) || modifiers.Has(input.ModCtrl), modifiers.Has(input.ModShift))
-		c.Invalidate()
+		widget.Changed(c)
 	}
 	if pos, ok := c.ContextMenuFor(row.ID()); ok {
 		if !v.PageSelection[index] {
@@ -247,13 +247,13 @@ func (s *Shell) handlePDFThumbDrag(c *ui.Context, v *pdfDocument, targets []thum
 					break
 				}
 			}
-			c.Invalidate()
+			widget.Changed(c)
 		case input.Release:
 			if v.thumbDragging && v.thumbDrop >= 0 && !v.PageSelection[v.thumbDrop] {
 				s.movePDFThumbs(v, v.thumbDrag-1, v.thumbDrop)
 			}
 			v.thumbDrag, v.thumbDragging = 0, false
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}
 }
@@ -392,7 +392,7 @@ func (s *Shell) drawPDFOutline(c *ui.Context, v *pdfDocument, items []engine.Out
 		}, layout.H(30), layout.PadSE(0, 8, 8+float32(depth)*12), layout.Gap(6), layout.Middle()).Radius(5)
 		if buttonHit(c, row, item.Title, item.Page < 0, p.Hover).Clicked {
 			v.JumpToBookmark(item)
-			c.Invalidate()
+			widget.Changed(c)
 		}
 		s.drawPDFOutline(c, v, item.Children, depth+1)
 	}
@@ -438,8 +438,14 @@ func (s *Shell) drawPDFAnnots(c *ui.Context, v *pdfDocument, width float32) {
 		}
 	}
 	ui.Row(c, func() {
-		ui.Select(c, &v.filterType, types).A11yLabel(i18n.T("pdf.side.commentType")).Placeholder(i18n.T("pdf.side.allTypes")).Layout(layout.Grow(1), layout.MinW(0))
-		ui.Select(c, &v.filterAuthor, authors).A11yLabel(i18n.T("pdf.side.commentAuthor")).Placeholder(i18n.T("pdf.side.allAuthors")).Layout(layout.Grow(1), layout.MinW(0))
+		bindField(c, &v.filterType, func(signal *ui.Signal[string]) *ui.SelectW {
+			// TODO(signals-field)
+			return ui.Select(c, signal, types).A11yLabel(i18n.T("pdf.side.commentType")).Placeholder(i18n.T("pdf.side.allTypes")).Layout(layout.Grow(1), layout.MinW(0))
+		})
+		bindField(c, &v.filterAuthor, func(signal *ui.Signal[string]) *ui.SelectW {
+			// TODO(signals-field)
+			return ui.Select(c, signal, authors).A11yLabel(i18n.T("pdf.side.commentAuthor")).Placeholder(i18n.T("pdf.side.allAuthors")).Layout(layout.Grow(1), layout.MinW(0))
+		})
 	}, layout.Gap(6), layout.PadVH(8, 10))
 	ui.Div(c, layout.H(1)).Bg(p.Line)
 	ui.Scroll(c, func() {
@@ -494,7 +500,7 @@ func (s *Shell) drawPDFAnnots(c *ui.Context, v *pdfDocument, width float32) {
 					s.flags["pdfRight"] = true
 				}
 				v.Jump(a.page, a.Rect.Min.Y, true)
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}
 		if shown == 0 {
@@ -503,6 +509,6 @@ func (s *Shell) drawPDFAnnots(c *ui.Context, v *pdfDocument, width float32) {
 	}, layout.Grow(1), layout.MinH(0), layout.Pad(8))
 	if ui.Button(c, i18n.T("ribbon.toolbar.exportComments")).Layout(layout.Margin(geom.VH(8, 10))).Clicked() {
 		v.exportOpen = true
-		c.Invalidate()
+		widget.Changed(c)
 	}
 }

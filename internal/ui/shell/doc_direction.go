@@ -31,11 +31,11 @@ func (s *Shell) wordDirectionMenu(c *ui.Context) []widget.MenuItem {
 				})
 				s.wordChanged(v)
 			}
-			c.Invalidate()
+			widget.Changed(c)
 		}})
 	}
 	return append(items, widget.MenuItem{Label: i18n.T("doc.dropdown.directionOptions"), Run: func() {
 		s.openWordPageExtras(v, "direction")
-		c.Invalidate()
+		widget.Changed(c)
 	}})
 }

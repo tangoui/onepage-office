@@ -96,10 +96,16 @@ func (s *Shell) drawPDFPageAdjustments(c *ui.Context, v *pdfDocument) {
 			ui.Column(c, func() {
 				switch d.operation {
 				case "pageSize":
-					ui.Select(c, &d.choice, []ui.Option{{Value: "a4", Label: "A4"}, {Value: "a3", Label: "A3"}, {Value: "letter", Label: "Letter"}}).A11yLabel(title)
+					bindField(c, &d.choice, func(signal *ui.Signal[string]) *ui.SelectW {
+						// TODO(signals-field)
+						return ui.Select(c, signal, []ui.Option{{Value: "a4", Label: "A4"}, {Value: "a3", Label: "A3"}, {Value: "letter", Label: "Letter"}}).A11yLabel(title)
+					})
 				case "splitPage":
-					ui.RadioGroup(c, &d.choice, []ui.Option{{Value: "vertical", Label: i18n.T("pdf.parity.splitLeftRight")},
-						{Value: "horizontal", Label: i18n.T("pdf.parity.splitTopBottom")}})
+					bindField(c, &d.choice, func(signal *ui.Signal[string]) *ui.RadioGroupW {
+						// TODO(signals-field)
+						return ui.RadioGroup(c, signal, []ui.Option{{Value: "vertical", Label: i18n.T("pdf.parity.splitLeftRight")},
+							{Value: "horizontal", Label: i18n.T("pdf.parity.splitTopBottom")}})
+					})
 				case "deskew":
 					s.drawPDFDeskew(c, v, d)
 				case "outline":
@@ -180,11 +186,17 @@ func (s *Shell) drawPDFDeskew(c *ui.Context, v *pdfDocument, d *pdfPageAdjustmen
 			}
 		}
 		angle := i18n.T("pdf.parity.deskewAngle")
-		if ui.Input(c, &d.choice).A11yLabel(angle).Placeholder(angle).Layout(layout.Grow(1)).Changed() {
+		if bindField(c, &d.choice, func(signal *ui.Signal[string]) *ui.InputW {
+			// TODO(signals-field)
+			return ui.Input(c, signal).A11yLabel(angle).Placeholder(angle).Layout(layout.Grow(1))
+		}).Changed() {
 			p.automatic = false
 		}
 	}, layout.Gap(8))
-	ui.Checkbox(c, i18n.T("word.print.allPages"), &p.all)
+	bindField(c, &p.all, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+		// TODO(signals-field)
+		return ui.Checkbox(c, i18n.T("word.print.allPages"), signal)
+	})
 	if p.source == nil {
 		return
 	}
@@ -213,7 +225,10 @@ func (s *Shell) drawPDFBookmarkFields(c *ui.Context, v *pdfDocument, d *pdfPageA
 			choices = append(choices, ui.Option{Value: item.value, Label: i18n.T("pdf.parity." + item.label)})
 		}
 	}
-	ui.Select(c, &d.bookmarkOp, choices).A11yLabel(i18n.T("pdf.parity.bookmarkAction"))
+	bindField(c, &d.bookmarkOp, func(signal *ui.Signal[string]) *ui.SelectW {
+		// TODO(signals-field)
+		return ui.Select(c, signal, choices).A11yLabel(i18n.T("pdf.parity.bookmarkAction"))
+	})
 	if d.bookmarkOp != "add" {
 		ui.Scroll(c, func() {
 			ui.Column(c, func() {
@@ -240,7 +255,10 @@ func (s *Shell) drawPDFBookmarkFields(c *ui.Context, v *pdfDocument, d *pdfPageA
 		}, layout.H(132))
 	}
 	if d.bookmarkOp == "add" || d.bookmarkOp == "child" || d.bookmarkOp == "rename" {
-		ui.Input(c, &d.title).A11yLabel(i18n.T("pdf.parity.bookmarkTitle")).Placeholder(i18n.T("pdf.parity.bookmarkTitle"))
+		bindField(c, &d.title, func(signal *ui.Signal[string]) *ui.InputW {
+			// TODO(signals-field)
+			return ui.Input(c, signal).A11yLabel(i18n.T("pdf.parity.bookmarkTitle")).Placeholder(i18n.T("pdf.parity.bookmarkTitle"))
+		})
 	}
 }
 

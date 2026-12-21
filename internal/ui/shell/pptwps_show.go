@@ -51,7 +51,7 @@ func (s *Shell) drawPPTCustomShows(c *ui.Context, tab *workspace.Doc, v *pptDocu
 				if ui.Button(c, i18n.T("ribbon.toolbar.delete")).Disabled(at < 0).Clicked() && v.p.RemoveCustomShow(d.query) {
 					tab.Dirty = true
 					d.query, d.value = "", ""
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}, layout.Gap(6))
 		}, layout.Pad(16), layout.Gap(8))

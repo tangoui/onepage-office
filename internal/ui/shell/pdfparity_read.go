@@ -195,16 +195,16 @@ func (s *Shell) drawPDFPlayback(c *ui.Context, v *pdfDocument) {
 		ui.Row(c, func() {
 			if ui.Button(c, i18n.T("addons.previousPage")).Disabled(page == 0).Clicked() {
 				v.Current--
-				c.Invalidate()
+				widget.Changed(c)
 			}
 			label(c, fmt.Sprintf("%d / %d", page+1, len(v.Sizes)), 13, p.Ink)
 			if ui.Button(c, i18n.T("addons.nextPage")).Disabled(page == len(v.Sizes)-1).Clicked() {
 				v.Current++
-				c.Invalidate()
+				widget.Changed(c)
 			}
 			if ui.Button(c, i18n.T("shell.commands.close")).Clicked() {
 				v.exitPDFPlayback()
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}, layout.Abs(16, layout.Unset, 16, 10), layout.Center(), layout.Middle(), layout.Gap(10)).Bg(p.Panel)
 	}, layout.Fill()).Bg(color.NRGBA{R: 31, G: 33, B: 37, A: 255})

@@ -24,7 +24,10 @@ func (s *Shell) drawPPTWPSTools(c *ui.Context, v *pptDocument) bool {
 						return
 					}
 					disabled := s.macros.disabled
-					if ui.Checkbox(c, i18n.T("slides.parity.blockMacros"), &disabled).Changed() {
+					if bindField(c, &disabled, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+						// TODO(signals-field)
+						return ui.Checkbox(c, i18n.T("slides.parity.blockMacros"), signal)
+					}).Changed() {
 						s.SetMacrosDisabled(disabled)
 					}
 				}, layout.Pad(16))
@@ -61,7 +64,7 @@ func (s *Shell) drawPPTWPSTools(c *ui.Context, v *pptDocument) bool {
 					}, layout.H(150))
 					if ui.Button(c, i18n.T("slides.parity.reloadAddIns")).Disabled(runner == nil).Clicked() {
 						s.BindPluginRunner(runner)
-						c.Invalidate()
+						widget.Changed(c)
 					}
 					ui.Text(c, filepath.Join(s.st.DataDir(), "plugins")).Size(11).Color(p.Ink3)
 				}, layout.Pad(16), layout.Gap(8))

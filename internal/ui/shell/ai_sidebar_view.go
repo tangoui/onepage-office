@@ -3,6 +3,7 @@ package shell
 import (
 	"math"
 	"net/url"
+	"onepage-office/internal/ui/widget"
 	"slices"
 	"strings"
 
@@ -32,16 +33,16 @@ func (s *Shell) drawAISidebar(c *ui.Context, doc *workspace.Doc, width float32) 
 		ui.Row(c, func() {
 			if ui.Button(c, i18n.T("ai.assistant")).Text().Disabled(!chat.markdown).Clicked() {
 				chat.markdown = false
-				c.Invalidate()
+				widget.Changed(c)
 			}
 			if doc.Kind == kind.DOC && ui.Button(c, i18n.T("ai.markdownTab")).Text().Disabled(chat.markdown).Clicked() {
 				s.openMarkdownSidebar(doc)
-				c.Invalidate()
+				widget.Changed(c)
 			}
 			ui.Div(c, layout.Grow(1))
 			if ui.Button(c, "×").Text().A11yLabel(i18n.T("ai.closeSidebar")).Clicked() {
 				chat.open = false
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}, layout.H(42), layout.Middle(), layout.Gap(5), layout.PadVH(0, 12))
 		ui.Div(c, layout.H(1)).Bg(p.Line)
@@ -88,7 +89,7 @@ func (s *Shell) drawAISidebar(c *ui.Context, doc *workspace.Doc, width float32) 
 			}
 			if format != nil && format.eligible(ai.Summarize) && ui.Button(c, i18n.T("ai.summarize")).Primary().Clicked() {
 				s.beginAI(ai.Summarize, "")
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}, layout.Pad(12))
 	}, layout.W(width), layout.Shrink(0), layout.MinH(0)).Bg(p.Panel)
@@ -105,7 +106,7 @@ func (s *Shell) drawAISetup(c *ui.Context) bool {
 		ui.Text(c, i18n.T("ai.setupGuide")).Size(13).Color(p.Ink2).Layout(layout.MinW(0))
 		if ui.Button(c, i18n.T("ai.openSettings")).Primary().Clicked() {
 			s.openSettings(aiSettingsTab)
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}, layout.Pad(12), layout.Gap(8))
 	return false
@@ -130,7 +131,7 @@ func (s *Shell) drawAIDraft(c *ui.Context, chat *aiConversation) {
 				label(c, i18n.T("ai.preparing"), 12, p.Ink2)
 				if ui.Button(c, i18n.T("ai.stop")).Clicked() {
 					chat.discardDraft()
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}, layout.Gap(8), layout.Middle())
 			if ocr {
@@ -152,11 +153,14 @@ func (s *Shell) drawAIDraft(c *ui.Context, chat *aiConversation) {
 			} else if draft.operation == ai.Formula {
 				key = "ai.xlsFormulaInstruction"
 			}
-			ui.TextArea(c, &draft.instruction).Rows(3).A11yLabel(i18n.T(key)).
-				Placeholder(i18n.T(key)).Layout(layout.MinW(0)).Changed()
+			bindField(c, &draft.instruction, func(signal *ui.Signal[string]) *ui.TextAreaW {
+				// TODO(signals-field)
+				return ui.TextArea(c, signal).Rows(3).A11yLabel(i18n.T(key)).
+					Placeholder(i18n.T(key)).Layout(layout.MinW(0))
+			}).Changed()
 			if ui.Button(c, i18n.T("ai.preview")).Disabled(strings.TrimSpace(draft.instruction) == "").Clicked() {
 				s.prepareAIDraft(chat)
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}
 		if draft.ready {
@@ -183,7 +187,10 @@ func (s *Shell) drawAIDraft(c *ui.Context, chat *aiConversation) {
 			}
 			if !ai.IsLocal(draft.provider.Endpoint) && !slices.Contains(s.st.Settings().AI.TrustedIDs, draft.provider.ID) {
 				ui.Text(c, i18n.T("ai.firstSend", "host", target.Hostname())).Size(12).Color(p.Warn).Layout(layout.MinW(0))
-				ui.Checkbox(c, i18n.T("ai.trustService"), &draft.trust).Changed()
+				bindField(c, &draft.trust, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("ai.trustService"), signal)
+				}).Changed()
 			}
 		}
 		if draft.errorKey != "" {
@@ -192,11 +199,11 @@ func (s *Shell) drawAIDraft(c *ui.Context, chat *aiConversation) {
 		ui.Row(c, func() {
 			if draft.ready && ui.Button(c, i18n.T("ai.send")).Primary().Clicked() {
 				s.sendAI(chat)
-				c.Invalidate()
+				widget.Changed(c)
 			}
 			if ui.Button(c, i18n.T("ai.cancel")).Text().Clicked() {
 				chat.discardDraft()
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}, layout.Gap(5))
 	}, layout.Pad(12), layout.Gap(7), layout.MinW(0), layout.Shrink(0))
@@ -247,7 +254,7 @@ func (s *Shell) drawAIResult(c *ui.Context, chat *aiConversation, entry *aiResul
 				action := func(key string, fn func(string) bool) {
 					if ui.Button(c, i18n.T(key)).Text().Small().Disabled(!valid || fn == nil).Clicked() {
 						entry.written = fn(output)
-						c.Invalidate()
+						widget.Changed(c)
 					}
 				}
 				if entry.input.pdf == nil {
@@ -271,7 +278,7 @@ func (s *Shell) drawAIResult(c *ui.Context, chat *aiConversation, entry *aiResul
 				}
 				if ui.Button(c, i18n.T("ai.retry")).Text().Small().Disabled(chat.active != nil).Clicked() {
 					s.retryAI(chat, entry)
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}, layout.Gap(2))
 		}

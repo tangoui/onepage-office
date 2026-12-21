@@ -43,7 +43,10 @@ func (s *Shell) drawXLSTextColumns(c *ui.Context, x *xlsDocument) {
 				s.xlsField(c, i18n.T("sheet.m6.delimiter"), &d.delimiter,
 					localizedChoices("sheet.m6.comma", "sheet.m6.semicolon", "sheet.m6.tab", "sheet.m6.pipe", "sheet.m6.space"))
 			}
-			ui.Checkbox(c, i18n.T("sheet.ribbon.overwrite"), &d.overwrite)
+			bindField(c, &d.overwrite, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+				// TODO(signals-field)
+				return ui.Checkbox(c, i18n.T("sheet.ribbon.overwrite"), signal)
+			})
 		}, layout.Pad(16), layout.Gap(8))
 	}, func() error {
 		ws, _ := x.current()

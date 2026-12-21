@@ -15,15 +15,15 @@ func (s *Shell) wordNavigationMenu(c *ui.Context) []widget.MenuItem {
 	return []widget.MenuItem{
 		{Label: i18n.T("doc.dropdown.placeLeft"), Checked: show && !v.outlineOnRight, Run: func() {
 			s.flags["docSide"], v.outlineOnRight = true, false
-			c.Invalidate()
+			widget.Changed(c)
 		}},
 		{Label: i18n.T("doc.dropdown.placeRight"), Checked: show && v.outlineOnRight, Run: func() {
 			s.flags["docSide"], v.outlineOnRight = true, true
-			c.Invalidate()
+			widget.Changed(c)
 		}},
 		{Label: i18n.T("doc.dropdown.hidePane"), Checked: !show, Run: func() {
 			s.flags["docSide"] = false
-			c.Invalidate()
+			widget.Changed(c)
 		}},
 	}
 }
@@ -54,7 +54,7 @@ func (s *Shell) wordZoomMenu(c *ui.Context) []widget.MenuItem {
 	for _, zoom := range []int{50, 75, 100, 125, 150, 200} {
 		items = append(items, widget.MenuItem{Label: fmt.Sprintf("%d%%", zoom), Checked: tab.Zoom == zoom, Run: func() {
 			s.ws.SetZoom(tab.ID, zoom)
-			c.Invalidate()
+			widget.Changed(c)
 		}})
 	}
 	return append(items, widget.MenuItem{Separator: true}, widget.MenuItem{
@@ -70,7 +70,10 @@ func (s *Shell) drawWordZoom(c *ui.Context, v *wordDocument) {
 	widget.Dialog(c, &widget.DialogSpec{
 		Title: i18n.T("ribbon.toolbar.zoom"), Width: 320, Centered: true,
 		Body: func(c *ui.Context, _ int) {
-			if ui.Slider(c, &zoom, workspace.MinZoom, workspace.MaxZoom).Step(workspace.ZoomStep).A11yLabel(i18n.T("ribbon.toolbar.zoom")).Changed() {
+			if bindField(c, &zoom, func(signal *ui.Signal[float64]) *ui.SliderW {
+				// TODO(signals-field)
+				return ui.Slider(c, signal, workspace.MinZoom, workspace.MaxZoom).Step(workspace.ZoomStep).A11yLabel(i18n.T("ribbon.toolbar.zoom"))
+			}).Changed() {
 				s.ws.SetZoom(s.ws.Active().ID, int(zoom))
 			}
 		},

@@ -111,15 +111,24 @@ func (s *Shell) drawPDFRedactionDialogContents(c *ui.Context, v *pdfDocument) {
 			ui.Column(c, func() {
 				ui.Row(c, func() {
 					label(c, i18n.T("ribbon.toolbar.find"), 13, p.Ink2).Layout(layout.W(94))
-					field := ui.Input(c, &d.query.Keyword).A11yLabel(i18n.T("ribbon.toolbar.find")).Placeholder(i18n.T("pdf.redact.forExampleAPhoneNumberNationalIdNumber")).Layout(layout.Grow(1), layout.H(30))
+					field := bindField(c, &d.query.Keyword, func(signal *ui.Signal[string]) *ui.InputW {
+						// TODO(signals-field)
+						return ui.Input(c, signal).A11yLabel(i18n.T("ribbon.toolbar.find")).Placeholder(i18n.T("pdf.redact.forExampleAPhoneNumberNationalIdNumber")).Layout(layout.Grow(1), layout.H(30))
+					})
 					if box, ok := c.RectOf(field.ID()); d.focus && ok && box.W > 0 {
 						field.Focus()
 						d.focus = false
 					}
 				}, layout.Middle())
 				ui.Column(c, func() {
-					ui.Checkbox(c, i18n.T("pdf.redact.alsoMatchMobilePhoneNumbers11Digits"), &d.query.Phone)
-					ui.Checkbox(c, i18n.T("pdf.redact.alsoMatchAmountsNumbersFollowedByFor10"), &d.query.Amount)
+					bindField(c, &d.query.Phone, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+						// TODO(signals-field)
+						return ui.Checkbox(c, i18n.T("pdf.redact.alsoMatchMobilePhoneNumbers11Digits"), signal)
+					})
+					bindField(c, &d.query.Amount, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+						// TODO(signals-field)
+						return ui.Checkbox(c, i18n.T("pdf.redact.alsoMatchAmountsNumbersFollowedByFor10"), signal)
+					})
 				})
 			}, layout.Pad(16), layout.Gap(8))
 		}, OnOK: func() bool {
@@ -187,7 +196,7 @@ func (s *Shell) drawPDFRedactionProperties(c *ui.Context, v *pdfDocument, a pdfA
 			ui.Div(c, layout.Grow(1))
 			if ui.Button(c, i18n.T("pdf.advanced.done")).Clicked() {
 				v.SelectedAnnot = ""
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}, layout.Gap(8), layout.Middle())
 	}, layout.W(width), layout.Shrink(0), layout.PadVH(10, 12), layout.Gap(8)).Bg(p.Panel)

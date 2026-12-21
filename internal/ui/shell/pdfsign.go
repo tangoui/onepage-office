@@ -88,7 +88,10 @@ func (s *Shell) drawPDFSignature(c *ui.Context, v *pdfDocument) {
 				case 0:
 					s.drawSignaturePad(c, sig)
 				case 1:
-					ui.Input(c, &sig.name).A11yLabel(i18n.T("pdf.sign.signatureText")).Placeholder(i18n.T("pdf.sign.signatureText")).Layout(layout.H(46))
+					bindField(c, &sig.name, func(signal *ui.Signal[string]) *ui.InputW {
+						// TODO(signals-field)
+						return ui.Input(c, signal).A11yLabel(i18n.T("pdf.sign.signatureText")).Placeholder(i18n.T("pdf.sign.signatureText")).Layout(layout.H(46))
+					})
 					ui.Div(c, layout.H(105)).Bg(p.Paper).Radius(8).Paint(func(l *paint.List, r geom.Rect) {
 						layout := text.Shape(sig.name, signatureStyle(44), text.Options{MaxWidth: r.W - 20})
 						l.Glyphs(geom.Pt(r.X+(r.W-layout.Width)/2, r.Y+(r.H-layout.Height)/2), layout.Glyphs, sig.color)
@@ -105,12 +108,15 @@ func (s *Shell) drawPDFSignature(c *ui.Context, v *pdfDocument) {
 							}
 							if buttonHit(c, box, fmt.Sprintf(i18n.T("pdf.sign.signature"), i+1), false, p.Hover).Clicked {
 								sig.selected = i
-								c.Invalidate()
+								widget.Changed(c)
 							}
 						}
 					}, layout.MaxH(170), layout.Gap(6))
 				}
-				ui.Checkbox(c, i18n.T("pdf.sign.saveOnThisDeviceForLater"), &sig.save)
+				bindField(c, &sig.save, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("pdf.sign.saveOnThisDeviceForLater"), signal)
+				})
 			}, layout.Pad(16), layout.Gap(8))
 		}, OnOK: func() bool {
 			var raw []byte
@@ -167,13 +173,13 @@ func (s *Shell) drawSignaturePad(c *ui.Context, sig *pdfSignature) {
 			if e.Button == input.ButtonLeft && r.Contains(e.Pos) {
 				sig.drawing = true
 				sig.paths = append(sig.paths, []geom.Point{point})
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		case input.Move:
 			if sig.drawing && len(sig.paths) > 0 {
 				i := len(sig.paths) - 1
 				sig.paths[i] = append(sig.paths[i], point)
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		case input.Release:
 			sig.drawing = false
@@ -184,7 +190,7 @@ func (s *Shell) drawSignaturePad(c *ui.Context, sig *pdfSignature) {
 		s.pdfColorChoices(c, []color.NRGBA{pdfInkColors[4], pdfInkColors[1], defaultPDFInk}, []string{i18n.T("pdf.right.black"), i18n.T("pdf.right.blue"), i18n.T("pdf.right.red")}, sig.color, func(col color.NRGBA) { sig.color = col })
 		if ui.Button(c, i18n.T("pdf.advanced.remove")).Clicked() {
 			sig.paths = nil
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}, layout.Middle(), layout.Gap(6))
 }
@@ -270,7 +276,10 @@ func (s *Shell) drawPDFStamp(c *ui.Context, v *pdfDocument) {
 	}
 	widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("pdf.sign.customStamp2"), Width: 420, Body: func(c *ui.Context, _ int) {
 		ui.Column(c, func() {
-			ui.Input(c, &v.stampName).A11yLabel(i18n.T("pdf.sign.stampText")).Placeholder(i18n.T("pdf.sign.stampText")).MaxLength(36)
+			bindField(c, &v.stampName, func(signal *ui.Signal[string]) *ui.InputW {
+				// TODO(signals-field)
+				return ui.Input(c, signal).A11yLabel(i18n.T("pdf.sign.stampText")).Placeholder(i18n.T("pdf.sign.stampText")).MaxLength(36)
+			})
 		}, layout.Pad(16))
 	}, OnOK: func() bool {
 		name := strings.TrimSpace(v.stampName)

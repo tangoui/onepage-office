@@ -106,7 +106,10 @@ func (s *Shell) drawPPTSearch(c *ui.Context, v *pptDocument) {
 	query := i18n.T("ribbon.toolbar.find")
 	widget.Dialog(c, &widget.DialogSpec{Title: query, Width: 380, OK: i18n.T("ribbon.toolbar.next"),
 		Body: func(c *ui.Context, _ int) {
-			if ui.Input(c, &d.query).A11yLabel(query).Changed() {
+			if bindField(c, &d.query, func(signal *ui.Signal[string]) *ui.InputW {
+				// TODO(signals-field)
+				return ui.Input(c, signal).A11yLabel(query)
+			}).Changed() {
 				d.missing = false
 			}
 			if d.missing {

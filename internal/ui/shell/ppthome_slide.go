@@ -50,7 +50,7 @@ func (s *Shell) pastePPTMode(c *ui.Context, v *pptDocument, mode string) {
 	if changed {
 		v.changed(s.ws.Active())
 	}
-	c.Invalidate()
+	widget.Changed(c)
 }
 
 func freezePPTTheme(shapes []pptx.Shape, source *pptx.Slide) {
@@ -240,7 +240,10 @@ func (s *Shell) drawPPTReuseSlides(c *ui.Context, tab *workspace.Doc, v *pptDocu
 				for i, slide := range deck.Slides {
 					title := strings.Join(pptx.ShapeText(slide.Shapes), " ")
 					title = string([]rune(title)[:min(len([]rune(title)), 56)])
-					ui.Checkbox(c, fmt.Sprintf(i18n.T("slides.review.slide"), i+1, title), &d.reuseSelected[i])
+					bindField(c, &d.reuseSelected[i], func(signal *ui.Signal[bool]) *ui.CheckboxW {
+						// TODO(signals-field)
+						return ui.Checkbox(c, fmt.Sprintf(i18n.T("slides.review.slide"), i+1, title), signal)
+					})
 				}
 			})
 		}, OnOK: func() bool {

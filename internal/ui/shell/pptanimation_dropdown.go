@@ -31,7 +31,7 @@ func (s *Shell) pptDeleteAnimationMenu(c *ui.Context, v *pptDocument) []widget.M
 	for _, scope := range []string{"object", "slide", "deck"} {
 		items = append(items, widget.MenuItem{Label: i18n.T("slides.dropdown.animation." + scope),
 			Disabled: !v.canDeletePPTAnimations(scope),
-			Run:      func() { v.deletePPTAnimations(s.ws.Active(), scope); c.Invalidate() }})
+			Run:      func() { v.deletePPTAnimations(s.ws.Active(), scope); widget.Changed(c) }})
 	}
 	return append(items, widget.MenuItem{Separator: true}, widget.MenuItem{Label: i18n.T("slides.dropdown.animation.moreDelete"),
 		Run: func() { v.anim.options = pptAnimationOptions{deleteOpen: true, scope: "slide"} }})
@@ -84,10 +84,13 @@ func (s *Shell) drawPPTAnimationOptions(c *ui.Context, tab *workspace.Doc, v *pp
 		widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("ribbon.toolbar.removeAnimation"), Width: 430,
 			Body: func(c *ui.Context, _ int) {
 				ui.Column(c, func() {
-					ui.RadioGroup(c, &d.scope, []ui.Option{
-						{Label: i18n.T("slides.dropdown.animation.object"), Value: "object"},
-						{Label: i18n.T("slides.dropdown.animation.slide"), Value: "slide"},
-						{Label: i18n.T("slides.dropdown.animation.deck"), Value: "deck"},
+					bindField(c, &d.scope, func(signal *ui.Signal[string]) *ui.RadioGroupW {
+						// TODO(signals-field)
+						return ui.RadioGroup(c, signal, []ui.Option{
+							{Label: i18n.T("slides.dropdown.animation.object"), Value: "object"},
+							{Label: i18n.T("slides.dropdown.animation.slide"), Value: "slide"},
+							{Label: i18n.T("slides.dropdown.animation.deck"), Value: "deck"},
+						})
 					})
 				}, layout.Pad(16))
 			},
@@ -97,11 +100,14 @@ func (s *Shell) drawPPTAnimationOptions(c *ui.Context, tab *workspace.Doc, v *pp
 		widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("slides.dropdown.animation.moreText"), Width: 420,
 			Body: func(c *ui.Context, _ int) {
 				ui.Column(c, func() {
-					ui.RadioGroup(c, &d.build, []ui.Option{
-						{Label: i18n.T("slides.parity.allText"), Value: ""},
-						{Label: i18n.T("slides.parity.byParagraph"), Value: string(pptx.TextByParagraph)},
-						{Label: i18n.T("slides.parity.byWord"), Value: string(pptx.TextByWord)},
-						{Label: i18n.T("slides.parity.byLetter"), Value: string(pptx.TextByLetter)},
+					bindField(c, &d.build, func(signal *ui.Signal[string]) *ui.RadioGroupW {
+						// TODO(signals-field)
+						return ui.RadioGroup(c, signal, []ui.Option{
+							{Label: i18n.T("slides.parity.allText"), Value: ""},
+							{Label: i18n.T("slides.parity.byParagraph"), Value: string(pptx.TextByParagraph)},
+							{Label: i18n.T("slides.parity.byWord"), Value: string(pptx.TextByWord)},
+							{Label: i18n.T("slides.parity.byLetter"), Value: string(pptx.TextByLetter)},
+						})
 					})
 					wordTextField(c, i18n.T("slides.dropdown.animation.durationMs"), &d.duration)
 					wordTextField(c, i18n.T("slides.dropdown.animation.delayMs"), &d.delay)

@@ -36,6 +36,7 @@ func (s *Shell) drawWordPage(c *ui.Context, v *wordDocument, i int, page layout.
 	r := box.Rect()
 	liveSpelling := v.editor != nil && !s.st.Settings().DisableLiveSpelling
 	box.Paint(func(list *paint.List, r geom.Rect) {
+		widget.Observe(c)
 		s.measureDraw("word_page_paint", func() {
 			list.Clip(r, geom.Rad(0))
 			painter := wordPainter{list: list, view: v, ink: s.palette().PaperInk, scale: g.scale, showGrid: s.flags["docGrid"], liveSpelling: liveSpelling}
@@ -100,7 +101,7 @@ func (s *Shell) drawWordPage(c *ui.Context, v *wordDocument, i int, page layout.
 				s.wordChanged(v)
 			}
 			v.blinkStart = c.Now()
-			c.Invalidate()
+			widget.Changed(c)
 		case input.Move, input.Release:
 			if !v.dragging || !onPage && i != v.dragPage {
 				continue
@@ -113,7 +114,7 @@ func (s *Shell) drawWordPage(c *ui.Context, v *wordDocument, i int, page layout.
 				if event.Kind == input.Release && v.editor.ApplyPainter() {
 					s.wordChanged(v)
 				}
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}
 	}
@@ -810,7 +811,7 @@ func (s *Shell) drawWordRuler(c *ui.Context, v *wordDocument, width, zoom float3
 				}
 			}
 			if v.ruler.active || event.Kind == input.Release {
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}
 		for i, title := range []string{i18n.T("word.paint.leftIndent"), i18n.T("word.commands.firstLineIndent"), i18n.T("word.paint.rightIndent")} {
@@ -837,7 +838,7 @@ func (s *Shell) drawWordRuler(c *ui.Context, v *wordDocument, width, zoom float3
 				v.editor.SetRulerIndent(handle, wordIndentValue(handle, moved, left, right, bodyLeft, zoom))
 				v.ruler = wordRulerDrag{handle: handle, x: moved, showUntil: c.Now().Add(2 * time.Second)}
 				s.wordChanged(v)
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}
 		if v.ruler.active || c.Now().Before(v.ruler.showUntil) {

@@ -65,7 +65,10 @@ func (s *Shell) drawXLSTableBatch(c *ui.Context, x *xlsDocument) {
 			}
 			if d.key == "sheet.dropdown.splitWorksheet" {
 				s.xlsField(c, i18n.T("sheet.dropdown.splitColumn"), &d.column, nil)
-				ui.Checkbox(c, i18n.T("sheet.data.myDataHasHeaders"), &d.header)
+				bindField(c, &d.header, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("sheet.data.myDataHasHeaders"), signal)
+				})
 				return
 			}
 			if d.key != "sheet.dropdown.splitWorkbook" {
@@ -74,7 +77,12 @@ func (s *Shell) drawXLSTableBatch(c *ui.Context, x *xlsDocument) {
 			s.xlsDialogSection(c, i18n.T("sheet.dropdown.batchSelectSheets"))
 			ui.Scroll(c, func() {
 				for i, name := range d.sheets {
-					ui.Key(c, name, func() { ui.Checkbox(c, name, &d.selected[i]) })
+					ui.Key(c, name, func() {
+						bindField(c, &d.selected[i], func(signal *ui.Signal[bool]) *ui.CheckboxW {
+							// TODO(signals-field)
+							return ui.Checkbox(c, name, signal)
+						})
+					})
 				}
 			}, layout.H(min(170, 28*float32(len(d.sheets))+4)), layout.Gap(4))
 		}, layout.Pad(16), layout.Gap(8))

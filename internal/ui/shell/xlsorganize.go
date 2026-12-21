@@ -114,7 +114,10 @@ func (s *Shell) drawXLSDuplicateFields(c *ui.Context, x *xlsDocument, d *xlsOrga
 	}
 	top, left, _, _ := d.region.Limits()
 	label(c, d.source, 12, s.palette().Ink2)
-	ui.Checkbox(c, i18n.T("sheet.data.myDataHasHeaders"), &d.header)
+	bindField(c, &d.header, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+		// TODO(signals-field)
+		return ui.Checkbox(c, i18n.T("sheet.data.myDataHasHeaders"), signal)
+	})
 	label(c, i18n.T("sheet.m6.chooseColumns"), 12, s.palette().Ink2)
 	ui.Scroll(c, func() {
 		for i := range d.columns {
@@ -125,7 +128,10 @@ func (s *Shell) drawXLSDuplicateFields(c *ui.Context, x *xlsDocument, d *xlsOrga
 						name += " · " + title
 					}
 				}
-				ui.Checkbox(c, name, &d.columns[i])
+				bindField(c, &d.columns[i], func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, name, signal)
+				})
 			})
 		}
 	}, layout.H(min(188, float32(len(d.columns))*28+8)), layout.Pad(4)).Border(1, s.palette().Line).Radius(5)
@@ -144,10 +150,16 @@ func (s *Shell) drawXLSSlicerFields(c *ui.Context, d *xlsOrganize) {
 		}
 	}
 	if index >= 0 && index < len(d.slicers) {
-		ui.Input(c, &d.query).Placeholder(i18n.T("sheet.data.search")).A11yLabel(i18n.T("sheet.data.search"))
+		bindField(c, &d.query, func(signal *ui.Signal[string]) *ui.InputW {
+			// TODO(signals-field)
+			return ui.Input(c, signal).Placeholder(i18n.T("sheet.data.search")).A11yLabel(i18n.T("sheet.data.search"))
+		})
 		ui.Scroll(c, func() {
 			all := !slices.Contains(d.selected, false)
-			if ui.Checkbox(c, i18n.T("sheet.data.selectAll"), &all).Changed() {
+			if bindField(c, &all, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+				// TODO(signals-field)
+				return ui.Checkbox(c, i18n.T("sheet.data.selectAll"), signal)
+			}).Changed() {
 				for i := range d.selected {
 					d.selected[i] = all
 				}
@@ -156,7 +168,12 @@ func (s *Shell) drawXLSSlicerFields(c *ui.Context, d *xlsOrganize) {
 			for i, value := range d.slicers[index].Choices {
 				name := xlsPivotChoiceLabel(value)
 				if strings.Contains(strings.ToLower(name), query) {
-					ui.Key(c, i, func() { ui.Checkbox(c, name, &d.selected[i]) })
+					ui.Key(c, i, func() {
+						bindField(c, &d.selected[i], func(signal *ui.Signal[bool]) *ui.CheckboxW {
+							// TODO(signals-field)
+							return ui.Checkbox(c, name, signal)
+						})
+					})
 				}
 			}
 		}, layout.H(188), layout.Pad(4)).Border(1, s.palette().Line).Radius(5)

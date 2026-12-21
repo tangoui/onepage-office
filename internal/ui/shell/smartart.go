@@ -52,7 +52,10 @@ func (s *Shell) drawSmartArtEditor(c *ui.Context, editor *smartArtEditor, apply 
 						field := fmt.Sprintf(i18n.T("shell.smartart.text"), i+1)
 						ui.Row(c, func() {
 							label(c, field, 12, p.Ink2).Layout(layout.W(48))
-							ui.TextArea(c, &editor.values[i]).A11yLabel(field).Layout(layout.Grow(1), layout.H(52))
+							bindField(c, &editor.values[i], func(signal *ui.Signal[string]) *ui.TextAreaW {
+								// TODO(signals-field)
+								return ui.TextArea(c, signal).A11yLabel(field).Layout(layout.Grow(1), layout.H(52))
+							})
 							if editor.template != "" && ui.Button(c, i18n.T("ribbon.toolbar.delete")).Disabled(len(editor.values) <= 1).Clicked() {
 								remove = i
 							}

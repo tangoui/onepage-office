@@ -58,12 +58,12 @@ func (s *Shell) drawPPTSorter(c *ui.Context, tab *workspace.Doc, v *pptDocument)
 						if hit.PressedNow {
 							pressed = index
 						}
-						if hit.FocusVisible {
+						if hit.FocusVisible() {
 							box.Border(2, popupFocusColor(c))
 						}
 						if hit.Clicked && !hit.PressedNow && !v.thumbDrag.active {
 							v.goTo(index, false)
-							c.Invalidate()
+							widget.Changed(c)
 						}
 						rects = append(rects, box.Rect())
 						if v.thumbDrag.moving && v.thumbDrag.boundary == index {
@@ -75,7 +75,7 @@ func (s *Shell) drawPPTSorter(c *ui.Context, tab *workspace.Doc, v *pptDocument)
 		}
 	}, layout.Grow(1), layout.Pad(24), layout.Gap(22)).Label(i18n.T("ribbon.toolbar.slideSorter"))
 	v.thumbFocus = list.ID()
-	if list.Focusable(input.CursorDefault).FocusVisible {
+	if list.Focusable(input.CursorDefault).FocusVisible() {
 		list.Border(2, popupFocusColor(c))
 	}
 	if pos, ok := c.ContextMenuFor(v.thumbFocus); ok {
@@ -95,7 +95,7 @@ func (s *Shell) drawPPTSorter(c *ui.Context, tab *workspace.Doc, v *pptDocument)
 			if event.Clicks == 2 {
 				v.viewMode = 0
 			}
-			c.Invalidate()
+			widget.Changed(c)
 		case input.Move:
 			d := &v.thumbDrag
 			if d.active && math.Hypot(float64(event.Pos.X-d.startX), float64(event.Pos.Y-d.start)) >= 6 {
@@ -105,7 +105,7 @@ func (s *Shell) drawPPTSorter(c *ui.Context, tab *workspace.Doc, v *pptDocument)
 				if at >= 0 && event.Pos.X > rects[at].X+rects[at].W/2 {
 					d.boundary++
 				}
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		case input.Release:
 			if event.Button != input.ButtonLeft {
@@ -117,11 +117,11 @@ func (s *Shell) drawPPTSorter(c *ui.Context, tab *workspace.Doc, v *pptDocument)
 			}
 			if d.active {
 				v.thumbDrag = pptThumbDrag{}
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		case input.Cancel:
 			v.thumbDrag = pptThumbDrag{}
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}
 	for _, event := range c.EventsFor(v.thumbFocus) {
@@ -145,7 +145,7 @@ func (s *Shell) drawPPTSorter(c *ui.Context, tab *workspace.Doc, v *pptDocument)
 		case input.KeyEnter:
 			v.viewMode = 0
 		}
-		c.Invalidate()
+		widget.Changed(c)
 	}
 	s.queuePPTThumbnails(v)
 }
@@ -167,7 +167,7 @@ func (s *Shell) drawPPTReading(c *ui.Context, v *pptDocument) {
 				box := ui.Row(c, func() { label(c, item.name, 13, p.Ink) }, layout.H(28), layout.Middle(), layout.PadVH(0, 12)).Radius(6)
 				if buttonHit(c, box, item.name, false, p.Hover).Clicked {
 					item.run()
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}
 		}, layout.H(34), layout.Center(), layout.Middle())
@@ -254,11 +254,14 @@ func (s *Shell) drawPPTPrint(c *ui.Context, v *pptDocument) {
 				}
 				if buttonHit(c, btn, value, false, p.Hover).Clicked {
 					state.handout = n
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}
 		}, layout.Gap(8))
-		ui.Checkbox(c, i18n.T("slides.commands.notesPage"), &state.notes)
+		bindField(c, &state.notes, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+			// TODO(signals-field)
+			return ui.Checkbox(c, i18n.T("slides.commands.notesPage"), signal)
+		})
 	}, OnOK: func() bool {
 		if s.pdf.print == nil {
 			return false

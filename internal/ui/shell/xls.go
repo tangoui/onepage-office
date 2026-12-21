@@ -373,8 +373,11 @@ func (s *Shell) drawXLSFormulaBar(c *ui.Context, x *xlsDocument) {
 	}
 	ui.Row(c, func() {
 		ui.StackBox(c, func() {
-			address := ui.Input(c, &x.address).Width(96).Size(ui.Small).Bg(p.Panel).A11yLabel(i18n.T("sheet.nameBox")).
-				Layout(layout.H(24), layout.Shrink(0))
+			address := bindField(c, &x.address, func(signal *ui.Signal[string]) *ui.InputW {
+				// TODO(signals-field)
+				return ui.Input(c, signal).Width(96).Size(ui.Small).Bg(p.Panel).A11yLabel(i18n.T("sheet.nameBox")).
+					Layout(layout.H(24), layout.Shrink(0))
+			})
 			x.addressFocus = address.Focused()
 			if address.Submitted() {
 				if err := view.GoTo(ws, x.address); err != nil {
@@ -384,7 +387,7 @@ func (s *Shell) drawXLSFormulaBar(c *ui.Context, x *xlsDocument) {
 					x.updateSelection()
 				}
 				c.SetFocus(x.gridID)
-				c.Invalidate()
+				widget.Changed(c)
 			}
 			names := ui.Row(c, func() { chevron(c, p.Ink4) }, layout.Abs(layout.Unset, 1, 1, 1),
 				layout.W(17), layout.Center(), layout.Middle())
@@ -463,7 +466,7 @@ func (s *Shell) drawXLSTabs(c *ui.Context, x *xlsDocument) {
 		add := ui.Row(c, func() { label(c, "＋", 14, p.Ink3) }, layout.H(28), layout.PadVH(0, 10), layout.Middle())
 		if buttonHit(c, add, i18n.T("sheet.newWorksheet"), false, p.Hover).Clicked {
 			xlsToast(x.addSheet(len(names)))
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}, layout.H(30), layout.Shrink(0), layout.Middle(), layout.Gap(1), layout.PadVH(0, 6)).
 		Bg(p.Panel2).Clip().Paint(func(l *paint.List, r geom.Rect) {
@@ -492,19 +495,22 @@ func (s *Shell) drawXLSTab(c *ui.Context, x *xlsDocument, name string, active bo
 	}
 	box := ui.Row(c, func() {
 		if x.renameTab == name {
-			in := ui.Input(c, &x.renameValue).Width(90).Size(ui.Small).A11yLabel(i18n.T("sheet.renameWorksheet"))
+			in := bindField(c, &x.renameValue, func(signal *ui.Signal[string]) *ui.InputW {
+				// TODO(signals-field)
+				return ui.Input(c, signal).Width(90).Size(ui.Small).A11yLabel(i18n.T("sheet.renameWorksheet"))
+			})
 			if x.renameFocus {
 				in.Focus().SelectAll()
 				x.renameFocus = false
 			} else if in.Submitted() || !in.Focused() {
 				xlsToast(x.renameSheet(name, x.renameValue))
 				x.renameTab = ""
-				c.Invalidate()
+				widget.Changed(c)
 			}
 			for _, key := range c.KeysFor(in.ID()) {
 				if key.Down && key.Key == input.KeyEscape {
 					x.renameTab = ""
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}
 		} else {
@@ -527,13 +533,13 @@ func (s *Shell) drawXLSTab(c *ui.Context, x *xlsDocument, name string, active bo
 		box.A11yState(a11y.Selected).Bg(p.Panel)
 	}
 	hit := box.Focusable(input.CursorPointer)
-	if hit.Hovered && !active {
+	if hit.Hovered() && !active {
 		box.Bg(p.Hover)
 	}
 	if hit.Clicked && x.dragTab == "" && x.renameTab == "" {
 		x.groupSheets = false
 		xlsToast(x.switchSheet(name))
-		c.Invalidate()
+		widget.Changed(c)
 	}
 	for _, e := range c.PointerEvents() {
 		if e.Button != input.ButtonLeft {
@@ -553,7 +559,7 @@ func (s *Shell) drawXLSTab(c *ui.Context, x *xlsDocument, name string, active bo
 				x.groupSheets = false
 				xlsToast(x.switchSheet(name))
 			}
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}
 	if pos, ok := c.ContextMenuFor(box.ID()); ok {

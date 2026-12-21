@@ -100,7 +100,7 @@ func (s *Shell) drawXLSGridBody(c *ui.Context, x *xlsDocument) {
 			cursor = input.CursorCopy
 		}
 	}
-	if box.Focusable(cursor).FocusVisible {
+	if box.Focusable(cursor).FocusVisible() {
 		box.Border(2, popupFocusColor(c))
 	}
 	c.CaptureTab(box.ID())
@@ -110,7 +110,7 @@ func (s *Shell) drawXLSGridBody(c *ui.Context, x *xlsDocument) {
 		}
 		view.ScrollBy(ws, dx, dy)
 		grid = view.Layout(ws, r.Size(), zoom).WithFillHandle(view.Primary())
-		c.Invalidate()
+		widget.Changed(c)
 	}
 	view.grid = grid
 	charts := x.book.Charts(ws.Name())
@@ -141,6 +141,9 @@ func (s *Shell) drawXLSGridBody(c *ui.Context, x *xlsDocument) {
 		s.xlsGridMenu(c, x, pos, cell)
 	}
 	box.Paint(func(l *paint.List, bounds geom.Rect) {
+		widget.Observe(c)
+		// Rendering uses the solved viewport. Input independently computes
+		// its grid from the last geometry at the start of each build.
 		view.grid = view.Layout(ws, bounds.Size(), zoom).WithFillHandle(view.Primary())
 		paintXLSGrid(c, l, bounds, p, x, ws, view)
 		paintXLSNotes(l, bounds, view, notes, p.Err)
@@ -182,7 +185,7 @@ func (s *Shell) xlsGridPointerWithCharts(c *ui.Context, x *xlsDocument, bounds g
 				at.X < v.grid.HeaderWidth && at.Y < v.grid.HeaderHeight {
 				if button := slices.IndexFunc(xlsOutlineButtons(ws, v.grid), func(button xlsOutlineButton) bool { return button.bounds.Contains(at) }); button >= 0 {
 					xlsToast(x.mutate(xlsOutlineButtons(ws, v.grid)[button].op))
-					c.Invalidate()
+					widget.Changed(c)
 					continue
 				}
 			}
@@ -199,14 +202,14 @@ func (s *Shell) xlsGridPointerWithCharts(c *ui.Context, x *xlsDocument, bounds g
 				} else {
 					v.resize = &xlsResizeDrag{row: isRow, index: index, start: axis, preview: axis, original: px}
 				}
-				c.Invalidate()
+				widget.Changed(c)
 				continue
 			}
 			if region, hasFilter := ws.FilterRange(); hasFilter && area == sheetview.Cell &&
 				row == region.Start.Row && col >= region.Start.Col && col <= region.End.Col {
 				if rect := filterButtonRect(v.grid.RectOf(row, col)); xlsFilterPress(e, bounds, rect) {
 					x.openFilter(col, geom.Pt(bounds.X+rect.X, bounds.Y+rect.Bottom()))
-					c.Invalidate()
+					widget.Changed(c)
 					continue
 				}
 			}
@@ -217,7 +220,7 @@ func (s *Shell) xlsGridPointerWithCharts(c *ui.Context, x *xlsDocument, bounds g
 					v.fill = &xlsFillDrag{source: v.Primary(), pointer: e.Pos}
 					c.SetFocus(x.gridID)
 				}
-				c.Invalidate()
+				widget.Changed(c)
 				continue
 			}
 			if edit := x.edit; edit != nil {
@@ -233,7 +236,7 @@ func (s *Shell) xlsGridPointerWithCharts(c *ui.Context, x *xlsDocument, bounds g
 					if edit.insertRef(ws.Name(), rng) {
 						edit.pointed = ref
 						c.SetFocus(edit.editorID)
-						c.Invalidate()
+						widget.Changed(c)
 						continue
 					}
 				}
@@ -249,7 +252,7 @@ func (s *Shell) xlsGridPointerWithCharts(c *ui.Context, x *xlsDocument, bounds g
 			if area == sheetview.Cell && e.Clicks >= 2 {
 				s.beginXLSEdit(c, x, nil, false)
 			}
-			c.Invalidate()
+			widget.Changed(c)
 		case input.Move, input.Release:
 			if resize := v.resize; resize != nil {
 				axis := e.Pos.X
@@ -269,7 +272,7 @@ func (s *Shell) xlsGridPointerWithCharts(c *ui.Context, x *xlsDocument, bounds g
 						xlsToast(x.resizeAxis(resize.row, resize.index, resize.index, units))
 					}
 				}
-				c.Invalidate()
+				widget.Changed(c)
 				continue
 			}
 			if f := v.fill; f != nil {
@@ -295,7 +298,7 @@ func (s *Shell) xlsGridPointerWithCharts(c *ui.Context, x *xlsDocument, bounds g
 					v.fill = nil
 					xlsToast(x.applyFill(f.source, f.direction, f.count))
 				}
-				c.Invalidate()
+				widget.Changed(c)
 				continue
 			}
 			if v.dragArea == sheetview.Outside || v.dragArea == sheetview.Corner {
@@ -319,14 +322,14 @@ func (s *Shell) xlsGridPointerWithCharts(c *ui.Context, x *xlsDocument, bounds g
 				v.Select(ws, row, col, v.dragArea, true, false)
 				if previous != v.Primary() {
 					x.updateSelection()
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}
 			if e.Kind == input.Release {
 				v.dragArea = sheetview.Outside
 				if x.painter != nil {
 					xlsToast(x.applyPainter())
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}
 		}
@@ -374,7 +377,7 @@ func (s *Shell) xlsGridKeys(c *ui.Context, x *xlsDocument) {
 			}
 			if key.Key == input.KeyEnter && x.review.enterSpeech {
 				x.startXLSSpeech(xlsSpeechCell, speech.SystemVoice)
-				c.Invalidate()
+				widget.Changed(c)
 				continue
 			}
 			if key.Key == input.KeyEnter && x.clip != nil && x.clip.cut {
@@ -406,12 +409,12 @@ func (s *Shell) xlsGridKeys(c *ui.Context, x *xlsDocument) {
 			continue
 		case input.KeyDelete, input.KeyBackspace:
 			xlsToast(x.deleteValues())
-			c.Invalidate()
+			widget.Changed(c)
 			continue
 		case input.KeyEscape:
 			x.clip, v.fill = nil, nil
 			x.painter = nil
-			c.Invalidate()
+			widget.Changed(c)
 			continue
 		case input.KeyF2:
 			s.beginXLSEdit(c, x, nil, false)
@@ -419,13 +422,13 @@ func (s *Shell) xlsGridKeys(c *ui.Context, x *xlsDocument) {
 		case input.KeyF, input.KeyH, input.KeyG:
 			if mod {
 				x.openFind(map[input.Key]string{input.KeyF: i18n.T("ribbon.toolbar.find"), input.KeyH: i18n.T("word.review.replace"), input.KeyG: i18n.T("word.review.goTo")}[key.Key])
-				c.Invalidate()
+				widget.Changed(c)
 			}
 			continue
 		case input.KeyF3:
 			if shift {
 				x.openFunctions("")
-				c.Invalidate()
+				widget.Changed(c)
 			}
 			continue
 		default:
@@ -433,7 +436,7 @@ func (s *Shell) xlsGridKeys(c *ui.Context, x *xlsDocument) {
 		}
 		v.Reveal(v.Active())
 		x.updateSelection()
-		c.Invalidate()
+		widget.Changed(c)
 	}
 }
 
@@ -776,7 +779,7 @@ func paintXLSCell(c *ui.Context, l *paint.List, p theme.Palette, x *xlsDocument,
 	font, replaced := xlsDocumentFont(font, style.Font, value)
 	if replaced && !x.fontsReplaced {
 		x.fontsReplaced = true
-		c.Invalidate()
+		widget.Changed(c)
 	}
 	inset := geom.Insets{Left: (6 + float32(style.Indent)*12) * scale, Right: 6 * scale}
 	if rotation := style.TextRotation; rotation != 0 {

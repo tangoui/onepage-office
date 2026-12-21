@@ -74,8 +74,14 @@ func (s *Shell) drawXLSDataTools(c *ui.Context, x *xlsDocument) {
 				s.xlsAdvancedField(c, i18n.T("sheet.parity.function"), &d.function, xlsAggregateOptions())
 				s.xlsAdvancedField(c, i18n.T("sheet.advanced.startingCell"), &d.target, nil)
 				s.drawXLSDataItems(c, d, i18n.T("sheet.parity.reference"), false)
-				ui.Checkbox(c, i18n.T("sheet.parity.topLabels"), &d.topLabels)
-				ui.Checkbox(c, i18n.T("sheet.parity.leftLabels"), &d.leftLabels)
+				bindField(c, &d.topLabels, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("sheet.parity.topLabels"), signal)
+				})
+				bindField(c, &d.leftLabels, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("sheet.parity.leftLabels"), signal)
+				})
 			case "x:dropdown-list":
 				label(c, xlsAdvancedRange(d.region), 12, s.palette().Ink3)
 				s.drawXLSDataItems(c, d, i18n.T("sheet.parity.listItem"), true)
@@ -86,7 +92,10 @@ func (s *Shell) drawXLSDataTools(c *ui.Context, x *xlsDocument) {
 
 func (s *Shell) drawXLSDataItems(c *ui.Context, d *xlsDataTools, field string, reorder bool) {
 	ui.Row(c, func() {
-		ui.Input(c, &d.choice).A11yLabel(field).Placeholder(field).Layout(layout.Grow(1), layout.MinW(0))
+		bindField(c, &d.choice, func(signal *ui.Signal[string]) *ui.InputW {
+			// TODO(signals-field)
+			return ui.Input(c, signal).A11yLabel(field).Placeholder(field).Layout(layout.Grow(1), layout.MinW(0))
+		})
 		if s.xlsDialogButton(c, i18n.T("sheet.parity.add"), false, strings.TrimSpace(d.choice) == "") {
 			d.items = append(d.items, strings.TrimSpace(d.choice))
 			d.choice = ""

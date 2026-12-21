@@ -387,7 +387,7 @@ func (s *Shell) handleWordButton(c *ui.Context, it ribbon.Item, hit ui.Interacti
 		s.run(c, it.Action)
 	}
 	s.wordChanged(v)
-	c.Invalidate()
+	widget.Changed(c)
 	return true
 }
 
@@ -400,7 +400,7 @@ func (s *Shell) openWordDropdown(c *ui.Context, r geom.Rect, title string) bool 
 	var items []widget.MenuItem
 	add := func(label, key, arg string) {
 		items = append(items, widget.MenuItem{
-			Label: label, Run: func() { s.wordFormatCommand(key, arg); c.Invalidate() },
+			Label: label, Run: func() { s.wordFormatCommand(key, arg); widget.Changed(c) },
 		})
 	}
 	switch title {
@@ -437,7 +437,7 @@ func (s *Shell) openWordDropdown(c *ui.Context, r geom.Rect, title string) bool 
 			swatch := wordColor(color.hex, s.palette().Ink)
 			items = append(items, widget.MenuItem{Label: color.name, Swatch: &swatch, Run: func() {
 				s.wordFormatCommand(key, value)
-				c.Invalidate()
+				widget.Changed(c)
 			}})
 		}
 	case i18n.T("ribbon.toolbar.bullets"), i18n.T("ribbon.toolbar.numbering"):
@@ -448,15 +448,15 @@ func (s *Shell) openWordDropdown(c *ui.Context, r geom.Rect, title string) bool 
 			styles = []struct{ label, format, pattern string }{{"1. 2. 3.", "decimal", "%1."}, {"a) b) c)", "lowerLetter", "%1)"}, {i18n.T("word.commands.message513"), "chineseCounting", "%1、"}, {"I. II. III.", "upperRoman", "%1."}}
 		}
 		for _, sty := range styles {
-			items = append(items, widget.MenuItem{Label: sty.label, Run: func() { e.SetList(sty.format, sty.pattern); s.wordChanged(v); c.Invalidate() }})
+			items = append(items, widget.MenuItem{Label: sty.label, Run: func() { e.SetList(sty.format, sty.pattern); s.wordChanged(v); widget.Changed(c) }})
 		}
-		items = append(items, widget.MenuItem{Label: i18n.T("ribbon.toolbar.none"), Run: func() { e.SetList("", ""); s.wordChanged(v); c.Invalidate() }})
+		items = append(items, widget.MenuItem{Label: i18n.T("ribbon.toolbar.none"), Run: func() { e.SetList("", ""); s.wordChanged(v); widget.Changed(c) }})
 	case i18n.T("ribbon.toolbar.lineSpacing"):
 		for _, factor := range []float64{1, 1.15, 1.5, 2, 2.5, 3} {
 			items = append(items, widget.MenuItem{Label: fmt.Sprintf(i18n.T("word.commands.message514"), factor), Run: func() {
 				e.FormatParagraphs(func(p *docx.ParaProps) { p.LineRule = "auto"; p.Line = int(math.Round(factor * 240)) })
 				s.wordChanged(v)
-				c.Invalidate()
+				widget.Changed(c)
 			}})
 		}
 		add(i18n.T("word.commands.paragraphOptions"), "d:para", "")
@@ -506,11 +506,21 @@ func wordField(c *ui.Context, labelText string, field func()) {
 }
 
 func wordTextField(c *ui.Context, title string, value *string) {
-	wordField(c, title, func() { ui.Input(c, value).A11yLabel(title).Layout(uilayout.Stretch()) })
+	wordField(c, title, func() {
+		bindField(c, value, func(signal *ui.Signal[string]) *ui.InputW {
+			// TODO(signals-field)
+			return ui.Input(c, signal).A11yLabel(title).Layout(uilayout.Stretch())
+		})
+	})
 }
 
 func wordSelectField(c *ui.Context, title string, value *string, options []ui.Option) {
-	wordField(c, title, func() { ui.Select(c, value, options).A11yLabel(title).Layout(uilayout.Stretch()) })
+	wordField(c, title, func() {
+		bindField(c, value, func(signal *ui.Signal[string]) *ui.SelectW {
+			// TODO(signals-field)
+			return ui.Select(c, signal, options).A11yLabel(title).Layout(uilayout.Stretch())
+		})
+	})
 }
 
 func (p *wordFormatDialog) beginParagraph(props docx.ParaProps) {
@@ -580,19 +590,31 @@ func (s *Shell) drawWordFormatDialogs(c *ui.Context, v *wordDocument) {
 					}, uilayout.Gap(12))
 					label(c, i18n.T("word.commands.effects"), 12, s.palette().Ink2)
 					ui.Row(c, func() {
-						ui.Checkbox(c, i18n.T("ribbon.toolbar.strikethrough"), &p.font.Strike)
-						ui.Checkbox(c, i18n.T("word.commands.smallCaps"), &p.font.SmallCaps)
+						bindField(c, &p.font.Strike, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+							// TODO(signals-field)
+							return ui.Checkbox(c, i18n.T("ribbon.toolbar.strikethrough"), signal)
+						})
+						bindField(c, &p.font.SmallCaps, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+							// TODO(signals-field)
+							return ui.Checkbox(c, i18n.T("word.commands.smallCaps"), signal)
+						})
 						wordSelectField(c, i18n.T("word.commands.position"), &p.font.VertAlign, wordOptions([]string{"baseline", "superscript", "subscript"}, []string{i18n.T("word.commands.normal"), i18n.T("ribbon.toolbar.superscript"), i18n.T("ribbon.toolbar.subscript")}))
 					}, uilayout.Gap(12))
 					ui.Row(c, func() {
 						emphasis := p.font.Emphasis != "" && p.font.Emphasis != "none"
-						if ui.Checkbox(c, i18n.T("word.commands.emphasisMarks"), &emphasis).Changed() {
+						if bindField(c, &emphasis, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+							// TODO(signals-field)
+							return ui.Checkbox(c, i18n.T("word.commands.emphasisMarks"), signal)
+						}).Changed() {
 							p.font.Emphasis = "none"
 							if emphasis {
 								p.font.Emphasis = "dot"
 							}
 						}
-						ui.Checkbox(c, i18n.T("word.commands.hidden"), &p.font.Hidden)
+						bindField(c, &p.font.Hidden, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+							// TODO(signals-field)
+							return ui.Checkbox(c, i18n.T("word.commands.hidden"), signal)
+						})
 					}, uilayout.Gap(12))
 				} else {
 					wordTextField(c, i18n.T("word.commands.spacingPt"), &p.fontSpacing)
@@ -657,9 +679,18 @@ func (s *Shell) drawWordFormatDialogs(c *ui.Context, v *wordDocument) {
 					}, uilayout.H(76), uilayout.Pad(10), uilayout.Gap(7)).Bg(s.palette().Panel2)
 				} else {
 					label(c, i18n.T("ribbon.toolbar.pageBreak"), 12, s.palette().Ink2)
-					ui.Checkbox(c, i18n.T("word.commands.widowOrphanControl"), &p.widow)
-					ui.Checkbox(c, i18n.T("word.commands.keepWithNext"), &p.para.KeepNext)
-					ui.Checkbox(c, i18n.T("word.commands.pageBreakBefore"), &p.para.PageBreakBefore)
+					bindField(c, &p.widow, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+						// TODO(signals-field)
+						return ui.Checkbox(c, i18n.T("word.commands.widowOrphanControl"), signal)
+					})
+					bindField(c, &p.para.KeepNext, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+						// TODO(signals-field)
+						return ui.Checkbox(c, i18n.T("word.commands.keepWithNext"), signal)
+					})
+					bindField(c, &p.para.PageBreakBefore, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+						// TODO(signals-field)
+						return ui.Checkbox(c, i18n.T("word.commands.pageBreakBefore"), signal)
+					})
 				}
 			}, uilayout.Pad(16), uilayout.Gap(9))
 		},

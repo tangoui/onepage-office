@@ -65,7 +65,10 @@ func (s *Shell) drawWordPageExtras(c *ui.Context, v *wordDocument) {
 						wordOptions([]string{"lrTb", "tbRl", "btLr"},
 							[]string{i18n.T("doc.parity.directionHorizontal"), i18n.T("doc.parity.directionVertical"),
 								i18n.T("doc.parity.directionCounterclockwise")}))
-					ui.Checkbox(c, i18n.T("doc.dropdown.applyAllSections"), &p.applyAll)
+					bindField(c, &p.applyAll, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+						// TODO(signals-field)
+						return ui.Checkbox(c, i18n.T("doc.dropdown.applyAllSections"), signal)
+					})
 				case "lines":
 					wordTextField(c, i18n.T("doc.dropdown.startNumber"), &p.start)
 					wordTextField(c, i18n.T("doc.dropdown.numberInterval"), &p.count)

@@ -125,7 +125,7 @@ func (s *Shell) drawPPTMaster(c *ui.Context, tab *workspace.Doc, v *pptDocument)
 				ui.Div(c, layout.Grow(1))
 				if ui.Button(c, i18n.T("m6d.closeMaster")).Clicked() {
 					v.viewMode = 0
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}, layout.Pad(12), layout.Gap(8), layout.Middle(), layout.Shrink(0)).Bg(p.Panel)
 			ui.Row(c, func() {
@@ -155,12 +155,12 @@ func (s *Shell) pptMasterRow(c *ui.Context, title string, selected bool, indent 
 		row.A11yState(a11y.Selected)
 	}
 	hit := buttonHit(c, row, title, false, p.Hover)
-	if hit.Hovered {
+	if hit.Hovered() {
 		widget.TipAt(c, row.Rect(), title, "", "")
 	}
 	if hit.Clicked {
 		change()
-		c.Invalidate()
+		widget.Changed(c)
 	}
 }
 
@@ -192,7 +192,7 @@ func (s *Shell) pptMasterAction(c *ui.Context, d *pptMasterEditor, action, title
 		if d.page != nil && action == "rename" {
 			d.name = pptLayoutName(d.page)
 		}
-		c.Invalidate()
+		widget.Changed(c)
 	}
 }
 
@@ -209,7 +209,8 @@ func (s *Shell) drawMasterDialog(c *ui.Context, tab *workspace.Doc, v *pptDocume
 	d := &v.master
 	title := map[string]string{"new": i18n.T("m6d.newLayout"), "copy": i18n.T("ribbon.toolbar.copy"),
 		"rename": i18n.T("m6d.renameLayout"), "delete": i18n.T("ribbon.toolbar.delete")}[d.action]
-	uiDialog := widget.Modal(c, &d.open, title).Centered().Width(420).OkText(i18n.T("sheet.advanced.ok")).
+	modalControl, writeOpen := widget.Modal(c, &d.open, title)
+	uiDialog := modalControl.Centered().Width(420).OkText(i18n.T("sheet.advanced.ok")).
 		CancelText(i18n.T("pdf.print.cancel")).Body(func() {
 		if d.action == "delete" {
 			label(c, fmt.Sprintf(i18n.T("m6d.deleteLayoutPrompt"), pptLayoutName(d.page)), 13, s.palette().Ink)
@@ -217,8 +218,12 @@ func (s *Shell) drawMasterDialog(c *ui.Context, tab *workspace.Doc, v *pptDocume
 		}
 		name := i18n.T("m6d.layoutName")
 		label(c, name, 13, s.palette().Ink2)
-		ui.Input(c, &d.name).A11yLabel(name)
+		bindField(c, &d.name, func(signal *ui.Signal[string]) *ui.InputW {
+			// TODO(signals-field)
+			return ui.Input(c, signal).A11yLabel(name)
+		})
 	})
+	writeOpen()
 	if !uiDialog.Ok() {
 		return
 	}
@@ -246,7 +251,7 @@ func (s *Shell) drawMasterDialog(c *ui.Context, tab *workspace.Doc, v *pptDocume
 		d.open = false
 		v.masterChanged(tab)
 	}
-	c.Invalidate()
+	widget.Changed(c)
 }
 
 func (s *Shell) reportMasterEdit(err error) bool {
@@ -281,12 +286,15 @@ func (s *Shell) drawMasterProperties(c *ui.Context, tab *workspace.Doc, v *pptDo
 		if s.reportMasterEdit(err) {
 			v.masterChanged(tab)
 		}
-		c.Invalidate()
+		widget.Changed(c)
 	}
 
 	field := func(name string, value *string) {
 		label(c, name, 12, p.Ink2)
-		ui.Input(c, value).A11yLabel(name)
+		bindField(c, value, func(signal *ui.Signal[string]) *ui.InputW {
+			// TODO(signals-field)
+			return ui.Input(c, signal).A11yLabel(name)
+		})
 	}
 	field(i18n.T("m6d.backgroundHex"), &d.bg)
 	ui.Row(c, func() {
@@ -325,7 +333,10 @@ func (s *Shell) drawMasterProperties(c *ui.Context, tab *workspace.Doc, v *pptDo
 			index, _ = strconv.Atoi(d.field)
 			d.loadPosition(shapes[index].(*pptx.SpShape), v.p)
 		}
-		if ui.Select(c, &d.field, options).A11yLabel(i18n.T("m6d.placeholder")).Changed() {
+		if bindField(c, &d.field, func(signal *ui.Signal[string]) *ui.SelectW {
+			// TODO(signals-field)
+			return ui.Select(c, signal, options).A11yLabel(i18n.T("m6d.placeholder"))
+		}).Changed() {
 			index, _ = strconv.Atoi(d.field)
 			d.loadPosition(shapes[index].(*pptx.SpShape), v.p)
 		}
@@ -350,11 +361,14 @@ func (s *Shell) drawMasterProperties(c *ui.Context, tab *workspace.Doc, v *pptDo
 			save(bg, next)
 		}
 	}
-	ui.Select(c, &d.phType, []ui.Option{
-		{Value: "body", Label: i18n.T("m6d.bodyPlaceholder")},
-		{Value: "title", Label: i18n.T("m6d.titlePlaceholder")},
-		{Value: "pic", Label: i18n.T("ribbon.toolbar.pictures")},
-	}).A11yLabel(i18n.T("m6d.placeholderType"))
+	bindField(c, &d.phType, func(signal *ui.Signal[string]) *ui.SelectW {
+		// TODO(signals-field)
+		return ui.Select(c, signal, []ui.Option{
+			{Value: "body", Label: i18n.T("m6d.bodyPlaceholder")},
+			{Value: "title", Label: i18n.T("m6d.titlePlaceholder")},
+			{Value: "pic", Label: i18n.T("ribbon.toolbar.pictures")},
+		}).A11yLabel(i18n.T("m6d.placeholderType"))
+	})
 	if ui.Button(c, i18n.T("m6d.addPlaceholder")).Clicked() {
 		next := &pptx.Slide{Shapes: slices.Clone(shapes)}
 		num := 1
@@ -384,7 +398,10 @@ func (s *Shell) drawMasterProperties(c *ui.Context, tab *workspace.Doc, v *pptDo
 	for i, key := range masterColorKeys {
 		options = append(options, ui.Option{Value: key, Label: keys[i]})
 	}
-	if ui.Select(c, &d.color, options).A11yLabel(i18n.T("m6d.themeColor")).Changed() {
+	if bindField(c, &d.color, func(signal *ui.Signal[string]) *ui.SelectW {
+		// TODO(signals-field)
+		return ui.Select(c, signal, options).A11yLabel(i18n.T("m6d.themeColor"))
+	}).Changed() {
 		d.rgb = masterRGB(d.master.Theme, d.color)
 	}
 	field(i18n.T("m6d.themeColorHex"), &d.rgb)
@@ -396,7 +413,7 @@ func (s *Shell) drawMasterProperties(c *ui.Context, tab *workspace.Doc, v *pptDo
 		if s.reportMasterEdit(v.p.SetMasterTheme(d.master, d.major, d.minor, changed)) {
 			v.masterChanged(tab)
 		}
-		c.Invalidate()
+		widget.Changed(c)
 	}
 }
 

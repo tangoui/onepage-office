@@ -62,7 +62,10 @@ func (s *Shell) drawPDFRibbonBatch(c *ui.Context, v *pdfDocument) {
 					}
 				}
 				if isRename {
-					ui.Input(c, &d.prefix).A11yLabel(i18n.T("pdf.parity.renamePrefix")).Placeholder(i18n.T("pdf.parity.renamePrefix"))
+					bindField(c, &d.prefix, func(signal *ui.Signal[string]) *ui.InputW {
+						// TODO(signals-field)
+						return ui.Input(c, signal).A11yLabel(i18n.T("pdf.parity.renamePrefix")).Placeholder(i18n.T("pdf.parity.renamePrefix"))
+					})
 				}
 				plan, _ := ops.PlanPDFRename(d.files, d.prefix)
 				ui.Scroll(c, func() {

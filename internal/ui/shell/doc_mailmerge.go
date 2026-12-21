@@ -109,24 +109,28 @@ func (s *Shell) drawWordMailMerge(c *ui.Context, v *wordDocument) {
 	if !d.open {
 		return
 	}
-	modal := widget.Modal(c, &d.open, i18n.T("m6d.mailMerge")).Centered().Width(590).MaskClosable(false).
+	modalControl, writeOpen := widget.Modal(c, &d.open, i18n.T("m6d.mailMerge"))
+	modal := modalControl.Centered().Width(590).MaskClosable(false).
 		CancelText(i18n.T("pdf.print.cancel")).OkText(i18n.T("m6d.done")).Body(func() {
 		ui.Column(c, func() {
 			ui.Row(c, func() {
 				if ui.Button(c, i18n.T("m6d.selectRecipients")).Clicked() {
 					s.pickMailMergeSource(v)
-					c.Invalidate()
+					widget.Changed(c)
 				}
 				if d.source != "" {
 					label(c, filepath.Base(d.source), 13, s.palette().Ink2).Ellipsis().Layout(layout.MinW(0), layout.Grow(1))
 				}
 			}, layout.Gap(10), layout.Middle())
 			ui.Row(c, func() {
-				ui.Input(c, &d.path).Placeholder(i18n.T("m6d.recipientPath")).A11yLabel(i18n.T("m6d.recipientPath")).
-					Layout(layout.Grow(1), layout.MinW(0))
+				bindField(c, &d.path, func(signal *ui.Signal[string]) *ui.InputW {
+					// TODO(signals-field)
+					return ui.Input(c, signal).Placeholder(i18n.T("m6d.recipientPath")).A11yLabel(i18n.T("m6d.recipientPath")).
+						Layout(layout.Grow(1), layout.MinW(0))
+				})
 				if ui.Button(c, i18n.T("m6d.loadRecipients")).Disabled(strings.TrimSpace(d.path) == "").Clicked() {
 					s.loadMailMergeSource(v, strings.TrimSpace(d.path))
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}, layout.Gap(8), layout.Middle())
 			if d.data == nil {
@@ -138,12 +142,13 @@ func (s *Shell) drawWordMailMerge(c *ui.Context, v *wordDocument) {
 				for i, title := range []string{i18n.T("m6d.mergeNewDoc"), i18n.T("m6d.mergeSeparate"), i18n.T("m6d.mergePDF")} {
 					if ui.Button(c, title).Disabled(len(d.matches) == 0).Clicked() {
 						s.finishWordMailMerge(v, i)
-						c.Invalidate()
+						widget.Changed(c)
 					}
 				}
 			}, layout.Gap(6))
 		}, layout.Gap(10))
 	})
+	writeOpen()
 	if modal.Ok() {
 		d.open = false
 	}
@@ -153,23 +158,32 @@ func (s *Shell) drawWordMergeFields(c *ui.Context, v *wordDocument) {
 	d := &v.merge
 	fields := wordOptions(d.data.Fields, nil)
 	ui.Row(c, func() {
-		ui.Select(c, &d.field, fields).A11yLabel(i18n.T("m6d.mergeField")).Layout(layout.Grow(1), layout.MinW(0))
+		bindField(c, &d.field, func(signal *ui.Signal[string]) *ui.SelectW {
+			// TODO(signals-field)
+			return ui.Select(c, signal, fields).A11yLabel(i18n.T("m6d.mergeField")).Layout(layout.Grow(1), layout.MinW(0))
+		})
 		if ui.Button(c, i18n.T("m6d.insertMergeField")).Disabled(v.editor.Document.Settings.ReadOnly).Clicked() {
 			v.editor.InsertInline(docx.NewMergeField(d.field, v.editor.CurrentFont()))
 			s.wordChanged(v)
 			d.updatePreview(v.editor.Document)
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}, layout.Gap(8))
 	ui.Row(c, func() {
 		opts := append([]ui.Option{{Value: "", Label: i18n.T("m6d.allFields")}}, fields...)
-		fieldChanged := ui.Select(c, &d.filter, opts).A11yLabel(i18n.T("m6d.filterField")).Layout(layout.W(178)).Changed()
-		queryChanged := ui.Input(c, &d.query).Placeholder(i18n.T("m6d.filterRecipients")).A11yLabel(i18n.T("m6d.filterRecipients")).
-			Layout(layout.Grow(1), layout.MinW(0)).Changed()
+		fieldChanged := bindField(c, &d.filter, func(signal *ui.Signal[string]) *ui.SelectW {
+			// TODO(signals-field)
+			return ui.Select(c, signal, opts).A11yLabel(i18n.T("m6d.filterField")).Layout(layout.W(178))
+		}).Changed()
+		queryChanged := bindField(c, &d.query, func(signal *ui.Signal[string]) *ui.InputW {
+			// TODO(signals-field)
+			return ui.Input(c, signal).Placeholder(i18n.T("m6d.filterRecipients")).A11yLabel(i18n.T("m6d.filterRecipients")).
+				Layout(layout.Grow(1), layout.MinW(0))
+		}).Changed()
 		if fieldChanged || queryChanged {
 			d.refilter()
 			d.updatePreview(v.editor.Document)
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}, layout.Gap(8))
 }
@@ -180,7 +194,7 @@ func (s *Shell) drawWordMergePreview(c *ui.Context, v *wordDocument) {
 		change := func(step int) {
 			d.index += step
 			d.updatePreview(v.editor.Document)
-			c.Invalidate()
+			widget.Changed(c)
 		}
 		if ui.Button(c, i18n.T("ribbon.toolbar.previous")).Disabled(d.index == 0).Clicked() {
 			change(-1)

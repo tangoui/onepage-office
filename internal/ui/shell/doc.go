@@ -439,7 +439,7 @@ func (s *Shell) drawWordPages(c *ui.Context, tab *workspace.Doc, v *wordDocument
 			}, uilayout.Size(w, h), uilayout.Shrink(0))
 			if !v.comparisonPreview {
 				stack.Semantics(a11y.RoleTextbox, i18n.T("word.documentEditingArea")).A11yState(a11y.Multiline)
-				if stack.Focusable(input.CursorText).FocusVisible {
+				if stack.Focusable(input.CursorText).FocusVisible() {
 					stack.Border(2, popupFocusColor(c))
 				}
 				v.focus = stack.ID()
@@ -500,7 +500,7 @@ func (s *Shell) drawWordPages(c *ui.Context, tab *workspace.Doc, v *wordDocument
 				v.sideBySide.follow(v, float32(y))
 			}
 			v.scrollX, v.scrollY = float32(x), float32(y)
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	})
 }
@@ -529,7 +529,7 @@ func (s *Shell) editDocumentInput(c *ui.Context, tab *workspace.Doc, v *wordDocu
 		s.refreshOtherWordWindows(tab)
 		v.blinkStart = c.Now()
 		v.jump, v.jumpPage = true, -1
-		c.Invalidate()
+		widget.Changed(c)
 	}
 }
 
@@ -632,7 +632,7 @@ func (s *Shell) drawWordOutline(c *ui.Context, v *wordDocument, width float32) {
 					Radius(4)
 				if buttonHit(c, row, h.Text, false, p.Hover).Clicked {
 					v.jump, v.jumpPage = true, h.Page-1
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}
 		}, uilayout.Grow(1), uilayout.Padding(geom.Insets{Left: 6, Right: 6}))

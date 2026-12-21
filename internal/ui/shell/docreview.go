@@ -199,7 +199,7 @@ func (s *Shell) wordReviewMenu(c *ui.Context, bounds geom.Rect, title string) bo
 	e, r := v.editor, &v.review
 	var items []widget.MenuItem
 	add := func(label string, run func()) {
-		items = append(items, widget.MenuItem{Label: label, Run: func() { run(); s.wordChanged(v); c.Invalidate() }})
+		items = append(items, widget.MenuItem{Label: label, Run: func() { run(); s.wordChanged(v); widget.Changed(c) }})
 	}
 	switch title {
 	case i18n.T("ribbon.toolbar.findAndReplace"):
@@ -225,12 +225,12 @@ func (s *Shell) wordReviewMenu(c *ui.Context, bounds geom.Rect, title string) bo
 			items = append(items, widget.MenuItem{Label: option.label, Checked: r.mode == option.mode, Run: func() {
 				r.mode = option.mode
 				e.SetRevisionDisplay(option.mode)
-				c.Invalidate()
+				widget.Changed(c)
 			}})
 		}
 		if title == i18n.T("doc.parity.reviewDisplay") {
 			items = append(items, widget.MenuItem{Label: i18n.T("doc.parity.reviewPane"), Checked: s.flags["docCmt"],
-				Run: func() { s.flags["docCmt"] = !s.flags["docCmt"]; c.Invalidate() }})
+				Run: func() { s.flags["docCmt"] = !s.flags["docCmt"]; widget.Changed(c) }})
 		}
 	case i18n.T("ribbon.toolbar.accept"), i18n.T("ribbon.toolbar.reject"):
 		accept := title == i18n.T("ribbon.toolbar.accept")
@@ -244,7 +244,7 @@ func (s *Shell) wordReviewMenu(c *ui.Context, bounds geom.Rect, title string) bo
 			r.hasRevision = false
 		})
 		items = append(items, widget.MenuItem{Label: title + " " + i18n.T("doc.dropdown.shownChanges"), Disabled: r.mode != layout.Markup,
-			Run: func() { e.ResolveRevision(0, true, accept); r.hasRevision = false; s.wordChanged(v); c.Invalidate() }})
+			Run: func() { e.ResolveRevision(0, true, accept); r.hasRevision = false; s.wordChanged(v); widget.Changed(c) }})
 		add(title+i18n.T("word.review.allChanges"), func() { e.ResolveRevision(0, true, accept); r.hasRevision = false })
 	case i18n.T("ribbon.toolbar.deleteComment"):
 		items = append(items, widget.MenuItem{
@@ -260,7 +260,7 @@ func (s *Shell) wordReviewMenu(c *ui.Context, bounds geom.Rect, title string) bo
 				}
 				r.hasComment = false
 				s.wordChanged(v)
-				c.Invalidate()
+				widget.Changed(c)
 			},
 		})
 	default:
@@ -327,13 +327,16 @@ func (s *Shell) drawWordReviewDialogs(c *ui.Context, v *wordDocument) {
 						} else {
 							r.message = i18n.T("word.review.thisPageDoesNotExist")
 						}
-						c.Invalidate()
+						widget.Changed(c)
 					}
 				}, uilayout.Middle())
 				return
 			}
 			wordField(c, i18n.T("word.review.findWhat"), func() {
-				field := ui.Input(c, &r.find.Query).A11yLabel(i18n.T("word.review.findWhat")).Layout(uilayout.Stretch())
+				field := bindField(c, &r.find.Query, func(signal *ui.Signal[string]) *ui.InputW {
+					// TODO(signals-field)
+					return ui.Input(c, signal).A11yLabel(i18n.T("word.review.findWhat")).Layout(uilayout.Stretch())
+				})
 				if r.findFocus {
 					field.Focus()
 					r.findFocus = false
@@ -347,9 +350,18 @@ func (s *Shell) drawWordReviewDialogs(c *ui.Context, v *wordDocument) {
 				wordTextField(c, i18n.T("word.spelling.replaceWith"), &r.replacement)
 			}
 			ui.Row(c, func() {
-				ui.Checkbox(c, i18n.T("word.review.matchCase"), &r.find.CaseSensitive)
-				ui.Checkbox(c, i18n.T("word.review.findWholeWordsOnly"), &r.find.WholeWord)
-				ui.Checkbox(c, i18n.T("word.review.useWildcards"), &r.find.Wildcard)
+				bindField(c, &r.find.CaseSensitive, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("word.review.matchCase"), signal)
+				})
+				bindField(c, &r.find.WholeWord, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("word.review.findWholeWordsOnly"), signal)
+				})
+				bindField(c, &r.find.Wildcard, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("word.review.useWildcards"), signal)
+				})
 			}, uilayout.Gap(8))
 			r.matches = e.Find(r.find)
 			status := r.message
@@ -410,13 +422,13 @@ func (s *Shell) drawWordFindPanel(c *ui.Context, v *wordDocument, fields func(ta
 					}
 					if tab.Focusable(input.CursorPointer).Clicked {
 						r.findTab, r.findFocus, r.message = i, true, ""
-						c.Invalidate()
+						widget.Changed(c)
 					}
 				}
 				ui.Div(c, uilayout.Grow(1))
 				if ui.Button(c, i18n.T("shell.commands.close")).Text().Size(ui.Small).Clicked() {
 					r.findOpen = false
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}, uilayout.PadVH(6, 12), uilayout.Middle())
 			ui.Div(c, uilayout.H(1)).Bg(p.Line)
@@ -426,7 +438,7 @@ func (s *Shell) drawWordFindPanel(c *ui.Context, v *wordDocument, fields func(ta
 	})
 	if c.EscapeAt(panel.ID()) {
 		r.findOpen = false
-		c.Invalidate()
+		widget.Changed(c)
 	}
 }
 
@@ -531,7 +543,7 @@ func wordReviewCard(c *ui.Context, s *Shell, author, date, content string, selec
 		row := ui.Row(c, func() { ui.Paragraph(c, content).Size(12).Color(p.Ink2).Layout(uilayout.Grow(1), uilayout.MinW(0)) }, uilayout.Stretch())
 		if buttonHit(c, row, content, false, p.Hover).Clicked {
 			selectCard()
-			c.Invalidate()
+			widget.Changed(c)
 		}
 		ui.Row(c, actions, uilayout.Middle(), uilayout.Gap(5))
 	}, uilayout.Pad(9), uilayout.Gap(5)).Bg(p.Panel).Border(1, p.Line).Radius(8)

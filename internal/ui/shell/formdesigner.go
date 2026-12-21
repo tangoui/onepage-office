@@ -144,7 +144,10 @@ func (s *Shell) drawFormDesigner(c *ui.Context) {
 				ui.Column(c, func() {
 					name := i18n.T("addons.formTitle")
 					label(c, name, 13, p.Ink2)
-					ui.Input(c, &v.title).A11yLabel(name)
+					bindField(c, &v.title, func(signal *ui.Signal[string]) *ui.InputW {
+						// TODO(signals-field)
+						return ui.Input(c, signal).A11yLabel(name)
+					})
 					ui.Row(c, func() {
 						for _, kind := range []ops.FormFieldType{ops.FormText, ops.FormMultiline, ops.FormCheckbox} {
 							ui.Key(c, kind, func() {
@@ -175,7 +178,10 @@ func (s *Shell) drawFormFields(c *ui.Context, v *formDesigner) {
 			label(c, kindName, 11, p.Ink3)
 			ui.Row(c, func() {
 				name := i18n.T("addons.formFieldLabel", "number", i18n.FormatNumber(i+1))
-				ui.Input(c, &field.label).A11yLabel(name).Layout(layout.Grow(1), layout.MinW(0))
+				bindField(c, &field.label, func(signal *ui.Signal[string]) *ui.InputW {
+					// TODO(signals-field)
+					return ui.Input(c, signal).A11yLabel(name).Layout(layout.Grow(1), layout.MinW(0))
+				})
 				if ui.Button(c, i18n.T("ribbon.toolbar.delete")).Disabled(len(v.fields) == 1).Clicked() {
 					remove = i
 				}
@@ -185,7 +191,7 @@ func (s *Shell) drawFormFields(c *ui.Context, v *formDesigner) {
 	if remove >= 0 {
 		v.fields = slices.Delete(v.fields, remove, remove+1)
 		v.page = min(v.page, (len(v.fields)-1)/fieldsPerFormPage)
-		c.Invalidate()
+		widget.Changed(c)
 	}
 }
 

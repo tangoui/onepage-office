@@ -157,7 +157,10 @@ func (s *Shell) drawChartEditor(c *ui.Context, d *chartEditor, apply func(chart.
 					field := fmt.Sprintf(i18n.T("slides.chart.series"), i+1)
 					ui.Row(c, func() {
 						label(c, field, 12, p.Ink2).Layout(layout.W(68))
-						ui.Input(c, &series.name).A11yLabel(field).Size(ui.Small).Layout(layout.Grow(1))
+						bindField(c, &series.name, func(signal *ui.Signal[string]) *ui.InputW {
+							// TODO(signals-field)
+							return ui.Input(c, signal).A11yLabel(field).Size(ui.Small).Layout(layout.Grow(1))
+						})
 					}, layout.Gap(8), layout.Middle())
 					ui.Row(c, func() {
 						label(c, i18n.T("slides.chart.category"), 12, p.Ink2).Layout(layout.Grow(2))
@@ -166,8 +169,14 @@ func (s *Shell) drawChartEditor(c *ui.Context, d *chartEditor, apply func(chart.
 					for j := range series.rows {
 						row := &series.rows[j]
 						ui.Row(c, func() {
-							ui.Input(c, &row.category).A11yLabel(fmt.Sprintf(i18n.T("slides.chart.category2"), j+1)).Size(ui.Small).Layout(layout.Grow(2))
-							ui.Input(c, &row.value).A11yLabel(fmt.Sprintf(i18n.T("slides.chart.value"), j+1)).Size(ui.Small).Layout(layout.Grow(1))
+							bindField(c, &row.category, func(signal *ui.Signal[string]) *ui.InputW {
+								// TODO(signals-field)
+								return ui.Input(c, signal).A11yLabel(fmt.Sprintf(i18n.T("slides.chart.category2"), j+1)).Size(ui.Small).Layout(layout.Grow(2))
+							})
+							bindField(c, &row.value, func(signal *ui.Signal[string]) *ui.InputW {
+								// TODO(signals-field)
+								return ui.Input(c, signal).A11yLabel(fmt.Sprintf(i18n.T("slides.chart.value"), j+1)).Size(ui.Small).Layout(layout.Grow(1))
+							})
 						}, layout.Gap(8))
 					}
 					if ui.Button(c, i18n.T("slides.chart.addRow")).Small().Clicked() {

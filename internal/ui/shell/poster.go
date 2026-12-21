@@ -146,7 +146,7 @@ func (s *Shell) drawPosterTemplates(c *ui.Context) {
 						if buttonHit(c, card, name, false, p.Hover).Clicked {
 							s.newPoster(preset)
 							s.posterTemplatesOpen = false
-							c.Invalidate()
+							widget.Changed(c)
 						}
 					})
 				}

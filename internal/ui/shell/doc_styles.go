@@ -29,7 +29,7 @@ func (s *Shell) wordStyleMenu(c *ui.Context, v *wordDocument) []widget.MenuItem 
 	apply := func(label, id string) {
 		known[id] = true
 		items = append(items, widget.MenuItem{Label: label, Disabled: e.Document.Settings.ReadOnly,
-			Run: func() { s.applyWordStyle(id); c.Invalidate() }})
+			Run: func() { s.applyWordStyle(id); widget.Changed(c) }})
 	}
 	for _, option := range wordStyleOptions() {
 		apply(option.label, option.id)
@@ -47,17 +47,17 @@ func (s *Shell) wordStyleMenu(c *ui.Context, v *wordDocument) []widget.MenuItem 
 		create bool
 	}{{"doc.parity.newStyle", true}, {"doc.parity.modifyStyle", false}} {
 		items = append(items, widget.MenuItem{Label: i18n.T(edit.label), Disabled: e.Document.Settings.ReadOnly,
-			Run: func() { s.openWordStyle(v, edit.create); c.Invalidate() }})
+			Run: func() { s.openWordStyle(v, edit.create); widget.Changed(c) }})
 	}
 	items = append(items, widget.MenuItem{Separator: true},
 		widget.MenuItem{Label: i18n.T("doc.dropdown.clearStyle"), Disabled: e.Document.Settings.ReadOnly, Run: func() {
 			e.FormatParagraphs(func(props *docx.ParaProps) { props.StyleID = "" })
 			s.wordChanged(v)
-			c.Invalidate()
+			widget.Changed(c)
 		}},
 		widget.MenuItem{Label: i18n.T("word.commands.moreStyles"), Run: func() {
 			v.wordViewFlags.taskPane, v.wordViewFlags.taskPaneReview = true, false
-			c.Invalidate()
+			widget.Changed(c)
 		}})
 	return items
 }
@@ -115,8 +115,14 @@ func (s *Shell) drawWordStyleDialog(c *ui.Context, v *wordDocument) {
 			ui.Column(c, func() {
 				wordTextField(c, i18n.T("doc.parity.styleName"), &d.name)
 				wordTextField(c, i18n.T("ribbon.toolbar.fontSize"), &d.size)
-				ui.Checkbox(c, i18n.T("ribbon.toolbar.bold"), &d.style.Run.Bold)
-				ui.Checkbox(c, i18n.T("ribbon.toolbar.italic"), &d.style.Run.Italic)
+				bindField(c, &d.style.Run.Bold, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("ribbon.toolbar.bold"), signal)
+				})
+				bindField(c, &d.style.Run.Italic, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("ribbon.toolbar.italic"), signal)
+				})
 			}, layout.Pad(16), layout.Gap(8))
 		},
 		OnOK: func() bool {

@@ -42,7 +42,7 @@ func (s *Shell) wordSmartArtPress(c *ui.Context, v *wordDocument, page layout.Pa
 	open := func() {
 		v.smartArt = wordSmartArtEditor{newSmartArtEditor(art.SmartArt), art}
 		v.insert.image = nil
-		c.Invalidate()
+		widget.Changed(c)
 	}
 	switch {
 	case event.Button == input.ButtonRight && len(art.SmartArt.Text()) != 0:

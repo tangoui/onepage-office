@@ -61,22 +61,31 @@ func (s *Shell) drawXLSObjectDialog(c *ui.Context, x *xlsDocument) {
 	widget.Dialog(c, &widget.DialogSpec{Title: d.label, Width: 414, Body: func(c *ui.Context, _ int) {
 		ui.Column(c, func() {
 			if d.label == i18n.T("ribbon.toolbar.link") {
-				ui.Input(c, &d.value).Placeholder(i18n.T("word.insert.address")).A11yLabel(i18n.T("word.insert.address"))
+				bindField(c, &d.value, func(signal *ui.Signal[string]) *ui.InputW {
+					// TODO(signals-field)
+					return ui.Input(c, signal).Placeholder(i18n.T("word.insert.address")).A11yLabel(i18n.T("word.insert.address"))
+				})
 			} else if d.label == i18n.T("sheet.dropdown.moreSymbols") {
 				for _, group := range []string{"αβγδεθλμπσφω", "∑∏∫∂∇≠≈∈∉⊂⊆∅", "←↑→↓↔⇒⇔✓✕■□●○", "€£¥₹₩¢©®™§¶"} {
 					ui.Row(c, func() {
 						for _, symbol := range group {
 							if ui.Button(c, string(symbol)).Clicked() {
 								d.value = string(symbol)
-								c.Invalidate()
+								widget.Changed(c)
 							}
 						}
 					}, layout.Gap(3))
 				}
-				ui.Input(c, &d.value).A11yLabel(d.label)
+				bindField(c, &d.value, func(signal *ui.Signal[string]) *ui.InputW {
+					// TODO(signals-field)
+					return ui.Input(c, signal).A11yLabel(d.label)
+				})
 
 			} else {
-				ui.TextArea(c, &d.value).Placeholder(i18n.T("sheet.drawing.enterText")).A11yLabel(d.label).Rows(3)
+				bindField(c, &d.value, func(signal *ui.Signal[string]) *ui.TextAreaW {
+					// TODO(signals-field)
+					return ui.TextArea(c, signal).Placeholder(i18n.T("sheet.drawing.enterText")).A11yLabel(d.label).Rows(3)
+				})
 			}
 		}, layout.Pad(16))
 	}, OnOK: func() bool {
@@ -232,14 +241,14 @@ func (s *Shell) drawXLSShapeGallery(c *ui.Context, x *xlsDocument) {
 		ui.Column(c, func() {
 			s.drawShapeGrid(c, kind.XLS, func(name string) {
 				d.open, d.preset = false, name
-				c.Invalidate()
+				widget.Changed(c)
 			})
 		}, layout.PadVH(6, 10)).Bg(p.Panel).Border(1, p.Line).Radius(8).Shadow(paperShadow())
 	})
 	for _, e := range c.PointerEvents() {
 		if e.Kind == input.Press && !popup.Rect().Contains(e.Pos) && !d.anchor.Contains(e.Pos) {
 			d.open = false
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}
 }
@@ -257,14 +266,14 @@ func (s *Shell) xlsShapePointer(c *ui.Context, x *xlsDocument, ws *sheet.Sheet, 
 		if e.Button == input.ButtonLeft && bounds.Contains(e.Pos) {
 			if _, _, hit := cursor(e.Pos); hit == sheetview.Cell {
 				d.dragged, d.start, d.end = true, e.Pos, e.Pos
-				c.Invalidate()
+				widget.Changed(c)
 				return true
 			}
 		}
 	case input.Move:
 		if d.dragged {
 			d.end = e.Pos
-			c.Invalidate()
+			widget.Changed(c)
 			return true
 		}
 	case input.Release:
@@ -282,7 +291,7 @@ func (s *Shell) xlsShapePointer(c *ui.Context, x *xlsDocument, ws *sheet.Sheet, 
 				xlsToast(x.mutate(op))
 			}
 			*d = xlsShapeInsert{}
-			c.Invalidate()
+			widget.Changed(c)
 			return true
 		}
 	}

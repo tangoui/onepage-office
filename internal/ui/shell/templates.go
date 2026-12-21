@@ -110,8 +110,11 @@ func (s *Shell) drawTemplates(c *ui.Context) {
 				ui.Column(c, func() {
 					ui.Row(c, func() {
 						s.symbol(c, "find", 14, p.Ink3)
-						ui.Input(c, &state.query).Placeholder(i18n.T("shell.templates.searchTemplates")).A11yLabel(i18n.T("shell.templates.searchTemplates")).Borderless().Bg(p.Panel).
-							Layout(layout.H(28), layout.Grow(1), layout.MinW(0))
+						bindField(c, &state.query, func(signal *ui.Signal[string]) *ui.InputW {
+							// TODO(signals-field)
+							return ui.Input(c, signal).Placeholder(i18n.T("shell.templates.searchTemplates")).A11yLabel(i18n.T("shell.templates.searchTemplates")).Borderless().Bg(p.Panel).
+								Layout(layout.H(28), layout.Grow(1), layout.MinW(0))
+						})
 					}, layout.H(30), layout.Middle(), layout.PadVH(0, 7), layout.Gap(4)).Bg(p.Panel).Radius(7).Border(1, p.Line)
 					ui.Div(c, layout.H(8), layout.Shrink(0))
 					for _, category := range templates.Categories() {
@@ -128,7 +131,7 @@ func (s *Shell) drawTemplates(c *ui.Context) {
 							}
 							if buttonHit(c, button, category, false, p.Hover).Clicked {
 								state.category = category
-								c.Invalidate()
+								widget.Changed(c)
 							}
 						})
 					}
@@ -181,7 +184,7 @@ func (s *Shell) drawTemplateFilter(c *ui.Context, k kind.Kind) {
 	}
 	if buttonHit(c, button, name, false, p.Hover).Clicked {
 		s.templates.kind = k
-		c.Invalidate()
+		widget.Changed(c)
 	}
 }
 
@@ -205,12 +208,12 @@ func (s *Shell) drawTemplateCard(c *ui.Context, tpl templates.Template, index in
 		label(c, tpl.Kind.Label()+" · "+tpl.Category, 12, p.Ink3)
 	}, layout.W(width), layout.Gap(6), layout.Shrink(0))
 	hit := buttonHit(c, card, tpl.Name, false, p.Panel)
-	if hit.Hovered {
+	if hit.Hovered() {
 		picture.Border(1, s.accent())
 	}
 	if hit.Clicked {
 		s.createFromTemplate(tpl)
-		c.Invalidate()
+		widget.Changed(c)
 	}
 }
 

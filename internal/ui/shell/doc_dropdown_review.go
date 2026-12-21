@@ -45,7 +45,7 @@ func (s *Shell) wordExtraReviewMenu(c *ui.Context, action string) []widget.MenuI
 				var modes []widget.MenuItem
 				for mode, key := range []string{"compareHide", "compareOriginal", "compareRevised", "compareShowBoth"} {
 					modes = append(modes, widget.MenuItem{Label: i18n.T("doc.dropdown." + key), Checked: sources.mode == mode,
-						Run: func() { sources.mode = mode; c.Invalidate() }})
+						Run: func() { sources.mode = mode; widget.Changed(c) }})
 				}
 				return modes
 			},
@@ -62,7 +62,7 @@ func (s *Shell) wordExtraReviewMenu(c *ui.Context, action string) []widget.MenuI
 					lang = "en-US"
 				}
 				v.review.proofingOpen, v.review.proofingLanguage = true, lang
-				c.Invalidate()
+				widget.Changed(c)
 			}})
 	case "d:translate":
 		command("doc.dropdown.translateDocument", "d:translate")
@@ -82,7 +82,7 @@ func (s *Shell) wordExtraReviewMenu(c *ui.Context, action string) []widget.MenuI
 					}
 					v.speech.open = true
 					v.speech.startSentences(v.editor.SpeechSentencesFor(selected), speech.SystemVoice)
-					c.Invalidate()
+					widget.Changed(c)
 				}})
 		}
 		items = append(items, widget.MenuItem{Separator: true})
@@ -91,7 +91,7 @@ func (s *Shell) wordExtraReviewMenu(c *ui.Context, action string) []widget.MenuI
 				v.speech.stop()
 			}
 			v.speech.open = !v.speech.open
-			c.Invalidate()
+			widget.Changed(c)
 		}})
 	}
 	return items

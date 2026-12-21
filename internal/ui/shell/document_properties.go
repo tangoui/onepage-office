@@ -99,7 +99,10 @@ func (s *Shell) drawDocumentProperties(c *ui.Context) {
 				for _, field := range fields {
 					ui.Row(c, func() {
 						label(c, field.name, 13, p.Ink2).Layout(layout.W(80), layout.Shrink(0))
-						ui.Input(c, field.value).A11yLabel(field.name).Disabled(state.set == nil).Layout(layout.H(29), layout.Grow(1), layout.MinW(0))
+						bindField(c, field.value, func(signal *ui.Signal[string]) *ui.InputW {
+							// TODO(signals-field)
+							return ui.Input(c, signal).A11yLabel(field.name).Disabled(state.set == nil).Layout(layout.H(29), layout.Grow(1), layout.MinW(0))
+						})
 					}, layout.Gap(10), layout.Middle())
 				}
 			}, layout.Pad(16), layout.Gap(8))

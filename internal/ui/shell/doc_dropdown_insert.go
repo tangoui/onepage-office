@@ -19,7 +19,7 @@ func (s *Shell) wordExtraInsertMenu(c *ui.Context, action string) []widget.MenuI
 		items = append(items, widget.MenuItem{Label: i18n.T(key), Run: func() {
 			run()
 			s.wordChanged(v)
-			c.Invalidate()
+			widget.Changed(c)
 		}})
 	}
 	switch action {
@@ -29,8 +29,8 @@ func (s *Shell) wordExtraInsertMenu(c *ui.Context, action string) []widget.MenuI
 	case "d:hdr":
 		items = append(items, widget.MenuItem{Label: i18n.T("ribbon.toolbar.pageNumber"), Sub: func() []widget.MenuItem {
 			return []widget.MenuItem{
-				{Label: i18n.T("word.insert.insertPageNumber"), Run: func() { s.openWordHeader(v, e.SectionIndex(), true, true); c.Invalidate() }},
-				{Label: i18n.T("doc.dropdown.removePageNumber"), Run: func() { e.RemovePageNumbers(); s.wordChanged(v); c.Invalidate() }},
+				{Label: i18n.T("word.insert.insertPageNumber"), Run: func() { s.openWordHeader(v, e.SectionIndex(), true, true); widget.Changed(c) }},
+				{Label: i18n.T("doc.dropdown.removePageNumber"), Run: func() { e.RemovePageNumbers(); s.wordChanged(v); widget.Changed(c) }},
 			}
 		}})
 		add("ribbon.toolbar.headerFooter", func() { s.wordInsertCommand("d:hdr") })
@@ -42,9 +42,9 @@ func (s *Shell) wordExtraInsertMenu(c *ui.Context, action string) []widget.MenuI
 		items = append(items, widget.MenuItem{Label: i18n.T("doc.dropdown.dateTime"), Sub: func() []widget.MenuItem {
 			now := time.Now()
 			return []widget.MenuItem{
-				{Label: now.Format(i18n.T("format.date")), Run: func() { e.Paste(now.Format(i18n.T("format.date"))); s.wordChanged(v); c.Invalidate() }},
-				{Label: now.Format("15:04"), Run: func() { e.Paste(now.Format("15:04")); s.wordChanged(v); c.Invalidate() }},
-				{Label: now.Format(i18n.T("format.date") + " 15:04"), Run: func() { e.Paste(now.Format(i18n.T("format.date") + " 15:04")); s.wordChanged(v); c.Invalidate() }},
+				{Label: now.Format(i18n.T("format.date")), Run: func() { e.Paste(now.Format(i18n.T("format.date"))); s.wordChanged(v); widget.Changed(c) }},
+				{Label: now.Format("15:04"), Run: func() { e.Paste(now.Format("15:04")); s.wordChanged(v); widget.Changed(c) }},
+				{Label: now.Format(i18n.T("format.date") + " 15:04"), Run: func() { e.Paste(now.Format(i18n.T("format.date") + " 15:04")); s.wordChanged(v); widget.Changed(c) }},
 			}
 		}})
 		items = append(items, widget.MenuItem{Label: i18n.T("doc.dropdown.fields"), Sub: func() []widget.MenuItem {
@@ -55,7 +55,7 @@ func (s *Shell) wordExtraInsertMenu(c *ui.Context, action string) []widget.MenuI
 				fields = append(fields, widget.MenuItem{Label: i18n.T(entry.title), Run: func() {
 					e.InsertInline(&docx.Field{Kind: "simple", Instruction: entry.code, Inlines: []docx.Inline{&docx.Run{Text: "1"}}})
 					s.wordChanged(v)
-					c.Invalidate()
+					widget.Changed(c)
 				}})
 			}
 			return fields
@@ -73,7 +73,10 @@ func (s *Shell) drawWordCodeBlock(c *ui.Context, v *wordDocument) {
 	widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("doc.dropdown.codeBlock"), Width: 480, Centered: true,
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
-				ui.TextArea(c, &state.codeText).A11yLabel(i18n.T("doc.dropdown.codeBlock")).Rows(8)
+				bindField(c, &state.codeText, func(signal *ui.Signal[string]) *ui.TextAreaW {
+					// TODO(signals-field)
+					return ui.TextArea(c, signal).A11yLabel(i18n.T("doc.dropdown.codeBlock")).Rows(8)
+				})
 			}, layout.Pad(16))
 		},
 		OnOK: func() bool {

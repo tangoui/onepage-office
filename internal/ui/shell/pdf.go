@@ -251,7 +251,7 @@ type pdfDocument struct {
 }
 
 func (s *Shell) BindRunner(runner *ui.Runner) {
-	s.pdf.post = runner.Post
+	s.pdf.post = s.notifyAfterPost(runner.Post)
 	s.keyboardPointer.send = runner.HandleEvent
 	s.pptCPU = uihost.Renderer(runner) == "cpu"
 }
@@ -410,7 +410,10 @@ func (s *Shell) drawPDFPassword(c *ui.Context) {
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
 				label(c, filepath.Base(path), 13, s.palette().Ink2)
-				entry := ui.Input(c, &s.pdf.password).Password().A11yLabel(i18n.T("shell.protection.passwordToOpen")).Placeholder(i18n.T("shell.protection.passwordToOpen")).Layout(layout.Self(layout.AlignStretch))
+				entry := bindField(c, &s.pdf.password, func(signal *ui.Signal[string]) *ui.InputW {
+					// TODO(signals-field)
+					return ui.Input(c, signal).Password().A11yLabel(i18n.T("shell.protection.passwordToOpen")).Placeholder(i18n.T("shell.protection.passwordToOpen")).Layout(layout.Self(layout.AlignStretch))
+				})
 				if entry.Submitted() {
 					submit()
 				}
@@ -600,14 +603,14 @@ func (s *Shell) drawPDFDesk(c *ui.Context, view *pdfDocument, width, height floa
 			x, y := view.JumpX(), view.JumpY()
 			scroll.ScrollTo(float64(x), float64(y))
 			view.SetScroll(x, y)
-			c.Invalidate()
+			widget.Changed(c)
 		}
 		s.handlePDFPan(c, view, scroll)
 		view.reader.autoScroll(c, view, scroll)
 		x, y := scroll.Offset()
 		if float32(x) != view.ScrollX || float32(y) != view.ScrollY {
 			view.SetScroll(float32(x), float32(y))
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	})
 	if view.FindOpen && !view.Reading {

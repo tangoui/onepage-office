@@ -3,6 +3,7 @@ package shell
 import (
 	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/ui/input"
+	"onepage-office/internal/ui/widget"
 
 	"onepage-office/internal/core/workspace"
 )
@@ -52,5 +53,5 @@ func (s *Shell) applyZoomWheel(c *ui.Context) {
 		return
 	}
 	s.ws.SetZoom(d.ID, d.Zoom+steps*workspace.ZoomStep)
-	c.Invalidate()
+	widget.Changed(c)
 }

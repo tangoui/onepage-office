@@ -75,7 +75,10 @@ func (s *Shell) drawXLSFillMenuDialog(c *ui.Context, x *xlsDocument) {
 			case "fillDate":
 				s.xlsAdvancedField(c, i18n.T("sheet.dropdown.startDate"), &d.value, nil)
 				s.xlsAdvancedField(c, i18n.T("sheet.fill.stepValue"), &d.position, nil)
-				ui.Checkbox(c, i18n.T("slides.menus.rows"), &d.byRow)
+				bindField(c, &d.byRow, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("slides.menus.rows"), signal)
+				})
 			case "fillAcrossSheets":
 				var options []ui.Option
 				for _, name := range x.sheetNames() {

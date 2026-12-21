@@ -193,7 +193,10 @@ func (s *Shell) openDocumentProtection(permissions bool) {
 func (s *Shell) protectionInput(c *ui.Context, title string, value *string) {
 	ui.Row(c, func() {
 		label(c, title, 13, s.palette().Ink2).Layout(layout.W(80), layout.Shrink(0))
-		ui.Input(c, value).Password().A11yLabel(title).Layout(layout.H(29), layout.Grow(1), layout.MinW(0))
+		bindField(c, value, func(signal *ui.Signal[string]) *ui.InputW {
+			// TODO(signals-field)
+			return ui.Input(c, signal).Password().A11yLabel(title).Layout(layout.H(29), layout.Grow(1), layout.MinW(0))
+		})
 	}, layout.Middle(), layout.Gap(10))
 }
 
@@ -214,10 +217,22 @@ func (s *Shell) drawDocumentProtection(c *ui.Context) {
 				if state.permissions {
 					s.protectionInput(c, i18n.T("shell.protection.permissionsPassword"), &state.openPassword)
 					label(c, i18n.T("shell.protection.withoutThePassword"), 13, s.palette().Ink2)
-					ui.Checkbox(c, i18n.T("shell.protection.blockPrinting"), &state.noPrint)
-					ui.Checkbox(c, i18n.T("shell.protection.blockCopyingTextAndPictures"), &state.noCopy)
-					ui.Checkbox(c, i18n.T("shell.protection.blockAddingComments"), &state.noAnnotate)
-					ui.Checkbox(c, i18n.T("shell.protection.blockEditingContent"), &state.noEdit)
+					bindField(c, &state.noPrint, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+						// TODO(signals-field)
+						return ui.Checkbox(c, i18n.T("shell.protection.blockPrinting"), signal)
+					})
+					bindField(c, &state.noCopy, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+						// TODO(signals-field)
+						return ui.Checkbox(c, i18n.T("shell.protection.blockCopyingTextAndPictures"), signal)
+					})
+					bindField(c, &state.noAnnotate, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+						// TODO(signals-field)
+						return ui.Checkbox(c, i18n.T("shell.protection.blockAddingComments"), signal)
+					})
+					bindField(c, &state.noEdit, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+						// TODO(signals-field)
+						return ui.Checkbox(c, i18n.T("shell.protection.blockEditingContent"), signal)
+					})
 				} else {
 					s.protectionInput(c, i18n.T("shell.protection.passwordToOpen"), &state.openPassword)
 					s.protectionInput(c, i18n.T("shell.protection.confirmPassword"), &state.confirm)

@@ -15,7 +15,7 @@ import (
 func (s *Shell) drawPDFRibbonSplit(c *ui.Context, it ribbon.Item) {
 	p := s.palette()
 	enabled, checked, stage := s.reg.State(it.Action)
-	width, padding := ribbonBigWidth(c, it)
+	width, padding := s.ribbonBigWidth(c, it)
 	ui.Column(c, func() {
 		main := ui.Row(c, func() {
 			s.symbol(c, it.Icon, 26, s.ribbonIconColor(it.IconColor, p.Ink2))

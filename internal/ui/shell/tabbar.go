@@ -78,7 +78,7 @@ func (s *Shell) drawTabs(c *ui.Context) {
 			add := ui.Row(c, func() { label(c, "＋", 16.8, p.Ink3) }, layout.Size(28, 28), layout.Center(), layout.Middle()).Radius(6)
 			if buttonHit(c, add, i18n.T("tabbar.newTab"), false, p.Hover).Clicked {
 				s.ws.Activate("home")
-				c.Invalidate()
+				widget.Changed(c)
 			}
 			if s.chrome == keys.Win {
 				s.windowControls(c, frame)
@@ -130,15 +130,15 @@ func (s *Shell) drawTab(c *ui.Context, i int, doc *workspace.Doc, width float32)
 	hit := tab.Focusable(input.CursorPointer)
 	if active {
 		tab.Bg(p.Panel).A11yState(a11y.Selected)
-	} else if hit.Hovered {
+	} else if hit.Hovered() {
 		tab.Bg(p.Hover)
 	}
 	if !home {
 		if x != nil {
-			if active || hit.Hovered {
+			if active || hit.Hovered() {
 				if buttonHit(c, x, i18n.T("tabs.closeDocument", "title", fullTitle), false, p.Line).Clicked {
 					s.close(doc.ID)
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			} else {
 				x.Opacity(0).A11yHidden()
@@ -153,22 +153,22 @@ func (s *Shell) drawTab(c *ui.Context, i int, doc *workspace.Doc, width float32)
 				s.tabDragFrom = -1
 				if from != i {
 					s.ws.Move(from, i)
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}
 		}
 		if pos, ok := c.ContextMenuFor(tab.ID()); ok {
 			widget.OpenMenu(c, i18n.T("word.caption.label"), s.tabMenu(c, i, doc), pos)
 		}
-		if hit.Hovered && !widget.MenuOpen(c) {
+		if hit.Hovered() && !widget.MenuOpen(c) {
 			widget.TipAt(c, tab.Rect(), fullTitle, "", doc.Path)
 		}
 	}
 	if hit.Clicked {
 		s.ws.Activate(doc.ID)
-		c.Invalidate()
+		widget.Changed(c)
 	}
-	return active || hit.Hovered
+	return active || hit.Hovered()
 }
 
 // drawBadge draws the file-type chip. w is a minimum width: like the
@@ -208,7 +208,7 @@ func (s *Shell) tabMenu(c *ui.Context, i int, d *workspace.Doc) []widget.MenuIte
 		{Label: s.finderLabel(), Icon: "folder", Disabled: d.Path == "" || s.revealPath == nil, Run: func() { s.reveal(d.Path) }},
 		{Separator: true},
 		{Label: i18n.T("home.openInNewWindow"), Disabled: d.Path == "" || s.openWindow == nil, Run: func() { s.openWindow(d.Path) }},
-		{Label: pin, Icon: "star", Checked: d.Pinned, Run: func() { s.ws.Pin(d.ID); c.Invalidate() }},
+		{Label: pin, Icon: "star", Checked: d.Pinned, Run: func() { s.ws.Pin(d.ID); widget.Changed(c) }},
 	}
 }
 

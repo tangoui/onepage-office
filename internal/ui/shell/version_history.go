@@ -87,7 +87,7 @@ func (s *Shell) drawHistory(c *ui.Context) {
 				x := ui.Row(c, func() { s.symbol(c, "x", 15, p.Ink2) }, layout.Size(22, 22), layout.Center(), layout.Middle()).Radius(5)
 				if buttonHit(c, x, i18n.T("shell.version_history.turnOffVersionHistory"), false, p.Hover).Clicked {
 					s.history = historyDrawer{}
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}, layout.H(49), layout.PadVH(0, 14), layout.Middle())
 			ui.Div(c, layout.H(1)).Bg(p.Line)
@@ -152,17 +152,17 @@ func (s *Shell) drawHistoryRow(c *ui.Context, id, title, subtitle string, v hist
 		}, layout.PadVH(10, 14), layout.Gap(10), layout.Shrink(0))
 		if buttonHit(c, row, title, false, p.Hover).Clicked {
 			h.selected = id
-			c.Invalidate()
+			widget.Changed(c)
 		}
 		if selected && id != "" {
 			ui.Row(c, func() {
 				if ui.Button(c, i18n.T("ribbon.toolbar.preview")).Clicked() {
 					s.openHistoryPreview(h.doc, v)
-					c.Invalidate()
+					widget.Changed(c)
 				}
 				if ui.Button(c, i18n.T("shell.version_history.restoreThisVersion")).Clicked() {
 					h.confirm, h.restore, h.external = v, true, false
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}, layout.Padding(geom.Insets{Left: 33, Bottom: 10}), layout.Gap(6))
 		}
@@ -196,7 +196,10 @@ func historySize(size int64) string {
 func (s *Shell) drawHistoryLimit(c *ui.Context) {
 	value := strconv.FormatInt(s.historyLimit()>>20, 10)
 	s.settingRow(c, i18n.T("shell.version_history.versionHistorySizeLimit"), i18n.T("shell.version_history.localVersionHistoryPerFile"), func() {
-		input := ui.Input(c, &s.historyLimitText).A11yLabel(i18n.T("shell.version_history.versionHistorySizeLimit")).Layout(layout.W(72))
+		input := bindField(c, &s.historyLimitText, func(signal *ui.Signal[string]) *ui.InputW {
+			// TODO(signals-field)
+			return ui.Input(c, signal).A11yLabel(i18n.T("shell.version_history.versionHistorySizeLimit")).Layout(layout.W(72))
+		})
 		if s.historyLimitText == "" {
 			s.historyLimitText = value
 		}

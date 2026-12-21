@@ -203,28 +203,40 @@ func (s *Shell) drawPDFFormEditor(c *ui.Context, v *pdfDocument) {
 			ui.Column(c, func() {
 				if d.mode == "add" {
 					name := i18n.T("pdf.parity.fieldName")
-					ui.Input(c, &d.label).A11yLabel(name).Placeholder(name)
-					ui.Select(c, &d.fieldType, []ui.Option{
-						{Label: i18n.T("addons.textField"), Value: "text"},
-						{Label: i18n.T("addons.multiline"), Value: "multiline"},
-						{Label: i18n.T("addons.checkbox"), Value: "checkbox"},
-						{Label: i18n.T("pdf.parity.fieldRadio"), Value: "radio"},
-						{Label: i18n.T("pdf.parity.fieldCombo"), Value: "combo"},
-						{Label: i18n.T("pdf.parity.fieldList"), Value: "list"},
-						{Label: i18n.T("pdf.parity.fieldButton"), Value: "button"},
-						{Label: i18n.T("pdf.parity.fieldSignature"), Value: "signature"},
-						{Label: i18n.T("pdf.parity.fieldDate"), Value: "date"},
-					}).A11yLabel(i18n.T("pdf.parity.fieldType"))
+					bindField(c, &d.label, func(signal *ui.Signal[string]) *ui.InputW {
+						// TODO(signals-field)
+						return ui.Input(c, signal).A11yLabel(name).Placeholder(name)
+					})
+					bindField(c, &d.fieldType, func(signal *ui.Signal[string]) *ui.SelectW {
+						// TODO(signals-field)
+						return ui.Select(c, signal, []ui.Option{
+							{Label: i18n.T("addons.textField"), Value: "text"},
+							{Label: i18n.T("addons.multiline"), Value: "multiline"},
+							{Label: i18n.T("addons.checkbox"), Value: "checkbox"},
+							{Label: i18n.T("pdf.parity.fieldRadio"), Value: "radio"},
+							{Label: i18n.T("pdf.parity.fieldCombo"), Value: "combo"},
+							{Label: i18n.T("pdf.parity.fieldList"), Value: "list"},
+							{Label: i18n.T("pdf.parity.fieldButton"), Value: "button"},
+							{Label: i18n.T("pdf.parity.fieldSignature"), Value: "signature"},
+							{Label: i18n.T("pdf.parity.fieldDate"), Value: "date"},
+						}).A11yLabel(i18n.T("pdf.parity.fieldType"))
+					})
 					if d.fieldType == "radio" || d.fieldType == "combo" || d.fieldType == "list" {
 						options := i18n.T("pdf.parity.fieldChoices")
-						ui.Input(c, &d.options).A11yLabel(options).Placeholder(options)
+						bindField(c, &d.options, func(signal *ui.Signal[string]) *ui.InputW {
+							// TODO(signals-field)
+							return ui.Input(c, signal).A11yLabel(options).Placeholder(options)
+						})
 					}
 				} else {
 					options := make([]ui.Option, 0, len(d.fields))
 					for _, field := range d.fields {
 						options = append(options, ui.Option{Value: strconv.Itoa(field.ID), Label: field.Name})
 					}
-					if ui.Select(c, &d.target, options).A11yLabel(i18n.T("pdf.parity.fieldName")).Changed() {
+					if bindField(c, &d.target, func(signal *ui.Signal[string]) *ui.SelectW {
+						// TODO(signals-field)
+						return ui.Select(c, signal, options).A11yLabel(i18n.T("pdf.parity.fieldName"))
+					}).Changed() {
 						for _, field := range d.fields {
 							if d.target == strconv.Itoa(field.ID) {
 								d.chooseField(field)
@@ -236,7 +248,12 @@ func (s *Shell) drawPDFFormEditor(c *ui.Context, v *pdfDocument) {
 				if d.mode == "font" || d.mode == "add" && d.fieldType != "checkbox" {
 					s.drawPDFFormChoice(c, "field-font", i18n.T("ribbon.toolbar.font"), &d.font, []string{"Helvetica", "Times-Roman", "Courier"}, false)
 					size := i18n.T("ribbon.toolbar.fontSize")
-					s.pdfFormRow(c, size, func() { ui.Input(c, &d.size).A11yLabel(size).Layout(layout.Grow(1)) })
+					s.pdfFormRow(c, size, func() {
+						bindField(c, &d.size, func(signal *ui.Signal[string]) *ui.InputW {
+							// TODO(signals-field)
+							return ui.Input(c, signal).A11yLabel(size).Layout(layout.Grow(1))
+						})
+					})
 				}
 				if d.mode == "color" || d.mode == "add" && d.fieldType != "checkbox" {
 					s.drawPDFFieldColor(c, i18n.T("ribbon.toolbar.fontColor"), &d.textColor)
@@ -247,7 +264,12 @@ func (s *Shell) drawPDFFormEditor(c *ui.Context, v *pdfDocument) {
 				if d.mode == "border" || d.mode == "add" {
 					s.drawPDFFieldColor(c, i18n.T("pdf.parity.fieldBorderColor"), &d.border)
 					width := i18n.T("pdf.parity.fieldBorderWidth")
-					s.pdfFormRow(c, width, func() { ui.Input(c, &d.width).A11yLabel(width).Layout(layout.Grow(1)) })
+					s.pdfFormRow(c, width, func() {
+						bindField(c, &d.width, func(signal *ui.Signal[string]) *ui.InputW {
+							// TODO(signals-field)
+							return ui.Input(c, signal).A11yLabel(width).Layout(layout.Grow(1))
+						})
+					})
 				}
 				if d.err != "" {
 					ui.Paragraph(c, d.err).Size(12).Color(s.palette().Err)
@@ -294,7 +316,10 @@ func (s *Shell) drawPDFFormEditor(c *ui.Context, v *pdfDocument) {
 
 func (s *Shell) drawPDFFieldColor(c *ui.Context, title string, value *string) {
 	s.pdfFormRow(c, title, func() {
-		ui.Input(c, value).A11yLabel(title).Placeholder("#RRGGBB").Layout(layout.Grow(1))
+		bindField(c, value, func(signal *ui.Signal[string]) *ui.InputW {
+			// TODO(signals-field)
+			return ui.Input(c, signal).A11yLabel(title).Placeholder("#RRGGBB").Layout(layout.Grow(1))
+		})
 	})
 }
 

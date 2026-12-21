@@ -91,7 +91,10 @@ func (s *Shell) drawPDFPageContent(c *ui.Context, v *pdfDocument) {
 	widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("pdf.parity." + d.tool), Width: 400, Centered: true,
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
-				ui.Input(c, &d.text).A11yLabel(i18n.T("word.insert.content")).Placeholder(i18n.T("word.insert.content"))
+				bindField(c, &d.text, func(signal *ui.Signal[string]) *ui.InputW {
+					// TODO(signals-field)
+					return ui.Input(c, signal).A11yLabel(i18n.T("word.insert.content")).Placeholder(i18n.T("word.insert.content"))
+				})
 			}, layout.Pad(16), layout.Gap(8))
 		}, OnOK: func() bool {
 			content := engine.PageContent{Bounds: d.area, Text: strings.TrimSpace(d.text)}

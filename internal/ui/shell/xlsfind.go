@@ -29,14 +29,23 @@ func (s *Shell) drawXLSFind(c *ui.Context, x *xlsDocument) {
 	}
 	p := s.palette()
 	ui.Row(c, func() {
-		ui.Select(c, &d.mode, ui.Opts(i18n.T("ribbon.toolbar.find"), i18n.T("word.review.replace"), i18n.T("word.review.goTo"))).A11yLabel(i18n.T("ribbon.toolbar.findAndReplace")).Layout(layout.W(85))
-		field := ui.Input(c, &d.query).A11yLabel(d.mode).Placeholder(d.mode).Layout(layout.W(170))
+		bindField(c, &d.mode, func(signal *ui.Signal[string]) *ui.SelectW {
+			// TODO(signals-field)
+			return ui.Select(c, signal, ui.Opts(i18n.T("ribbon.toolbar.find"), i18n.T("word.review.replace"), i18n.T("word.review.goTo"))).A11yLabel(i18n.T("ribbon.toolbar.findAndReplace")).Layout(layout.W(85))
+		})
+		field := bindField(c, &d.query, func(signal *ui.Signal[string]) *ui.InputW {
+			// TODO(signals-field)
+			return ui.Input(c, signal).A11yLabel(d.mode).Placeholder(d.mode).Layout(layout.W(170))
+		})
 		if d.focus {
 			field.Focus().SelectAll()
 			d.focus = false
 		}
 		if d.mode == i18n.T("word.review.replace") {
-			ui.Input(c, &d.replacement).A11yLabel(i18n.T("word.spelling.replaceWith")).Placeholder(i18n.T("word.spelling.replaceWith")).Layout(layout.W(150))
+			bindField(c, &d.replacement, func(signal *ui.Signal[string]) *ui.InputW {
+				// TODO(signals-field)
+				return ui.Input(c, signal).A11yLabel(i18n.T("word.spelling.replaceWith")).Placeholder(i18n.T("word.spelling.replaceWith")).Layout(layout.W(150))
+			})
 			if s.xlsDialogButton(c, i18n.T("word.review.replace"), false, false) {
 				xlsToast(x.replaceFound(false))
 			}

@@ -102,10 +102,22 @@ func (s *Shell) drawXLSFormulaTools(c *ui.Context, x *xlsDocument) {
 		op := &d.newNames
 		xlsAdvancedModal(c, &d.open, i18n.T("sheet.parity.createNames"), 460, func() {
 			ui.Column(c, func() {
-				ui.Checkbox(c, i18n.T("sheet.parity.topLabels"), &op.Top)
-				ui.Checkbox(c, i18n.T("sheet.parity.leftLabels"), &op.Left)
-				ui.Checkbox(c, i18n.T("sheet.parity.bottomLabels"), &op.Bottom)
-				ui.Checkbox(c, i18n.T("sheet.parity.rightLabels"), &op.Right)
+				bindField(c, &op.Top, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("sheet.parity.topLabels"), signal)
+				})
+				bindField(c, &op.Left, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("sheet.parity.leftLabels"), signal)
+				})
+				bindField(c, &op.Bottom, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("sheet.parity.bottomLabels"), signal)
+				})
+				bindField(c, &op.Right, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("sheet.parity.rightLabels"), signal)
+				})
 			}, layout.Pad(16), layout.Gap(8))
 		}, func() error { return x.mutate(*op) })
 	case "x:evaluate-formula":

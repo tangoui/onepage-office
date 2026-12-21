@@ -115,7 +115,10 @@ func (s *Shell) drawXLSSort(c *ui.Context, x *xlsDocument) {
 						d.levels = d.levels[:len(d.levels)-1]
 					}
 					ui.Div(c, layout.Grow(1))
-					ui.Checkbox(c, i18n.T("sheet.data.myDataHasHeaders"), &d.header)
+					bindField(c, &d.header, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+						// TODO(signals-field)
+						return ui.Checkbox(c, i18n.T("sheet.data.myDataHasHeaders"), signal)
+					})
 				}, layout.Middle(), layout.Gap(10))
 				options := make([]ui.Option, 0, d.region.End.Col-d.region.Start.Col+1)
 				for i := d.region.Start.Col; i <= d.region.End.Col; i++ {
@@ -142,9 +145,18 @@ func (s *Shell) drawXLSSort(c *ui.Context, x *xlsDocument) {
 									title = i18n.T("sheet.data.sortBy")
 								}
 								label(c, title, 12, p.Ink).Layout(layout.W(80))
-								ui.Select(c, &level.column, options).Size(ui.Small).A11yLabel(i18n.T("sheet.data.column2")).Layout(layout.Grow(1), layout.MinW(0))
-								ui.Select(c, &level.basis, ui.Opts(i18n.T("ribbon.toolbar.number"), i18n.T("sheet.data.cellColor"), i18n.T("ribbon.toolbar.fontColor"))).Size(ui.Small).A11yLabel(i18n.T("sheet.data.sortOn")).Layout(layout.W(110))
-								ui.Select(c, &level.order, ui.Opts(i18n.T("sheet.data.descending"), i18n.T("sheet.data.ascending"))).Size(ui.Small).A11yLabel(i18n.T("sheet.data.order")).Layout(layout.W(110))
+								bindField(c, &level.column, func(signal *ui.Signal[string]) *ui.SelectW {
+									// TODO(signals-field)
+									return ui.Select(c, signal, options).Size(ui.Small).A11yLabel(i18n.T("sheet.data.column2")).Layout(layout.Grow(1), layout.MinW(0))
+								})
+								bindField(c, &level.basis, func(signal *ui.Signal[string]) *ui.SelectW {
+									// TODO(signals-field)
+									return ui.Select(c, signal, ui.Opts(i18n.T("ribbon.toolbar.number"), i18n.T("sheet.data.cellColor"), i18n.T("ribbon.toolbar.fontColor"))).Size(ui.Small).A11yLabel(i18n.T("sheet.data.sortOn")).Layout(layout.W(110))
+								})
+								bindField(c, &level.order, func(signal *ui.Signal[string]) *ui.SelectW {
+									// TODO(signals-field)
+									return ui.Select(c, signal, ui.Opts(i18n.T("sheet.data.descending"), i18n.T("sheet.data.ascending"))).Size(ui.Small).A11yLabel(i18n.T("sheet.data.order")).Layout(layout.W(110))
+								})
 							}, layout.Gap(8), layout.Middle(), layout.H(44), layout.PadVH(0, 10))
 						})
 					}
@@ -272,14 +284,20 @@ func (s *Shell) drawXLSFilter(c *ui.Context, x *xlsDocument) {
 					xlsToast(x.setFilter(d.column, nil))
 					d.open = false
 				}
-				ui.Input(c, &d.query).Size(ui.Small).Placeholder(i18n.T("sheet.data.search")).A11yLabel(i18n.T("sheet.data.search")).Layout(layout.W(226))
+				bindField(c, &d.query, func(signal *ui.Signal[string]) *ui.InputW {
+					// TODO(signals-field)
+					return ui.Input(c, signal).Size(ui.Small).Placeholder(i18n.T("sheet.data.search")).A11yLabel(i18n.T("sheet.data.search")).Layout(layout.W(226))
+				})
 				choices := x.filterChoices(d.column, d.query)
 				ui.Scroll(c, func() {
 					selected := true
 					for _, req := range choices {
 						selected = selected && d.checked[req.label]
 					}
-					if ui.Checkbox(c, i18n.T("sheet.data.selectAll"), &selected).Changed() {
+					if bindField(c, &selected, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+						// TODO(signals-field)
+						return ui.Checkbox(c, i18n.T("sheet.data.selectAll"), signal)
+					}).Changed() {
 						for _, req := range choices {
 							d.checked[req.label] = selected
 						}
@@ -291,7 +309,10 @@ func (s *Shell) drawXLSFilter(c *ui.Context, x *xlsDocument) {
 								title = i18n.T("sheet.advanced.blank")
 							}
 							ui.Row(c, func() {
-								if ui.Checkbox(c, title, &checked).Changed() {
+								if bindField(c, &checked, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+									// TODO(signals-field)
+									return ui.Checkbox(c, title, signal)
+								}).Changed() {
 									d.checked[req.label] = checked
 								}
 								ui.Div(c, layout.Grow(1))

@@ -114,10 +114,13 @@ func (s *Shell) drawPDFCertificate(c *ui.Context, v *pdfDocument) {
 				}
 				if !d.seal && (runtime.GOOS == "darwin" || runtime.GOOS == "windows") {
 					s.m6PDFFormRow(c, i18n.T("pdf.m6.certificateSource"), func() {
-						if ui.Select(c, &d.source, []ui.Option{
-							{Value: "file", Label: i18n.T("pdf.m6.certificate")},
-							{Value: "store", Label: i18n.T("pdf.m6.systemStore")},
-						}).A11yLabel(i18n.T("pdf.m6.certificateSource")).Layout(layout.Grow(1)).Changed() && d.source == "store" {
+						if bindField(c, &d.source, func(signal *ui.Signal[string]) *ui.SelectW {
+							// TODO(signals-field)
+							return ui.Select(c, signal, []ui.Option{
+								{Value: "file", Label: i18n.T("pdf.m6.certificate")},
+								{Value: "store", Label: i18n.T("pdf.m6.systemStore")},
+							}).A11yLabel(i18n.T("pdf.m6.certificateSource")).Layout(layout.Grow(1))
+						}).Changed() && d.source == "store" {
 							s.loadPDFSigningIdentities(d)
 						}
 					})
@@ -127,7 +130,10 @@ func (s *Shell) drawPDFCertificate(c *ui.Context, v *pdfDocument) {
 				} else {
 					s.pdfPathRow(c, i18n.T("pdf.m6.certificate"), &d.path, s.pdf.pickCertificate)
 					s.m6PDFFormRow(c, i18n.T("pdf.m6.password"), func() {
-						ui.Input(c, &d.password).Password().A11yLabel(i18n.T("pdf.m6.password")).Layout(layout.Grow(1))
+						bindField(c, &d.password, func(signal *ui.Signal[string]) *ui.InputW {
+							// TODO(signals-field)
+							return ui.Input(c, signal).Password().A11yLabel(i18n.T("pdf.m6.password")).Layout(layout.Grow(1))
+						})
 					})
 				}
 				if len(d.fields) != 0 {
@@ -136,11 +142,17 @@ func (s *Shell) drawPDFCertificate(c *ui.Context, v *pdfDocument) {
 						options = append(options, ui.Option{Value: strconv.Itoa(field.ID), Label: field.Name})
 					}
 					s.m6PDFFormRow(c, i18n.T("pdf.parity.fieldSignature"), func() {
-						ui.Select(c, &d.field, options).A11yLabel(i18n.T("pdf.parity.fieldSignature")).Layout(layout.Grow(1))
+						bindField(c, &d.field, func(signal *ui.Signal[string]) *ui.SelectW {
+							// TODO(signals-field)
+							return ui.Select(c, signal, options).A11yLabel(i18n.T("pdf.parity.fieldSignature")).Layout(layout.Grow(1))
+						})
 					})
 				}
 				if !d.seal && d.field == "" {
-					ui.Checkbox(c, i18n.T("pdf.m6.visibleStamp"), &d.visible)
+					bindField(c, &d.visible, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+						// TODO(signals-field)
+						return ui.Checkbox(c, i18n.T("pdf.m6.visibleStamp"), signal)
+					})
 				}
 			}, layout.Pad(16), layout.Gap(10))
 		},
@@ -250,7 +262,10 @@ func (s *Shell) drawSystemIdentities(c *ui.Context, d *pdfCertView) {
 			})
 		}
 		s.m6PDFFormRow(c, i18n.T("pdf.m6.systemIdentity"), func() {
-			ui.Select(c, &d.chosen, items).A11yLabel(i18n.T("pdf.m6.systemIdentity")).Layout(layout.Grow(1), layout.MinW(0))
+			bindField(c, &d.chosen, func(signal *ui.Signal[string]) *ui.SelectW {
+				// TODO(signals-field)
+				return ui.Select(c, signal, items).A11yLabel(i18n.T("pdf.m6.systemIdentity")).Layout(layout.Grow(1), layout.MinW(0))
+			})
 		})
 	}
 }
@@ -264,7 +279,10 @@ func (s *Shell) m6PDFFormRow(c *ui.Context, title string, control func()) {
 
 func (s *Shell) pdfPathRow(c *ui.Context, title string, path *string, choose func() ([]string, error)) {
 	s.m6PDFFormRow(c, title, func() {
-		ui.Input(c, path).A11yLabel(title).Layout(layout.Grow(1), layout.MinW(0))
+		bindField(c, path, func(signal *ui.Signal[string]) *ui.InputW {
+			// TODO(signals-field)
+			return ui.Input(c, signal).A11yLabel(title).Layout(layout.Grow(1), layout.MinW(0))
+		})
 		if choose != nil && ui.Button(c, i18n.T("word.compare.browse")).Clicked() {
 			files, err := choose()
 			if err != nil {

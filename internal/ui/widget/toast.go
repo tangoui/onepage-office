@@ -3,6 +3,7 @@ package widget
 import (
 	"sync"
 	"time"
+	"weak"
 
 	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/ui/a11y"
@@ -23,9 +24,16 @@ func Toast(msg string) {
 	toastMessage.text = msg
 	toastMessage.sent = time.Now()
 	toastMessage.Unlock()
+	windows.Range(func(_, value any) bool {
+		if state := value.(weak.Pointer[windowState]).Value(); state != nil {
+			state.toastRevision.Notify()
+		}
+		return true
+	})
 }
 
 func drawToast(c *ui.Context, p theme.Palette) {
+	windowFor(c).toastRevision.Get(c)
 	toastMessage.Lock()
 	msg, sent := toastMessage.text, toastMessage.sent
 	toastMessage.Unlock()

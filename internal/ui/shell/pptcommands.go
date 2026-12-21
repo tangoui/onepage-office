@@ -303,7 +303,10 @@ func (s *Shell) drawPPTDialogs(c *ui.Context, v *pptDocument, tab *workspace.Doc
 		for i, name := range names {
 			ui.Row(c, func() {
 				label(c, name, 13, s.palette().Ink2).Layout(layout.W(108))
-				ui.Input(c, &d.params[i]).A11yLabel(name).Layout(layout.Grow(1))
+				bindField(c, &d.params[i], func(signal *ui.Signal[string]) *ui.InputW {
+					// TODO(signals-field)
+					return ui.Input(c, signal).A11yLabel(name).Layout(layout.Grow(1))
+				})
 			}, layout.H(35), layout.Middle(), layout.Gap(10))
 		}
 	}, OnOK: func() bool {
@@ -381,7 +384,7 @@ func (s *Shell) drawPPTGallery(c *ui.Context, v *pptDocument, tab *workspace.Doc
 	p := s.palette()
 	mode := d.gallery
 	var popup *ui.Box
-	close := func() { d.gallery = ""; c.Invalidate() }
+	close := func() { d.gallery = ""; widget.Changed(c) }
 	popup = ui.Overlay(c, ui.OverlayOptions{Place: ui.BottomStart, AnchorRect: d.anchor, Offset: 2}, func() {
 		switch mode {
 		case i18n.T("ribbon.toolbar.shapes"):
@@ -481,7 +484,10 @@ func (s *Shell) drawPPTExtraDialogs(c *ui.Context, v *pptDocument, tab *workspac
 		for i, name := range []string{i18n.T("slides.commands.left"), i18n.T("slides.commands.top"), i18n.T("slides.commands.right"), i18n.T("slides.commands.bottom")} {
 			ui.Row(c, func() {
 				label(c, name, 13, s.palette().Ink2).Layout(layout.W(100))
-				ui.Input(c, &d.params[i]).A11yLabel(name).Layout(layout.Grow(1))
+				bindField(c, &d.params[i], func(signal *ui.Signal[string]) *ui.InputW {
+					// TODO(signals-field)
+					return ui.Input(c, signal).A11yLabel(name).Layout(layout.Grow(1))
+				})
 			}, layout.H(36), layout.Middle())
 		}
 	}, OnOK: func() bool {
@@ -493,7 +499,10 @@ func (s *Shell) drawPPTExtraDialogs(c *ui.Context, v *pptDocument, tab *workspac
 	}}, &d.cropOpen)
 	widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("ribbon.toolbar.headerFooter"), Width: 420, Body: func(c *ui.Context, _ int) {
 		label(c, i18n.T("word.insert.footer"), 13, s.palette().Ink2)
-		ui.Input(c, &d.footer).A11yLabel(i18n.T("word.insert.footer")).Layout(layout.Grow(1))
+		bindField(c, &d.footer, func(signal *ui.Signal[string]) *ui.InputW {
+			// TODO(signals-field)
+			return ui.Input(c, signal).A11yLabel(i18n.T("word.insert.footer")).Layout(layout.Grow(1))
+		})
 	}, OnOK: func() bool {
 		if d.footer == "" {
 			return true

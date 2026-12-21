@@ -38,7 +38,7 @@ func (s *Shell) drawPPTIconGallery(c *ui.Context, tab *workspace.Doc, v *pptDocu
 							if buttonHit(c, box, title, false, p.Hover).Clicked && v.insertPPTIcon(item.icon, title) {
 								v.changed(tab)
 								v.wps.open = false
-								c.Invalidate()
+								widget.Changed(c)
 							}
 						}
 					}, layout.Gap(5))

@@ -30,12 +30,12 @@ func (s *Shell) wordBackgroundMenu(c *ui.Context, v *wordDocument, bounds geom.R
 			Run: func() {
 				v.editor.SetPageBackground(option.color)
 				s.wordChanged(v)
-				c.Invalidate()
+				widget.Changed(c)
 			}})
 	}
 	items = append(items, widget.MenuItem{Separator: true}, widget.MenuItem{Label: i18n.T("doc.dropdown.moreBackgroundColors"), Run: func() {
 		s.openWordPageExtras(v, "color")
-		c.Invalidate()
+		widget.Changed(c)
 	}}, widget.MenuItem{Label: i18n.T("ribbon.toolbar.watermark"), Sub: func() []widget.MenuItem { return s.wordWatermarkMenuItems(v) }})
 	widget.OpenMenu(c, i18n.T("ribbon.toolbar.background"), items, geom.Pt(bounds.X, bounds.Bottom()+3))
 }

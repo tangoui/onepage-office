@@ -69,13 +69,27 @@ func (s *Shell) drawXLSSubtotal(c *ui.Context, x *xlsDocument) {
 			ui.Scroll(c, func() {
 				for i, option := range options {
 					if option.Value != d.grouping {
-						ui.Key(c, i, func() { ui.Checkbox(c, option.Label, &d.columns[i]) })
+						ui.Key(c, i, func() {
+							bindField(c, &d.columns[i], func(signal *ui.Signal[bool]) *ui.CheckboxW {
+								// TODO(signals-field)
+								return ui.Checkbox(c, option.Label, signal)
+							})
+						})
 					}
 				}
 			}, layout.H(min(160, 25*float32(len(options))+4)), layout.Gap(4))
-			ui.Checkbox(c, i18n.T("sheet.parity.replaceSubtotal"), &d.replace)
-			ui.Checkbox(c, i18n.T("sheet.parity.subtotalPageBreaks"), &d.breaks)
-			ui.Checkbox(c, i18n.T("sheet.parity.subtotalBelow"), &d.below)
+			bindField(c, &d.replace, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+				// TODO(signals-field)
+				return ui.Checkbox(c, i18n.T("sheet.parity.replaceSubtotal"), signal)
+			})
+			bindField(c, &d.breaks, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+				// TODO(signals-field)
+				return ui.Checkbox(c, i18n.T("sheet.parity.subtotalPageBreaks"), signal)
+			})
+			bindField(c, &d.below, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+				// TODO(signals-field)
+				return ui.Checkbox(c, i18n.T("sheet.parity.subtotalBelow"), signal)
+			})
 			if s.xlsDialogButton(c, i18n.T("sheet.parity.removeSubtotals"), false, false) {
 				xlsToast(apply(sheet.SetSubtotals{Sheet: d.name, Remove: true}))
 			}

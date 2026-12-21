@@ -233,10 +233,10 @@ func (s *Shell) drawPPTAnimation(c *ui.Context, tab *workspace.Doc, v *pptDocume
 			layout.H(26), layout.PadVH(0, 7), layout.Gap(4), layout.Middle()).Bg(p.Panel).Radius(5).Border(1, p.Line)
 		if buttonHit(c, item, label, !enabled, p.Hover).Clicked {
 			run(item.Rect())
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}
-	mark := func() { v.changed(tab); c.Invalidate() }
+	mark := func() { v.changed(tab); widget.Changed(c) }
 	ui.Column(c, func() {
 		ui.Row(c, func() {
 			label(c, i18n.T("ribbon.toolbar.animationPane"), 13, p.Ink).Layout(layout.Grow(1))
@@ -277,7 +277,7 @@ func (s *Shell) drawPPTAnimation(c *ui.Context, tab *workspace.Doc, v *pptDocume
 					v.view().Selected = []int{e.Shape}
 					v.anim.at = i
 					v.edit = nil
-					c.Invalidate()
+					widget.Changed(c)
 				}
 				rows = append(rows, row.Rect())
 			}
@@ -409,7 +409,7 @@ func (s *Shell) openPPTAnimationMenu(c *ui.Context, r geom.Rect, title string) b
 				v.current().Touch()
 				v.changed(s.ws.Active())
 				v.autoPreviewTransition()
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}
 		if title == i18n.T("ribbon.toolbar.effectOptions") {
@@ -436,12 +436,18 @@ func (s *Shell) drawPPTShowSettings(c *ui.Context, v *pptDocument) {
 	widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("slides.anim.setUpSlideShow"), Width: 440, Body: func(c *ui.Context, _ int) {
 		p := s.palette()
 		label(c, i18n.T("slides.anim.showType"), 13, p.Ink)
-		ui.RadioGroup(c, &d.mode, []ui.Option{
-			{Label: i18n.T("slides.anim.presentedByASpeakerFullScreen"), Value: "speaker"},
-			{Label: i18n.T("slides.anim.browsedAtAKioskLoopContinuously"), Value: "kiosk"},
+		bindField(c, &d.mode, func(signal *ui.Signal[string]) *ui.RadioGroupW {
+			// TODO(signals-field)
+			return ui.RadioGroup(c, signal, []ui.Option{
+				{Label: i18n.T("slides.anim.presentedByASpeakerFullScreen"), Value: "speaker"},
+				{Label: i18n.T("slides.anim.browsedAtAKioskLoopContinuously"), Value: "kiosk"},
+			})
 		})
 		label(c, i18n.T("slides.anim.showOptions"), 13, p.Ink)
-		ui.Checkbox(c, i18n.T("slides.anim.loopContinuouslyUntilEsc"), &d.loop)
+		bindField(c, &d.loop, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+			// TODO(signals-field)
+			return ui.Checkbox(c, i18n.T("slides.anim.loopContinuouslyUntilEsc"), signal)
+		})
 		label(c, i18n.T("slides.anim.multipleMonitors"), 13, p.Ink)
 		options := []ui.Option{{Label: i18n.T("slides.anim.primaryMonitor"), Value: ""}}
 		if s.pptDisplays != nil {
@@ -455,8 +461,14 @@ func (s *Shell) drawPPTShowSettings(c *ui.Context, v *pptDocument) {
 				}
 			}
 		}
-		ui.Select(c, &d.display, options).A11yLabel(i18n.T("slides.anim.monitorSelection"))
-		ui.Checkbox(c, i18n.T("slides.anim.usePresenterView"), &d.presenter)
+		bindField(c, &d.display, func(signal *ui.Signal[string]) *ui.SelectW {
+			// TODO(signals-field)
+			return ui.Select(c, signal, options).A11yLabel(i18n.T("slides.anim.monitorSelection"))
+		})
+		bindField(c, &d.presenter, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+			// TODO(signals-field)
+			return ui.Checkbox(c, i18n.T("slides.anim.usePresenterView"), signal)
+		})
 	}, OnOK: func() bool {
 		v.anim.showMode, v.anim.display, v.anim.showPresenter = d.mode, d.display, d.presenter
 		v.flags["ploop"] = d.loop

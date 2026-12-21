@@ -137,35 +137,62 @@ func (s *Shell) drawPDFConversion(c *ui.Context, v *pdfDocument) {
 						return
 					}
 					s.pdfFormRow(c, i18n.T("pdf.convert.pageRange"), func() {
-						ui.Select(c, &d.rangeMode, ui.Opts(i18n.T("word.print.allPages"), i18n.T("word.watermark.currentPage"), i18n.T("word.print.custom"))).A11yLabel(i18n.T("pdf.convert.pageRange")).Layout(layout.Grow(1))
+						bindField(c, &d.rangeMode, func(signal *ui.Signal[string]) *ui.SelectW {
+							// TODO(signals-field)
+							return ui.Select(c, signal, ui.Opts(i18n.T("word.print.allPages"), i18n.T("word.watermark.currentPage"), i18n.T("word.print.custom"))).A11yLabel(i18n.T("pdf.convert.pageRange")).Layout(layout.Grow(1))
+						})
 					})
 					if d.rangeMode == i18n.T("word.print.custom") {
 						s.pdfFormRow(c, "", func() {
-							ui.Input(c, &d.pageRange).A11yLabel(i18n.T("pdf.convert.customPageRange")).Placeholder(i18n.T("pdf.convert.forExample12")).Layout(layout.Grow(1))
+							bindField(c, &d.pageRange, func(signal *ui.Signal[string]) *ui.InputW {
+								// TODO(signals-field)
+								return ui.Input(c, signal).A11yLabel(i18n.T("pdf.convert.customPageRange")).Placeholder(i18n.T("pdf.convert.forExample12")).Layout(layout.Grow(1))
+							})
 						})
 					}
 					switch d.format {
 					case convert.Word:
 						s.pdfFormRow(c, i18n.T("pdf.convert.conversionMode"), func() {
-							ui.Select(c, &d.mode, ui.Opts(i18n.T("pdf.convert.preserveLayoutBestForPrinting"), i18n.T("pdf.convert.flowingTextEasierToEdit"))).A11yLabel(i18n.T("pdf.convert.conversionMode")).Layout(layout.Grow(1))
+							bindField(c, &d.mode, func(signal *ui.Signal[string]) *ui.SelectW {
+								// TODO(signals-field)
+								return ui.Select(c, signal, ui.Opts(i18n.T("pdf.convert.preserveLayoutBestForPrinting"), i18n.T("pdf.convert.flowingTextEasierToEdit"))).A11yLabel(i18n.T("pdf.convert.conversionMode")).Layout(layout.Grow(1))
+							})
 						})
 					case convert.Excel:
 						s.pdfFormRow(c, i18n.T("pdf.convert.detectTables"), func() {
-							ui.Select(c, &d.mode, ui.Opts(i18n.T("pdf.convert.convertTablesOnly"), i18n.T("pdf.convert.fullPageOneWorksheetPerPage"))).A11yLabel(i18n.T("pdf.convert.detectTables")).Layout(layout.Grow(1))
+							bindField(c, &d.mode, func(signal *ui.Signal[string]) *ui.SelectW {
+								// TODO(signals-field)
+								return ui.Select(c, signal, ui.Opts(i18n.T("pdf.convert.convertTablesOnly"), i18n.T("pdf.convert.fullPageOneWorksheetPerPage"))).A11yLabel(i18n.T("pdf.convert.detectTables")).Layout(layout.Grow(1))
+							})
 						})
 					case convert.PowerPoint:
-						ui.Checkbox(c, i18n.T("pdf.convert.overlayEditableText"), &d.overlay)
+						bindField(c, &d.overlay, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+							// TODO(signals-field)
+							return ui.Checkbox(c, i18n.T("pdf.convert.overlayEditableText"), signal)
+						})
 					case convert.Images:
 						s.pdfFormRow(c, i18n.T("ribbon.toolbar.format"), func() {
-							ui.Select(c, &d.imageFormat, ui.Opts("PNG", "JPG", "TIFF")).A11yLabel(i18n.T("ribbon.toolbar.format")).Layout(layout.Grow(1))
+							bindField(c, &d.imageFormat, func(signal *ui.Signal[string]) *ui.SelectW {
+								// TODO(signals-field)
+								return ui.Select(c, signal, ui.Opts("PNG", "JPG", "TIFF")).A11yLabel(i18n.T("ribbon.toolbar.format")).Layout(layout.Grow(1))
+							})
 						})
 						s.pdfFormRow(c, i18n.T("pdf.convert.resolution"), func() {
-							ui.Select(c, &d.dpi, []ui.Option{{Label: i18n.T("pdf.convert.standard150Dpi"), Value: "150"}, {Label: i18n.T("pdf.convert.high300Dpi"), Value: "300"}, {Label: i18n.T("pdf.convert.veryHigh600Dpi"), Value: "600"}}).A11yLabel(i18n.T("pdf.convert.resolution")).Layout(layout.Grow(1))
+							bindField(c, &d.dpi, func(signal *ui.Signal[string]) *ui.SelectW {
+								// TODO(signals-field)
+								return ui.Select(c, signal, []ui.Option{{Label: i18n.T("pdf.convert.standard150Dpi"), Value: "150"}, {Label: i18n.T("pdf.convert.high300Dpi"), Value: "300"}, {Label: i18n.T("pdf.convert.veryHigh600Dpi"), Value: "600"}}).A11yLabel(i18n.T("pdf.convert.resolution")).Layout(layout.Grow(1))
+							})
 						})
 					}
-					ui.Checkbox(c, i18n.T("pdf.convert.automaticallyRecognizeTextInScannedPagesOcr"), &d.recognize)
+					bindField(c, &d.recognize, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+						// TODO(signals-field)
+						return ui.Checkbox(c, i18n.T("pdf.convert.automaticallyRecognizeTextInScannedPagesOcr"), signal)
+					})
 					s.pdfFormRow(c, i18n.T("pdf.convert.saveTo"), func() {
-						ui.Input(c, &d.destination).A11yLabel(i18n.T("pdf.convert.saveTo")).Layout(layout.Grow(1))
+						bindField(c, &d.destination, func(signal *ui.Signal[string]) *ui.InputW {
+							// TODO(signals-field)
+							return ui.Input(c, signal).A11yLabel(i18n.T("pdf.convert.saveTo")).Layout(layout.Grow(1))
+						})
 						if s.pdf.output != nil && ui.Button(c, i18n.T("word.compare.browse")).Clicked() {
 							path, err := s.pdf.output(d.title, filepath.Base(d.destination), false)
 							if err == nil && path != "" {

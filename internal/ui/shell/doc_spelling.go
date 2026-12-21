@@ -78,7 +78,10 @@ func (s *Shell) drawWordProofingLanguage(c *ui.Context, v *wordDocument) {
 	widget.Dialog(c, &widget.DialogSpec{Title: title, Width: 435, Centered: true,
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
-				ui.RadioGroup(c, &r.proofingLanguage, options).Vertical()
+				bindField(c, &r.proofingLanguage, func(signal *ui.Signal[string]) *ui.RadioGroupW {
+					// TODO(signals-field)
+					return ui.RadioGroup(c, signal, options).Vertical()
+				})
 			}, layout.Pad(16))
 		},
 		OnOK: func() bool {

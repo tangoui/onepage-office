@@ -34,7 +34,7 @@ func (s *Shell) pptCustomTextBoxMenu(c *ui.Context, v *pptDocument) []widget.Men
 					v.format("vertical", "vert")
 				}
 				v.changed(s.ws.Active())
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}})
 	}
@@ -51,8 +51,14 @@ func (s *Shell) drawPPTTextBoxPreset(c *ui.Context, v *pptDocument) {
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
 				wordTextField(c, i18n.T("slides.dropdown.textbox.name"), &d.preset.Name)
-				ui.TextArea(c, &d.preset.Text).Rows(3).A11yLabel(i18n.T("ribbon.toolbar.text"))
-				ui.Checkbox(c, i18n.T("word.insert.verticalTextBox"), &d.preset.Vertical)
+				bindField(c, &d.preset.Text, func(signal *ui.Signal[string]) *ui.TextAreaW {
+					// TODO(signals-field)
+					return ui.TextArea(c, signal).Rows(3).A11yLabel(i18n.T("ribbon.toolbar.text"))
+				})
+				bindField(c, &d.preset.Vertical, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("word.insert.verticalTextBox"), signal)
+				})
 			}, layout.Pad(16), layout.Gap(7))
 		},
 		OnOK: func() bool {

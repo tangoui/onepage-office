@@ -88,7 +88,7 @@ func (s *Shell) drawMacroNotice(c *ui.Context, tab *workspace.Doc) {
 			if ui.Button(c, i18n.T("macro.enable")).Clicked() {
 				permission.Enable()
 				s.openMacroManager()
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		})
 	}
@@ -129,7 +129,10 @@ func (s *Shell) drawMacroManager(c *ui.Context) {
 		Title: i18n.T("macro.result"), Width: 550, Centered: true,
 		OK: i18n.T("shell.commands.close"), NoCancel: true,
 		Body: func(c *ui.Context, _ int) {
-			ui.TextArea(c, &m.message).A11yLabel(i18n.T("macro.result")).ReadOnly().Rows(6).Layout(layout.Margin(geom.VH(12, 16)))
+			bindField(c, &m.message, func(signal *ui.Signal[string]) *ui.TextAreaW {
+				// TODO(signals-field)
+				return ui.TextArea(c, signal).A11yLabel(i18n.T("macro.result")).ReadOnly().Rows(6).Layout(layout.Margin(geom.VH(12, 16)))
+			})
 		},
 	}, &m.showMessage)
 }
@@ -204,9 +207,15 @@ func (s *Shell) drawMacroEditor(c *ui.Context) {
 	m := &s.macros
 	readOnly := m.index >= 0 && m.entries[m.index].readOnly
 	ui.Text(c, i18n.T("macro.name")).Size(13)
-	ui.Input(c, &m.name).A11yLabel(i18n.T("macro.name")).Disabled(readOnly)
+	bindField(c, &m.name, func(signal *ui.Signal[string]) *ui.InputW {
+		// TODO(signals-field)
+		return ui.Input(c, signal).A11yLabel(i18n.T("macro.name")).Disabled(readOnly)
+	})
 	ui.Text(c, i18n.T("macro.source")).Size(13)
-	editor := ui.TextArea(c, &m.source).A11yLabel(i18n.T("macro.source")).Rows(9)
+	editor := bindField(c, &m.source, func(signal *ui.Signal[string]) *ui.TextAreaW {
+		// TODO(signals-field)
+		return ui.TextArea(c, signal).A11yLabel(i18n.T("macro.source")).Rows(9)
+	})
 	if readOnly {
 		editor.ReadOnly()
 	}

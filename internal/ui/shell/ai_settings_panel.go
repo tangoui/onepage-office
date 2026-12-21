@@ -1,8 +1,8 @@
 package shell
 
 import (
+	"onepage-office/internal/ui/widget"
 	"strings"
-	"time"
 
 	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/ui/layout"
@@ -38,12 +38,9 @@ func (s *Shell) drawAISettings(c *ui.Context, v store.AISettings) {
 		d.status = status
 	}
 	if task := d.active; task != nil {
-		select {
-		case result := <-task.done:
+		if result := task.done.Get(c); result != nil {
 			d.stop()
-			d.applyProbe(task.kind, result)
-		default:
-			c.WakeAt(c.Now().Add(50 * time.Millisecond))
+			d.applyProbe(task.kind, *result)
 		}
 	}
 	ui.Column(c, func() {
@@ -93,8 +90,11 @@ func (s *Shell) drawAIProviderPicker(c *ui.Context, v store.AISettings) {
 				options = append(options, ui.Option{Value: p.ID, Label: title})
 			}
 			selected := d.draft.original.ID
-			if ui.Select(c, &selected, options).A11yLabel(i18n.T("ai.services")).Placeholder(i18n.T("ai.services")).
-				Disabled(d.active != nil).Layout(layout.Grow(1), layout.MinW(0)).Changed() {
+			if bindField(c, &selected, func(signal *ui.Signal[string]) *ui.SelectW {
+				// TODO(signals-field)
+				return ui.Select(c, signal, options).A11yLabel(i18n.T("ai.services")).Placeholder(i18n.T("ai.services")).
+					Disabled(d.active != nil).Layout(layout.Grow(1), layout.MinW(0))
+			}).Changed() {
 				if i := aiProviderIndex(&v, selected); i >= 0 {
 					d.selectProvider(v.Providers[i])
 				}
@@ -118,7 +118,10 @@ func (s *Shell) drawAIProviderFields(c *ui.Context, draft *aiProviderDraft) {
 			{Value: "ollama", Label: i18n.T("ai.ollama")},
 			{Value: "lmstudio", Label: i18n.T("ai.lmstudio")},
 		}
-		ui.Select(c, &p.Kind, options).A11yLabel(title).Disabled(busy).Layout(layout.Grow(1), layout.MinW(0))
+		bindField(c, &p.Kind, func(signal *ui.Signal[string]) *ui.SelectW {
+			// TODO(signals-field)
+			return ui.Select(c, signal, options).A11yLabel(title).Disabled(busy).Layout(layout.Grow(1), layout.MinW(0))
+		})
 	})
 	s.aiSettingField(c, "ai.endpoint", func(title string) {
 		placeholder := "https://"
@@ -144,7 +147,10 @@ func (s *Shell) drawAIProviderFields(c *ui.Context, draft *aiProviderDraft) {
 		}
 		aiField(c, title, &draft.key, busy || draft.clearKey).Password().VisibilityToggle(false).Placeholder(i18n.T(placeholder))
 		if draft.original.ID != "" {
-			if ui.Checkbox(c, i18n.T("ai.clearKey"), &draft.clearKey).Disabled(busy).Changed() && draft.clearKey {
+			if bindField(c, &draft.clearKey, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+				// TODO(signals-field)
+				return ui.Checkbox(c, i18n.T("ai.clearKey"), signal).Disabled(busy)
+			}).Changed() && draft.clearKey {
 				draft.key = ""
 			}
 		}
@@ -159,8 +165,11 @@ func (s *Shell) drawAIProviderFields(c *ui.Context, draft *aiProviderDraft) {
 			for _, model := range d.models {
 				options = append(options, ui.Option{Value: model, Label: model})
 			}
-			ui.Select(c, &p.Model, options).A11yLabel(title).Placeholder(title).Disabled(busy).
-				Layout(layout.Grow(1), layout.MinW(0))
+			bindField(c, &p.Model, func(signal *ui.Signal[string]) *ui.SelectW {
+				// TODO(signals-field)
+				return ui.Select(c, signal, options).A11yLabel(title).Placeholder(title).Disabled(busy).
+					Layout(layout.Grow(1), layout.MinW(0))
+			})
 		})
 	}
 	s.aiSettingField(c, "ai.tokens", func(title string) { aiField(c, title, &draft.tokens, busy) })
@@ -195,7 +204,7 @@ func (s *Shell) drawAIProviderActions(c *ui.Context, defaultID string) {
 		ui.Spacer(c)
 		if ui.Button(c, i18n.T("ai.save")).Primary().Size(ui.Small).AutoInsertSpace(false).Clicked() {
 			s.saveAIProvider()
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}, layout.Gap(6), layout.Middle())
 }
@@ -222,7 +231,7 @@ func (s *Shell) drawAIInstall(c *ui.Context) {
 		if s.aiServices.openURL() != nil {
 			s.aiSettings.status = "ai.errorLink"
 		}
-		c.Invalidate()
+		widget.Changed(c)
 	}
 }
 
@@ -235,12 +244,15 @@ func (s *Shell) aiSettingField(c *ui.Context, key string, control func(string)) 
 }
 
 func aiField(c *ui.Context, title string, value *string, disabled bool) *ui.InputW {
-	return ui.Input(c, value).A11yLabel(title).Size(ui.Small).Disabled(disabled).Layout(layout.Grow(1), layout.MinW(0))
+	return bindField(c, value, func(signal *ui.Signal[string]) *ui.InputW {
+		// TODO(signals-field)
+		return ui.Input(c, signal).A11yLabel(title).Size(ui.Small).Disabled(disabled).Layout(layout.Grow(1), layout.MinW(0))
+	})
 }
 
 func aiButton(c *ui.Context, key string, disabled bool, action func()) {
 	if ui.Button(c, i18n.T(key)).Size(ui.Small).Disabled(disabled).AutoInsertSpace(false).Clicked() {
 		action()
-		c.Invalidate()
+		widget.Changed(c)
 	}
 }

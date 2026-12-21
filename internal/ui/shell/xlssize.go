@@ -126,7 +126,7 @@ func (s *Shell) xlsAutoFit(c *ui.Context, x *xlsDocument, row bool, first, last 
 		}
 		xlsToast(x.resizeAxis(row, axis, axis, value))
 	}
-	c.Invalidate()
+	widget.Changed(c)
 }
 
 func xlsResizePreview(bounds geom.Rect, drag *xlsResizeDrag) geom.Rect {

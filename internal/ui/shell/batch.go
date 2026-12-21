@@ -109,11 +109,17 @@ func (s *Shell) drawBatchOptions(c *ui.Context, d *batchView) {
 		})
 	case batch.Watermark:
 		s.m6PDFFormRow(c, i18n.T("batch.watermarkText"), func() {
-			ui.Input(c, &d.watermark).A11yLabel(i18n.T("batch.watermarkText")).Layout(layout.Grow(1))
+			bindField(c, &d.watermark, func(signal *ui.Signal[string]) *ui.InputW {
+				// TODO(signals-field)
+				return ui.Input(c, signal).A11yLabel(i18n.T("batch.watermarkText")).Layout(layout.Grow(1))
+			})
 		})
 	case batch.Encrypt:
 		s.m6PDFFormRow(c, i18n.T("shell.protection.passwordToOpen"), func() {
-			ui.Input(c, &d.password).Password().A11yLabel(i18n.T("shell.protection.passwordToOpen")).Layout(layout.Grow(1))
+			bindField(c, &d.password, func(signal *ui.Signal[string]) *ui.InputW {
+				// TODO(signals-field)
+				return ui.Input(c, signal).Password().A11yLabel(i18n.T("shell.protection.passwordToOpen")).Layout(layout.Grow(1))
+			})
 		})
 	}
 	var choose func() ([]string, error)
@@ -134,7 +140,10 @@ func (s *Shell) drawBatchOptions(c *ui.Context, d *batchView) {
 
 func (s *Shell) batchSelect(c *ui.Context, name string, value *string, options []ui.Option) {
 	s.m6PDFFormRow(c, name, func() {
-		ui.Select(c, value, options).A11yLabel(name).Layout(layout.Grow(1))
+		bindField(c, value, func(signal *ui.Signal[string]) *ui.SelectW {
+			// TODO(signals-field)
+			return ui.Select(c, signal, options).A11yLabel(name).Layout(layout.Grow(1))
+		})
 	})
 }
 

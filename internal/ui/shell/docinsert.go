@@ -295,7 +295,7 @@ func (s *Shell) wordObjectMenu(c *ui.Context, r geom.Rect, title string) bool {
 	e, p := v.editor, &v.insert
 	var items []widget.MenuItem
 	add := func(label string, run func()) {
-		items = append(items, widget.MenuItem{Label: label, Run: func() { run(); s.wordChanged(v); c.Invalidate() }})
+		items = append(items, widget.MenuItem{Label: label, Run: func() { run(); s.wordChanged(v); widget.Changed(c) }})
 	}
 	switch title {
 	case i18n.T("ribbon.toolbar.pageBreak"), i18n.T("doc.parity.breaks"):
@@ -350,8 +350,8 @@ func (s *Shell) wordObjectMenu(c *ui.Context, r geom.Rect, title string) bool {
 	case i18n.T("ribbon.toolbar.pageNumber"):
 		items = append(items, widget.MenuItem{Label: i18n.T("word.insert.insertPageNumber"), Sub: func() []widget.MenuItem {
 			return []widget.MenuItem{
-				{Label: i18n.T("word.insert.footer"), Run: func() { s.openWordHeader(v, e.SectionIndex(), true, true); c.Invalidate() }},
-				{Label: i18n.T("word.insert.header"), Run: func() { s.openWordHeader(v, e.SectionIndex(), false, true); c.Invalidate() }},
+				{Label: i18n.T("word.insert.footer"), Run: func() { s.openWordHeader(v, e.SectionIndex(), true, true); widget.Changed(c) }},
+				{Label: i18n.T("word.insert.header"), Run: func() { s.openWordHeader(v, e.SectionIndex(), false, true); widget.Changed(c) }},
 			}
 		}})
 		add(i18n.T("doc.dropdown.removePageNumber"), e.RemovePageNumbers)
@@ -435,15 +435,15 @@ func (s *Shell) drawWordInsertDialogs(c *ui.Context, v *wordDocument) {
 							box.Bg(w.AccentSoft)
 						}
 						hit := buttonHit(c, box, name, false, w.AccentSoft)
-						if hit.Hovered && (p.hoverRows != y || p.hoverCols != x) {
+						if hit.Hovered() && (p.hoverRows != y || p.hoverCols != x) {
 							p.hoverRows, p.hoverCols = y, x
-							c.Invalidate()
+							widget.Changed(c)
 						}
 						if hit.Clicked {
 							e.InsertTable(y, x, true)
 							p.tablePicker = false
 							s.wordChanged(v)
-							c.Invalidate()
+							widget.Changed(c)
 						}
 					}
 				}, uilayout.Gap(3))
@@ -458,20 +458,38 @@ func (s *Shell) drawWordInsertDialogs(c *ui.Context, v *wordDocument) {
 		ui.Column(c, func() {
 			label(c, i18n.T("word.insert.tableSize"), 13, w.Ink2)
 			wordField(c, i18n.T("word.insert.numberOfColumns"), func() {
-				ui.InputNumber(c, &p.cols).A11yLabel(i18n.T("word.insert.numberOfColumns")).Min(1).Max(20).Step(1)
+				bindField(c, &p.cols, func(signal *ui.Signal[float64]) *ui.InputNumberW {
+					// TODO(signals-field)
+					return ui.InputNumber(c, signal).A11yLabel(i18n.T("word.insert.numberOfColumns")).Min(1).Max(20).Step(1)
+				})
 			})
 			wordField(c, i18n.T("word.insert.numberOfRows"), func() {
-				ui.InputNumber(c, &p.rows).A11yLabel(i18n.T("word.insert.numberOfRows")).Min(1).Max(60).Step(1)
+				bindField(c, &p.rows, func(signal *ui.Signal[float64]) *ui.InputNumberW {
+					// TODO(signals-field)
+					return ui.InputNumber(c, signal).A11yLabel(i18n.T("word.insert.numberOfRows")).Min(1).Max(60).Step(1)
+				})
 			})
-			ui.Checkbox(c, i18n.T("word.insert.useFirstRowAsHeader"), &p.tableHeader)
+			bindField(c, &p.tableHeader, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+				// TODO(signals-field)
+				return ui.Checkbox(c, i18n.T("word.insert.useFirstRowAsHeader"), signal)
+			})
 		}, uilayout.Gap(9), uilayout.Pad(16))
 	}, OnOK: func() bool { e.InsertTable(int(p.rows), int(p.cols), p.tableHeader); s.wordChanged(v); return true }}, &p.tableDialog)
 	widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("ribbon.toolbar.headerFooter"), Width: 440, Centered: true, Body: func(c *ui.Context, _ int) {
 		ui.Column(c, func() {
 			wordTextField(c, i18n.T("word.insert.content"), &p.headerText)
-			ui.Checkbox(c, i18n.T("word.insert.editFooter"), &p.footer)
-			ui.Checkbox(c, i18n.T("word.insert.differentFirstPage"), &p.firstPage)
-			ui.Checkbox(c, i18n.T("word.insert.insertPageNumber"), &p.pageNumber)
+			bindField(c, &p.footer, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+				// TODO(signals-field)
+				return ui.Checkbox(c, i18n.T("word.insert.editFooter"), signal)
+			})
+			bindField(c, &p.firstPage, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+				// TODO(signals-field)
+				return ui.Checkbox(c, i18n.T("word.insert.differentFirstPage"), signal)
+			})
+			bindField(c, &p.pageNumber, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+				// TODO(signals-field)
+				return ui.Checkbox(c, i18n.T("word.insert.insertPageNumber"), signal)
+			})
 		}, uilayout.Gap(9), uilayout.Pad(16))
 	}, OnOK: func() bool {
 		where := "default"
@@ -518,7 +536,10 @@ func (s *Shell) drawWordInsertDialogs(c *ui.Context, v *wordDocument) {
 	widget.Dialog(c, &widget.DialogSpec{Title: p.textMode, Width: 420, Centered: true, Body: func(c *ui.Context, _ int) {
 		ui.Column(c, func() {
 			if p.textMode == i18n.T("doc.dropdown.multilineText") {
-				ui.TextArea(c, &p.textValue).A11yLabel(i18n.T("word.insert.content")).Rows(5)
+				bindField(c, &p.textValue, func(signal *ui.Signal[string]) *ui.TextAreaW {
+					// TODO(signals-field)
+					return ui.TextArea(c, signal).A11yLabel(i18n.T("word.insert.content")).Rows(5)
+				})
 			} else {
 				wordTextField(c, i18n.T("word.insert.content"), &p.textValue)
 			}
@@ -551,7 +572,7 @@ func (s *Shell) wordPointerObject(c *ui.Context, v *wordDocument, pageIndex int,
 						if pos, ok := e.HitTest(pageIndex, frame.X+frame.W/2, y); ok {
 							e.SetCaret(pos, false)
 							p.drag = &wordObjectDrag{start: point, current: point, column: col, gridWidth: table.Table.Grid[col], scale: g.scale}
-							c.Invalidate()
+							widget.Changed(c)
 							return true
 						}
 					}
@@ -574,7 +595,7 @@ func (s *Shell) wordPointerObject(c *ui.Context, v *wordDocument, pageIndex int,
 				resize := imageBox.Image == p.image && x > imageBox.Frame.X+imageBox.Frame.W-11 && y > imageBox.Frame.Y+imageBox.Frame.H-11
 				p.image = imageBox.Image
 				p.drag = &wordObjectDrag{image: p.image, start: point, current: point, resize: resize, scale: g.scale}
-				c.Invalidate()
+				widget.Changed(c)
 				return true
 			}
 		}
@@ -584,7 +605,7 @@ func (s *Shell) wordPointerObject(c *ui.Context, v *wordDocument, pageIndex int,
 				s.openWordHeader(v, page.Section, y > page.Size.H-page.Margins.Bottom, false)
 				p.headerDialog = false
 				p.inlineHeader, p.inlineFocus, p.inlinePage = true, true, pageIndex
-				c.Invalidate()
+				widget.Changed(c)
 				return true
 			}
 		}
@@ -595,7 +616,7 @@ func (s *Shell) wordPointerObject(c *ui.Context, v *wordDocument, pageIndex int,
 	}
 	drag.current = point
 	if event.Kind == input.Move {
-		c.Invalidate()
+		widget.Changed(c)
 		return true
 	}
 	p.drag = nil
@@ -622,7 +643,7 @@ func (s *Shell) wordPointerObject(c *ui.Context, v *wordDocument, pageIndex int,
 		})
 	}
 	s.wordChanged(v)
-	c.Invalidate()
+	widget.Changed(c)
 	return true
 }
 
@@ -649,7 +670,10 @@ func (s *Shell) drawWordInlineHeader(c *ui.Context, v *wordDocument, i int, page
 	x := g.x + float32(page.Margins.Left)*g.scale
 	width := float32(page.Size.W-page.Margins.Left-page.Margins.Right) * g.scale
 	ui.Row(c, func() {
-		field := ui.Input(c, &state.headerText).A11yLabel(title).Layout(uilayout.Grow(1), uilayout.H(25))
+		field := bindField(c, &state.headerText, func(signal *ui.Signal[string]) *ui.InputW {
+			// TODO(signals-field)
+			return ui.Input(c, signal).A11yLabel(title).Layout(uilayout.Grow(1), uilayout.H(25))
+		})
 		if state.inlineFocus {
 			field.Focus()
 			state.inlineFocus = false
@@ -657,7 +681,7 @@ func (s *Shell) drawWordInlineHeader(c *ui.Context, v *wordDocument, i int, page
 		c.ClaimEscape(field.ID())
 		if c.EscapeAt(field.ID()) {
 			state.inlineHeader = false
-			c.Invalidate()
+			widget.Changed(c)
 			return
 		}
 		r, ok := c.RectOf(field.ID())
@@ -668,7 +692,7 @@ func (s *Shell) drawWordInlineHeader(c *ui.Context, v *wordDocument, i int, page
 			}
 			state.inlineHeader = false
 			s.wordChanged(v)
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}, uilayout.Abs(x, g.y+float32(y)*g.scale, uilayout.Unset, uilayout.Unset), uilayout.W(width))
 }
@@ -705,7 +729,7 @@ func (s *Shell) drawWordNoteLinks(c *ui.Context, v *wordDocument, page layout.Pa
 			uilayout.Abs(g.x+float32(rect.X)*g.scale, g.y+float32(rect.Y)*g.scale, uilayout.Unset, uilayout.Unset))
 		if hit := buttonHit(c, link, name, false, s.palette().AccentSoft); hit.Clicked {
 			s.wordJumpNote(v, anchor)
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}
 	if v.insert.returnNote == nil {
@@ -719,7 +743,7 @@ func (s *Shell) drawWordNoteLinks(c *ui.Context, v *wordDocument, page layout.Pa
 			at := *v.insert.returnNote
 			v.insert.returnNote = nil
 			s.revealWordSelection(v, docview.Selection{Anchor: at, Focus: at})
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}
 }

@@ -61,11 +61,14 @@ func (s *Shell) drawPDFPictureOCR(c *ui.Context, v *pdfDocument) {
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
 				ui.Row(c, func() {
-					ui.Select(c, &d.language, []ui.Option{
-						{Value: "chi_sim+eng", Label: i18n.T("pdf.ocr.simplifiedChineseEnglish")},
-						{Value: "chi_tra+eng", Label: i18n.T("pdf.ocr.traditionalChineseEnglish")},
-						{Value: "eng", Label: i18n.T("pdf.ocr.englishOnly")},
-					}).A11yLabel(i18n.T("pdf.parity.ocrLanguage")).Disabled(d.busy)
+					bindField(c, &d.language, func(signal *ui.Signal[string]) *ui.SelectW {
+						// TODO(signals-field)
+						return ui.Select(c, signal, []ui.Option{
+							{Value: "chi_sim+eng", Label: i18n.T("pdf.ocr.simplifiedChineseEnglish")},
+							{Value: "chi_tra+eng", Label: i18n.T("pdf.ocr.traditionalChineseEnglish")},
+							{Value: "eng", Label: i18n.T("pdf.ocr.englishOnly")},
+						}).A11yLabel(i18n.T("pdf.parity.ocrLanguage")).Disabled(d.busy)
+					})
 				}, layout.Middle(), layout.Gap(8))
 				if !d.searchable {
 					ui.Row(c, func() {
@@ -90,7 +93,10 @@ func (s *Shell) drawPDFPictureOCR(c *ui.Context, v *pdfDocument) {
 					label(c, d.err, 12, s.palette().Err)
 				}
 				if !d.searchable {
-					ui.TextArea(c, &d.text).ReadOnly().A11yLabel(i18n.T("pdf.parity.pictureText")).Layout(layout.H(170))
+					bindField(c, &d.text, func(signal *ui.Signal[string]) *ui.TextAreaW {
+						// TODO(signals-field)
+						return ui.TextArea(c, signal).ReadOnly().A11yLabel(i18n.T("pdf.parity.pictureText")).Layout(layout.H(170))
+					})
 				}
 			}, layout.Pad(16), layout.Gap(8))
 		}, OnOK: func() bool {

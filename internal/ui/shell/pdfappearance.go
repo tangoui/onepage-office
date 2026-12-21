@@ -139,7 +139,12 @@ func (s *Shell) drawPDFAppearanceDialogs(c *ui.Context, v *pdfDocument) {
 		}
 		widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("pdf.appearance.cropPages"), Width: 400, Centered: true, OK: i18n.T("ribbon.toolbar.crop"),
 			Body: func(c *ui.Context, _ int) {
-				ui.Column(c, func() { ui.Checkbox(c, i18n.T("pdf.appearance.applyToAllPages"), &d.cropAll) }, layout.Pad(16))
+				ui.Column(c, func() {
+					bindField(c, &d.cropAll, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+						// TODO(signals-field)
+						return ui.Checkbox(c, i18n.T("pdf.appearance.applyToAllPages"), signal)
+					})
+				}, layout.Pad(16))
 			},
 			OnOK: func() bool {
 				pages := []int{d.cropPage}
@@ -161,15 +166,29 @@ func (s *Shell) drawPDFAppearanceDialogs(c *ui.Context, v *pdfDocument) {
 		widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("word.watermark.customWatermark2"), Width: 420, Centered: true,
 			Body: func(c *ui.Context, _ int) {
 				ui.Column(c, func() {
-					s.pdfFormRow(c, i18n.T("word.watermark.text"), func() { ui.Input(c, &d.watermark).A11yLabel(i18n.T("word.watermark.text")).Layout(layout.Grow(1)) })
+					s.pdfFormRow(c, i18n.T("word.watermark.text"), func() {
+						bindField(c, &d.watermark, func(signal *ui.Signal[string]) *ui.InputW {
+							// TODO(signals-field)
+							return ui.Input(c, signal).A11yLabel(i18n.T("word.watermark.text")).Layout(layout.Grow(1))
+						})
+					})
 					s.pdfFormRow(c, i18n.T("word.appearance.color"), func() {
-						ui.Select(c, &d.watermarkColor, ui.Opts(i18n.T("word.watermark.lightRed"), i18n.T("word.appearance.lightGray"), i18n.T("word.appearance.lightBlue"))).A11yLabel(i18n.T("word.appearance.color")).Layout(layout.Grow(1))
+						bindField(c, &d.watermarkColor, func(signal *ui.Signal[string]) *ui.SelectW {
+							// TODO(signals-field)
+							return ui.Select(c, signal, ui.Opts(i18n.T("word.watermark.lightRed"), i18n.T("word.appearance.lightGray"), i18n.T("word.appearance.lightBlue"))).A11yLabel(i18n.T("word.appearance.color")).Layout(layout.Grow(1))
+						})
 					})
 					s.pdfFormRow(c, i18n.T("ribbon.toolbar.layout"), func() {
-						ui.RadioGroup(c, &d.watermarkLayout, ui.Opts(i18n.T("ribbon.toolbar.italic"), i18n.T("word.watermark.horizontal")))
+						bindField(c, &d.watermarkLayout, func(signal *ui.Signal[string]) *ui.RadioGroupW {
+							// TODO(signals-field)
+							return ui.RadioGroup(c, signal, ui.Opts(i18n.T("ribbon.toolbar.italic"), i18n.T("word.watermark.horizontal")))
+						})
 					})
 					s.pdfFormRow(c, i18n.T("word.watermark.applyTo"), func() {
-						ui.Select(c, &d.watermarkRange, ui.Opts(i18n.T("word.watermark.entireDocument"), i18n.T("word.watermark.currentPage"))).A11yLabel(i18n.T("word.watermark.applyTo")).Layout(layout.Grow(1))
+						bindField(c, &d.watermarkRange, func(signal *ui.Signal[string]) *ui.SelectW {
+							// TODO(signals-field)
+							return ui.Select(c, signal, ui.Opts(i18n.T("word.watermark.entireDocument"), i18n.T("word.watermark.currentPage"))).A11yLabel(i18n.T("word.watermark.applyTo")).Layout(layout.Grow(1))
+						})
 					})
 				}, layout.Pad(16), layout.Gap(10))
 			}, OnOK: func() bool {

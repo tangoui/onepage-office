@@ -88,7 +88,8 @@ func (s *Shell) drawPPTScreenCapture(c *ui.Context, tab *workspace.Doc, v *pptDo
 		return
 	}
 	busy := d.cancel != nil
-	widget.Modal(c, &d.open, i18n.T("m6d.screenRecord")).Centered().Width(465).NoFooter().
+	modalControl, writeOpen := widget.Modal(c, &d.open, i18n.T("m6d.screenRecord"))
+	modalControl.Centered().Width(465).NoFooter().
 		MaskClosable(false).Keyboard(!busy).Closable(!busy).Body(func() {
 		ui.Column(c, func() {
 			switch {
@@ -106,10 +107,19 @@ func (s *Shell) drawPPTScreenCapture(c *ui.Context, tab *workspace.Doc, v *pptDo
 				label(c, i18n.T("m6d.screenRecordStarting"), 13, s.palette().Ink)
 			default:
 				if len(d.displays) > 0 {
-					ui.Select(c, &d.display, displayOptions(d.displays)).Width(365).A11yLabel(i18n.T("capture.display"))
+					bindField(c, &d.display, func(signal *ui.Signal[string]) *ui.SelectW {
+						// TODO(signals-field)
+						return ui.Select(c, signal, displayOptions(d.displays)).Width(365).A11yLabel(i18n.T("capture.display"))
+					})
 				}
-				ui.Checkbox(c, i18n.T("capture.includeCursor"), &d.cursor)
-				ui.Checkbox(c, i18n.T("capture.excludeOffice"), &d.exclude).Disabled(runtime.GOOS == "linux")
+				bindField(c, &d.cursor, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("capture.includeCursor"), signal)
+				})
+				bindField(c, &d.exclude, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("capture.excludeOffice"), signal).Disabled(runtime.GOOS == "linux")
+				})
 				if runtime.GOOS == "linux" {
 					ui.Paragraph(c, i18n.T("capture.minimizeRecording")).Size(13)
 				}
@@ -134,6 +144,7 @@ func (s *Shell) drawPPTScreenCapture(c *ui.Context, tab *workspace.Doc, v *pptDo
 			}
 		}, layout.Gap(10))
 	})
+	writeOpen()
 }
 
 func recordWithWindowExclusion(ctx context.Context, record recordDesktop, opts screencap.Options,

@@ -37,9 +37,10 @@ type aboutState struct {
 }
 
 func (s *Shell) StartUpdates(ctx context.Context, app *tango.App, runner *ui.Runner, manifestURL, publicKey string) {
+	post := s.notifyAfterPost(runner.Post)
 	source, err := update.NewSource(manifestURL, publicKey, "")
 	state := aboutState{
-		ctx: ctx, post: runner.Post, restart: app.Quit, source: source,
+		ctx: ctx, post: post, restart: app.Quit, source: source,
 		openURL: func(url string) error { return systemshell.OpenURL(app, url) },
 	}
 	if err == nil {
@@ -52,7 +53,7 @@ func (s *Shell) StartUpdates(ctx context.Context, app *tango.App, runner *ui.Run
 			widget.Toast(state.status)
 		}
 	}
-	runner.Post(func() { s.about = state })
+	post(func() { s.about = state })
 	if source == nil || s.st.Policy().DisableAutoUpdate {
 		return
 	}
@@ -64,7 +65,7 @@ func (s *Shell) StartUpdates(ctx context.Context, app *tango.App, runner *ui.Run
 			case <-ctx.Done():
 				return
 			case <-timer.C:
-				runner.Post(func() { s.checkForUpdates(false) })
+				post(func() { s.checkForUpdates(false) })
 				timer.Reset(24 * time.Hour)
 			}
 		}
@@ -190,7 +191,7 @@ func (s *Shell) drawAbout(c *ui.Context) {
 			Layout(layout.Margin(geom.Insets{Top: 4, Bottom: 14}))
 		if s.aboutButton(c, i18n.T("about.checkForUpdates"), a.busy) {
 			s.checkForUpdates(true)
-			c.Invalidate()
+			widget.Changed(c)
 		}
 		if a.status != "" {
 			ui.Text(c, a.status).Color(p.Ink3).Size(12.5).Layout(layout.Margin(geom.Insets{Top: 8}))
@@ -198,7 +199,7 @@ func (s *Shell) drawAbout(c *ui.Context) {
 		if a.release != nil && update.CanInstall(a.release.Format, runtime.GOOS, os.Getenv("APPIMAGE")) {
 			if s.aboutButton(c, i18n.T("about.downloadAndRestart"), a.busy) {
 				s.installUpdate()
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}
 	}, layout.AlignItems(layout.AlignCenter), layout.Margin(geom.Insets{Top: 28, Bottom: 12}))
@@ -211,7 +212,7 @@ func (s *Shell) drawAbout(c *ui.Context) {
 				return
 			}
 			a.licenses, a.showLicenses = entries, true
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	})
 	s.settingRow(c, i18n.T("about.website"), "", func() {
@@ -221,7 +222,7 @@ func (s *Shell) drawAbout(c *ui.Context) {
 		}
 		if s.aboutButton(c, i18n.T("about.openWebsite"), a.openURL == nil) {
 			a.openLink(appinfo.Website)
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	})
 }
@@ -234,7 +235,7 @@ func (s *Shell) drawThirdPartyLicenses(c *ui.Context) {
 	s.settingRow(c, i18n.T("about.thirdPartyComponents"), i18n.T("about.openSourceLicenses"), func() {
 		if s.aboutButton(c, i18n.T("about.backToAbout"), false) {
 			a.showLicenses = false
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	})
 	ui.VirtualList(c, len(a.licenses), 61, func(i int) {
@@ -250,7 +251,7 @@ func (s *Shell) drawThirdPartyLicenses(c *ui.Context) {
 			}, layout.Grow(1), layout.MinW(0), layout.Gap(2))
 			if s.aboutButton(c, i18n.T("about.fullLicenseText"), a.openURL == nil) {
 				a.openLink(entry.URL)
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}, layout.H(60), layout.Gap(16), layout.Middle(), layout.PadVH(11, 0))
 		ui.Div(c, layout.H(1)).Bg(p.Hair)

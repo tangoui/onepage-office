@@ -118,28 +118,43 @@ func (s *Shell) drawPDFTableEditor(c *ui.Context, v *pdfDocument, content *pdfCo
 				}
 				s.pdfFormRow(c, i18n.T("pdf.parity.tableCell"), func() {
 					selected := d.selected
-					if ui.Select(c, &selected, options).A11yLabel(i18n.T("pdf.parity.tableCell")).Layout(layout.Grow(1)).Changed() && d.applyCell() {
+					if bindField(c, &selected, func(signal *ui.Signal[string]) *ui.SelectW {
+						// TODO(signals-field)
+						return ui.Select(c, signal, options).A11yLabel(i18n.T("pdf.parity.tableCell")).Layout(layout.Grow(1))
+					}).Changed() && d.applyCell() {
 						row, col, _ := strings.Cut(selected, ",")
 						r, _ := strconv.Atoi(row)
 						j, _ := strconv.Atoi(col)
 						d.selectCell(r, j)
 					}
 				})
-				if ui.TextArea(c, &d.cell.Text).Rows(3).A11yLabel(i18n.T("word.insert.content")).Changed() {
+				if bindField(c, &d.cell.Text, func(signal *ui.Signal[string]) *ui.TextAreaW {
+					// TODO(signals-field)
+					return ui.TextArea(c, signal).Rows(3).A11yLabel(i18n.T("word.insert.content"))
+				}).Changed() {
 					d.dirty = true
 				}
 				ui.Row(c, func() {
-					if ui.Select(c, &d.cell.Font, ui.Opts("Noto Sans SC", "Helvetica", "Times-Roman", "Courier")).A11yLabel(i18n.T("ribbon.toolbar.font")).Layout(layout.Grow(1)).Changed() {
+					if bindField(c, &d.cell.Font, func(signal *ui.Signal[string]) *ui.SelectW {
+						// TODO(signals-field)
+						return ui.Select(c, signal, ui.Opts("Noto Sans SC", "Helvetica", "Times-Roman", "Courier")).A11yLabel(i18n.T("ribbon.toolbar.font")).Layout(layout.Grow(1))
+					}).Changed() {
 						d.dirty = true
 					}
-					if ui.Input(c, &d.size).A11yLabel(i18n.T("ribbon.toolbar.fontSize")).Layout(layout.W(56)).Changed() {
+					if bindField(c, &d.size, func(signal *ui.Signal[string]) *ui.InputW {
+						// TODO(signals-field)
+						return ui.Input(c, signal).A11yLabel(i18n.T("ribbon.toolbar.fontSize")).Layout(layout.W(56))
+					}).Changed() {
 						d.dirty = true
 					}
-					if ui.Select(c, &d.cell.Align, []ui.Option{
-						{Value: "left", Label: i18n.T("ribbon.toolbar.alignLeft")},
-						{Value: "center", Label: i18n.T("ribbon.toolbar.center")},
-						{Value: "right", Label: i18n.T("ribbon.toolbar.alignRight")},
-					}).A11yLabel(i18n.T("ribbon.toolbar.align")).Layout(layout.Grow(1)).Changed() {
+					if bindField(c, &d.cell.Align, func(signal *ui.Signal[string]) *ui.SelectW {
+						// TODO(signals-field)
+						return ui.Select(c, signal, []ui.Option{
+							{Value: "left", Label: i18n.T("ribbon.toolbar.alignLeft")},
+							{Value: "center", Label: i18n.T("ribbon.toolbar.center")},
+							{Value: "right", Label: i18n.T("ribbon.toolbar.alignRight")},
+						}).A11yLabel(i18n.T("ribbon.toolbar.align")).Layout(layout.Grow(1))
+					}).Changed() {
 						d.dirty = true
 					}
 				}, layout.Gap(8))
@@ -150,7 +165,10 @@ func (s *Shell) drawPDFTableEditor(c *ui.Context, v *pdfDocument, content *pdfCo
 						value *string
 					}{{"pdf.parity.rows", &d.rowSpan}, {"pdf.parity.columns", &d.colSpan}} {
 						ui.Text(c, i18n.T(span.label))
-						if ui.Input(c, span.value).A11yLabel(i18n.T(span.label)).Layout(layout.W(48)).Changed() {
+						if bindField(c, span.value, func(signal *ui.Signal[string]) *ui.InputW {
+							// TODO(signals-field)
+							return ui.Input(c, signal).A11yLabel(i18n.T(span.label)).Layout(layout.W(48))
+						}).Changed() {
 							d.dirty = true
 						}
 					}

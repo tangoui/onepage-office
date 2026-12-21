@@ -347,25 +347,31 @@ func (s *Shell) drawXLSPrint(c *ui.Context, x *xlsDocument) {
 				s.xlsField(c, i18n.T("pdf.print.copies"), &v.copies, nil)
 				pdfDeskTitle(c, i18n.T("pdf.print.layout"), p)
 				s.pdfPropertySelect(c, i18n.T("pdf.print.range"), &v.rangeMode, localizedChoices(xlsPrintSheet, xlsPrintBook, xlsPrintRange), x.refreshPrint)
-				if ui.Checkbox(c, i18n.T("ribbon.toolbar.gridlines"), &v.grid).Changed() {
-					c.Invalidate()
+				if bindField(c, &v.grid, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("ribbon.toolbar.gridlines"), signal)
+				}).Changed() {
+					widget.Changed(c)
 				}
-				if ui.Checkbox(c, i18n.T("shell.properties.title"), &v.headers).Changed() {
+				if bindField(c, &v.headers, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("shell.properties.title"), signal)
+				}).Changed() {
 					x.refreshPrint()
 				}
 				pdfDeskTitle(c, i18n.T("word.view.paper"), p)
 				s.pdfPropertySelect(c, i18n.T("word.view.orientation"), &v.orientation, localizedChoices("word.view.portrait", "word.view.landscape"), func() { v.orientationOverride = true; x.refreshPrint() })
 				s.pdfPropertySelect(c, i18n.T("word.view.paper"), &v.paper, localizedChoices(xlsA4, "sheet.print.a329742Cm", "sheet.print.b517625Cm", "sheet.ribbon.letter"), func() { v.paperOverride = true; x.refreshPrint() })
 				s.pdfPropertySelect(c, i18n.T("ribbon.toolbar.zoom2"), &v.scaling, localizedChoices(xlsNoFit, xlsFitPage, xlsFitWidth, xlsFitHeight), func() { v.scaleOverride = true; x.refreshPrint() })
-				s.pdfPropertySelect(c, i18n.T("word.appearance.color"), &v.colour, localizedChoices("pdf.print.color", "pdf.print.blackAndWhite"), func() { c.Invalidate() })
+				s.pdfPropertySelect(c, i18n.T("word.appearance.color"), &v.colour, localizedChoices("pdf.print.color", "pdf.print.blackAndWhite"), func() { widget.Changed(c) })
 				ui.Row(c, func() {
 					if s.xlsDialogButton(c, i18n.T("pdf.print.cancel"), false, false) {
 						v.open = false
-						c.Invalidate()
+						widget.Changed(c)
 					}
 					if s.xlsDialogButton(c, i18n.T("shell.commands.print"), true, v.busy || len(v.pages) == 0 || x.calculating) {
 						s.dispatchXLSPrint(x)
-						c.Invalidate()
+						widget.Changed(c)
 					}
 				}, layout.Gap(8))
 			}, layout.W(299), layout.Shrink(0), layout.PadVH(16, 18), layout.Gap(12)).Bg(p.Panel)

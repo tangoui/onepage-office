@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 
@@ -12,6 +13,7 @@ import (
 
 	"onepage-office/internal/core/kind"
 	"onepage-office/internal/ui/slidepaint"
+	"onepage-office/internal/ui/widget"
 )
 
 // Ribbon key tips work like Office: Alt (or F6) labels the tabs, the tab's
@@ -128,7 +130,7 @@ func (s *Shell) handleRibbonKey(c *ui.Context, key input.KeyEvent) bool {
 			} else if len(state.commands) != 0 {
 				c.SetFocus(state.commands[0])
 			}
-			c.Invalidate()
+			widget.Changed(c)
 		}
 		return true
 	case input.KeyAltLeft, input.KeyAltRight:
@@ -139,7 +141,7 @@ func (s *Shell) handleRibbonKey(c *ui.Context, key input.KeyEvent) bool {
 				s.collapsed = false
 			}
 			state.commandsShown, state.typed = false, ""
-			c.Invalidate()
+			widget.Changed(c)
 		}
 		return true
 	case input.KeyEscape, input.KeyTab:
@@ -151,7 +153,7 @@ func (s *Shell) handleRibbonKey(c *ui.Context, key input.KeyEvent) bool {
 		} else {
 			state.shown = false
 		}
-		c.Invalidate()
+		widget.Changed(c)
 		return key.Key == input.KeyEscape
 	default:
 		letter, ok := ribbonLetter(key.Key)
@@ -168,7 +170,7 @@ func (s *Shell) handleRibbonKey(c *ui.Context, key input.KeyEvent) bool {
 					state.commandsShown = true
 				}
 			}
-			c.Invalidate()
+			widget.Changed(c)
 			return true
 		}
 		n := len(state.commands)
@@ -184,7 +186,7 @@ func (s *Shell) handleRibbonKey(c *ui.Context, key input.KeyEvent) bool {
 				state.typed = typed
 			}
 		}
-		c.Invalidate()
+		widget.Changed(c)
 		return true
 	}
 	return false
@@ -193,8 +195,16 @@ func (s *Shell) handleRibbonKey(c *ui.Context, key input.KeyEvent) bool {
 // ribbonKeyTab registers a ribbon tab for key tips.
 func (s *Shell) ribbonKeyTab(c *ui.Context, box *ui.Box, hit ui.Interaction, name string) bool {
 	state := &s.ribbonKeys
-	index := len(state.tabs)
-	state.tabNames = append(state.tabNames[:index], name)
+	index := slices.Index(state.tabs, box.ID())
+	if index < 0 {
+		index = len(state.tabs)
+		state.tabs = append(state.tabs, box.ID())
+	}
+	if index >= len(state.tabNames) {
+		state.tabNames = append(state.tabNames, name)
+	} else {
+		state.tabNames[index] = name
+	}
 	return s.ribbonKeyTarget(c, box, hit, true, false, func() string {
 		if tips := ribbonTabTips(state.tabNames); index < len(tips) {
 			return tips[index]
@@ -210,13 +220,17 @@ func (s *Shell) ribbonKeyControl(c *ui.Context, box *ui.Box, hit ui.Interaction,
 	}
 	if !enabled {
 		s.ribbonKeys.nextBox = false
-		if hit.FocusVisible {
+		if hit.FocusVisible() {
 			box.Border(2, popupFocusColor(c))
 		}
 		return hit.Clicked
 	}
 	state := &s.ribbonKeys
-	index := len(state.commands)
+	index := slices.Index(state.commands, box.ID())
+	if index < 0 {
+		index = len(state.commands)
+		state.commands = append(state.commands, box.ID())
+	}
 	boxed := state.nextBox
 	state.nextBox = false
 	return s.ribbonKeyTarget(c, box, hit, false, boxed, func() string {
@@ -226,15 +240,14 @@ func (s *Shell) ribbonKeyControl(c *ui.Context, box *ui.Box, hit ui.Interaction,
 
 func (s *Shell) ribbonKeyTarget(c *ui.Context, box *ui.Box, hit ui.Interaction, tab, boxed bool, tip func() string) bool {
 	state := &s.ribbonKeys
-	if hit.FocusVisible {
+	if hit.FocusVisible() {
 		box.Border(2, popupFocusColor(c))
 	}
-	targets, scroll := &state.commands, state.commandScroll
+	scroll := state.commandScroll
 	if tab {
-		targets, scroll = &state.tabs, state.tabScroll
+		scroll = state.tabScroll
 	}
-	*targets = append(*targets, box.ID())
-	if (hit.FocusVisible || state.execute == box.ID()) && scroll != 0 {
+	if (hit.FocusVisible() || state.execute == box.ID()) && scroll != 0 {
 		c.ScrollIntoView(scroll, box.ID())
 	}
 	if state.shown && tab != state.commandsShown {

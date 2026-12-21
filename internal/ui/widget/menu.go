@@ -31,16 +31,16 @@ type popups struct {
 	accent   color.NRGBA
 }
 
-const popupsID ui.ID = 0xf2078f681846330a
-
 func popupState(c *ui.Context) *popups {
-	return ui.State(c, popupsID, func() popups {
+	state := windowFor(c)
+	if state.popups.palette == (theme.Palette{}) {
 		p := theme.Light()
 		if c.Theme.Dark {
 			p = theme.Dark()
 		}
-		return popups{platform: keys.Current(), palette: p, accent: p.Accent}
-	})
+		state.popups = popups{platform: keys.Current(), palette: p, accent: p.Accent}
+	}
+	return &state.popups
 }
 
 func Configure(c *ui.Context, p theme.Palette, accent color.NRGBA, platform keys.Platform) {
@@ -85,6 +85,7 @@ func OpenMenu(c *ui.Context, _ string, items []MenuItem, at geom.Point) {
 		ui.ContextMenuAtWith(c, state.owner, at, native, func(key string) {
 			if run := actions[key]; run != nil {
 				run()
+				Changed(c)
 			}
 		}, ui.ContextMenuOptions{NoAutoSelect: true, Width: width})
 	})

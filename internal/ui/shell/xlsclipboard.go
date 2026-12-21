@@ -265,7 +265,7 @@ func (s *Shell) copyXLS(c *ui.Context, x *xlsDocument, cut bool) {
 	if !cut {
 		widget.Toast(i18n.T("sheet.clipboard.copied") + x.views[clip.sheetName].Address())
 	}
-	c.Invalidate()
+	widget.Changed(c)
 }
 
 func (s *Shell) pasteXLS(c *ui.Context, x *xlsDocument, special bool) {
@@ -301,7 +301,7 @@ func (s *Shell) pasteXLSMode(c *ui.Context, x *xlsDocument, special bool, mode s
 	} else {
 		xlsToast(x.pasteCells(clip, mode))
 	}
-	c.Invalidate()
+	widget.Changed(c)
 }
 
 func (s *Shell) drawXLSPaste(c *ui.Context, x *xlsDocument) {
@@ -337,8 +337,18 @@ func (s *Shell) drawXLSPaste(c *ui.Context, x *xlsDocument) {
 				})
 				s.xlsDialogSection(c, "")
 				ui.Row(c, func() {
-					ui.Row(c, func() { ui.Checkbox(c, i18n.T("sheet.clipboard.skipBlanks"), &d.skip) }, layout.Grow(1), layout.Basis(0))
-					ui.Row(c, func() { ui.Checkbox(c, i18n.T("sheet.clipboard.transpose"), &d.transpose) }, layout.Grow(1), layout.Basis(0))
+					ui.Row(c, func() {
+						bindField(c, &d.skip, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+							// TODO(signals-field)
+							return ui.Checkbox(c, i18n.T("sheet.clipboard.skipBlanks"), signal)
+						})
+					}, layout.Grow(1), layout.Basis(0))
+					ui.Row(c, func() {
+						bindField(c, &d.transpose, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+							// TODO(signals-field)
+							return ui.Checkbox(c, i18n.T("sheet.clipboard.transpose"), signal)
+						})
+					}, layout.Grow(1), layout.Basis(0))
 				}, layout.Gap(16))
 			}, layout.PadVH(13, 16), layout.Gap(4))
 			ui.Div(c, layout.H(1)).Bg(p.Line)
@@ -411,7 +421,7 @@ func (s *Shell) xlsRadioGrid(c *ui.Context, value *string, labels ...string) {
 				}
 				if row.Focusable(input.CursorPointer).Clicked {
 					*value = t
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}
 		}, layout.Gap(16))

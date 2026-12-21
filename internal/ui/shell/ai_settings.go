@@ -12,6 +12,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/tangoui/tango/ui"
+
 	"github.com/tangoui/tango"
 	"github.com/tangoui/tango/sys/securestore"
 	systemshell "github.com/tangoui/tango/sys/shell"
@@ -77,7 +79,7 @@ const (
 type aiProbeTask struct {
 	kind   aiProbe
 	cancel context.CancelFunc
-	done   <-chan aiProbeResult
+	done   *ui.Signal[*aiProbeResult]
 }
 
 type aiProbeResult struct {
@@ -362,7 +364,7 @@ func (s *Shell) startAIProbe(kind aiProbe, confirmed string) {
 		parent = context.Background()
 	}
 	ctx, cancel := context.WithTimeout(parent, aiSettingsTimeout)
-	result := make(chan aiProbeResult, 1)
+	result := ui.NewSignal[*aiProbeResult](nil)
 	d.active = &aiProbeTask{kind: kind, cancel: cancel, done: result}
 	client := ai.Client{Provider: p, APIKey: key}
 	go func() {
@@ -371,15 +373,16 @@ func (s *Shell) startAIProbe(kind aiProbe, confirmed string) {
 			var err error
 			client.APIKey, err = services.readKey(v, p)
 			if err != nil {
-				result <- aiProbeResult{err: err}
+				result.Set(&aiProbeResult{err: err})
 				return
 			}
 		}
 		if err := ctx.Err(); err != nil {
-			result <- aiProbeResult{err: err}
+			result.Set(&aiProbeResult{err: err})
 			return
 		}
-		result <- runAIProbe(ctx, client, kind)
+		probe := runAIProbe(ctx, client, kind)
+		result.Set(&probe)
 	}()
 }
 

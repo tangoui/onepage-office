@@ -176,6 +176,7 @@ func (s *Shell) chooseFiles(k kind.Kind) {
 }
 
 func (s *Shell) OpenPaths(paths []string) {
+	defer s.changed()
 	var unsupported []string
 	for _, p := range paths {
 		if s.openLegacyCandidate(p) {
@@ -253,7 +254,12 @@ func (s *Shell) removeRecent(path string) {
 	widget.Toast(i18n.T("shell.open.removedFromTheRecentListTheFileIs"))
 }
 
-func (s *Shell) captureKey(event input.Event) bool {
+func (s *Shell) captureKey(event input.Event) (handled bool) {
+	defer func() {
+		if handled {
+			s.changed()
+		}
+	}()
 	if dy, ok := zoomWheelEvent(event); ok {
 		s.queuedZoom = append(s.queuedZoom, dy)
 		return true
@@ -361,7 +367,7 @@ func (s *Shell) captureKey(event input.Event) bool {
 func (s *Shell) handleShortcut(c *ui.Context, key input.KeyEvent) {
 	if x := s.activeXLS(); x != nil && x.printView.open && key.Key == input.KeyEscape {
 		x.printView.open = false
-		c.Invalidate()
+		widget.Changed(c)
 		return
 	}
 	if s.paletteOpen {
@@ -389,18 +395,18 @@ func (s *Shell) handleShortcut(c *ui.Context, key input.KeyEvent) {
 		} else if v.mode == wordReading {
 			s.setWordView(v, wordPage)
 		}
-		c.Invalidate()
+		widget.Changed(c)
 		return
 	}
 	if view := s.activePDF(); view != nil {
 		if view.reader.playing && key.Mods == 0 && pdfPlaybackKey(key.Key) {
 			view.handlePDFPlaybackKey(key.Key)
-			c.Invalidate()
+			widget.Changed(c)
 			return
 		}
 		if view.inlineText != nil {
 			s.finishPDFInlineText(view)
-			c.Invalidate()
+			widget.Changed(c)
 			if key.Key == input.KeyEscape {
 				return
 			}
@@ -422,7 +428,7 @@ func (s *Shell) handleShortcut(c *ui.Context, key input.KeyEvent) {
 		case input.KeyEscape:
 			if view.colorSample != nil {
 				view.colorSample = nil
-				c.Invalidate()
+				widget.Changed(c)
 				return
 			}
 			if view.printView.open {
@@ -435,7 +441,7 @@ func (s *Shell) handleShortcut(c *ui.Context, key input.KeyEvent) {
 				view.annotGesture = nil
 				s.setPDFTool(view, "select")
 			}
-			c.Invalidate()
+			widget.Changed(c)
 			return
 		case input.KeyF:
 			s.run(c, "find")
@@ -447,11 +453,11 @@ func (s *Shell) handleShortcut(c *ui.Context, key input.KeyEvent) {
 			page := s.pdfPageText(view, view.Current)
 			view.Selection = pdfview.TextSelection{Page: view.Current, Text: string(page.Runes), Rects: page.Rects(0, len(page.Runes))}
 			view.SelectedAnnot = ""
-			c.Invalidate()
+			widget.Changed(c)
 			return
 		case input.KeyDelete, input.KeyBackspace:
 			s.deletePDFAnnot(view, view.SelectedAnnot)
-			c.Invalidate()
+			widget.Changed(c)
 			return
 		}
 	}

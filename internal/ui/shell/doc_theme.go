@@ -28,7 +28,7 @@ func (s *Shell) wordThemeMenu(c *ui.Context) []widget.MenuItem {
 		items = append(items, widget.MenuItem{Label: i18n.T(entry.key), Checked: active == entry.preset.Name, Swatch: &swatch, Run: func() {
 			v.editor.ApplyTheme(entry.preset)
 			s.wordChanged(v)
-			c.Invalidate()
+			widget.Changed(c)
 		}})
 	}
 	schemes := func(fonts bool) []widget.MenuItem {
@@ -40,7 +40,7 @@ func (s *Shell) wordThemeMenu(c *ui.Context) []widget.MenuItem {
 					return
 				}
 				s.wordChanged(v)
-				c.Invalidate()
+				widget.Changed(c)
 			}}
 			if fonts {
 				item.Label = entry.preset.Major

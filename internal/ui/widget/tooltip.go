@@ -20,8 +20,6 @@ type hoverTip struct {
 	since                 time.Time
 }
 
-const tipStateID ui.ID = 0x3d1028a6080c9e26
-
 func StageHint(stage string) string {
 	if stage == "" {
 		return ""
@@ -31,7 +29,7 @@ func StageHint(stage string) string {
 
 func Tip(c *ui.Context, title, shortcut, desc string) {
 	if point, ok := c.Pointer(); ok {
-		current := ui.State[hoverTip](c, tipStateID, nil)
+		current := &windowFor(c).tip
 		anchor := current.rect
 		if current.title != title || current.desc != desc {
 			anchor = geom.R(point.X, point.Y, 1, 1)
@@ -41,7 +39,7 @@ func Tip(c *ui.Context, title, shortcut, desc string) {
 }
 
 func TipAt(c *ui.Context, r geom.Rect, title, shortcut, desc string) {
-	current := ui.State[hoverTip](c, tipStateID, nil)
+	current := &windowFor(c).tip
 	if current.title != title || current.shortcut != shortcut || current.desc != desc || current.rect != r {
 		*current = hoverTip{title: title, shortcut: shortcut, desc: desc, rect: r, since: c.Now()}
 	}

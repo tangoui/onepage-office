@@ -180,7 +180,10 @@ func (s *Shell) drawPDFCatalogDialog(c *ui.Context, v *pdfDocument) {
 					ui.Paragraph(c, i18n.T("pdf.dropdown.deleteCatalogQuestion"))
 				} else {
 					key := i18n.T("ribbon.toolbar.tableOfContents")
-					ui.Input(c, &d.title).A11yLabel(key).Placeholder(key).Layout(layout.Self(layout.AlignStretch))
+					bindField(c, &d.title, func(signal *ui.Signal[string]) *ui.InputW {
+						// TODO(signals-field)
+						return ui.Input(c, signal).A11yLabel(key).Placeholder(key).Layout(layout.Self(layout.AlignStretch))
+					})
 				}
 			}, layout.Pad(16))
 		},

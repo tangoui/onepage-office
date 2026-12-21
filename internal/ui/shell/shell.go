@@ -32,6 +32,9 @@ import (
 )
 
 type Shell struct {
+	revision      *ui.Signal[struct{}]
+	pdfReplyDraft *ui.Signal[string]
+
 	wordClipboard struct {
 		text   string
 		format docx.RunProps
@@ -131,7 +134,9 @@ type Shell struct {
 
 func New(reg *command.Registry, ws *workspace.Workspace, st *store.Store) *Shell {
 	s := &Shell{
-		reg: reg, ws: ws, st: st, chrome: keys.Current(), tabTitles: make(map[string]string),
+		revision:      ui.NewSignal(struct{}{}),
+		pdfReplyDraft: ui.NewSignal(""),
+		reg:           reg, ws: ws, st: st, chrome: keys.Current(), tabTitles: make(map[string]string),
 		flags:       map[string]bool{"pdfSide": true, "pdfRight": true, "docSide": true, "docCmt": true, "ruler": true},
 		tabDragFrom: -1,
 	}
@@ -150,8 +155,30 @@ func New(reg *command.Registry, ws *workspace.Workspace, st *store.Store) *Shell
 	return s
 }
 
-func (s *Shell) SetChrome(p keys.Platform) { s.chrome = p }
-func (s *Shell) SetTheme(name string)      { s.themeName = name }
+func (s *Shell) SetChrome(p keys.Platform) {
+	s.chrome = p
+	s.changed()
+}
+
+func (s *Shell) SetTheme(name string) {
+	s.themeName = name
+	s.changed()
+}
+
+func (s *Shell) changed() {
+	if s.revision != nil {
+		s.revision.Notify()
+	}
+}
+
+func (s *Shell) notifyAfterPost(post func(func())) func(func()) {
+	return func(fn func()) {
+		post(func() {
+			fn()
+			s.changed()
+		})
+	}
+}
 
 func (s *Shell) palette() theme.Palette {
 	switch s.themeName {
@@ -177,6 +204,7 @@ func (s *Shell) accent() color.NRGBA {
 }
 
 func (s *Shell) Draw(c *ui.Context) {
+	widget.BeginFrame(c, s.revision)
 	s.keyboardPointer.size = c.Size()
 	if !s.keyboardPointer.enabled {
 		s.keyboardPointer.start = geom.Pt(c.Size().W/2, c.Size().H/2)
@@ -215,8 +243,6 @@ func (s *Shell) Draw(c *ui.Context) {
 }
 
 func (s *Shell) draw(c *ui.Context) {
-	widget.BeginModalFrame(c)
-	*ribbonIconsOnly(c) = s.st.Settings().RibbonIconsOnly
 	s.tickBackup(c)
 	if s.commandLocale != "" && s.commandLocale != i18n.Locale() {
 		localized := command.New()
@@ -232,11 +258,12 @@ func (s *Shell) draw(c *ui.Context) {
 	s.queuedKeys = s.queuedKeys[:0]
 	s.applyZoomWheel(c)
 	s.ribbonKeys.tabs = s.ribbonKeys.tabs[:0]
+	s.ribbonKeys.tabNames = s.ribbonKeys.tabNames[:0]
 	s.ribbonKeys.commands = s.ribbonKeys.commands[:0]
 	if view := s.activePDF(); view != nil && view.inlineText != nil {
 		if bounds, ok := c.RectOf(view.inlineText.field); ok && c.PointerDownOutside(bounds) {
 			s.finishPDFInlineText(view)
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}
 	zone := ui.DropZone(c, func(bool) {
@@ -332,7 +359,7 @@ func (s *Shell) draw(c *ui.Context) {
 		default:
 			s.OpenPaths(paths)
 		}
-		c.Invalidate()
+		widget.Changed(c)
 	}
 	s.drawMacroManager(c)
 	s.drawClose(c)
@@ -462,10 +489,10 @@ func buttonHit(c *ui.Context, box *ui.Box, name string, disabled bool, bg color.
 		return box.Interact(input.CursorDefault)
 	}
 	hit := box.Focusable(input.CursorPointer)
-	if hit.Hovered || hit.FocusVisible {
+	if hit.Hovered() || hit.FocusVisible() {
 		box.Bg(bg)
 	}
-	if hit.FocusVisible {
+	if hit.FocusVisible() {
 		box.Border(2, popupFocusColor(c))
 	}
 	return hit
@@ -577,6 +604,6 @@ func (s *Shell) reveal(path string) {
 
 func (s *Shell) run(c *ui.Context, action string) {
 	if err := s.reg.Run(strings.TrimSpace(action)); err == nil {
-		c.Invalidate()
+		widget.Changed(c)
 	}
 }

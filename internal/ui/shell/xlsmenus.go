@@ -126,7 +126,7 @@ func (s *Shell) runXLSRibbon(c *ui.Context, label string) {
 	case i18n.T("ribbon.toolbar.cut"), i18n.T("ribbon.toolbar.copy"):
 		s.copyXLS(c, x, label == i18n.T("ribbon.toolbar.cut"))
 	}
-	c.Invalidate()
+	widget.Changed(c)
 }
 
 func (s *Shell) xlsMenu(c *ui.Context, x *xlsDocument, title string) []widget.MenuItem {

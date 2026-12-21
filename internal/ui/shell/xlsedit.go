@@ -81,7 +81,7 @@ func (x *xlsDocument) warmXLSEditor(c *ui.Context) {
 func (s *Shell) beginXLSEdit(c *ui.Context, x *xlsDocument, initial *string, fromBar bool) {
 	if x.edit != nil {
 		x.edit.fromBar, x.edit.focus = fromBar, true
-		c.Invalidate()
+		widget.Changed(c)
 		return
 	}
 	ws, v := x.current()
@@ -113,7 +113,7 @@ func (s *Shell) beginXLSEdit(c *ui.Context, x *xlsDocument, initial *string, fro
 		fromBar: fromBar, focus: true, replacing: initial != nil,
 	}
 	v.Reveal(position)
-	c.Invalidate()
+	widget.Changed(c)
 }
 
 func (s *Shell) finishXLSEdit(c *ui.Context, x *xlsDocument, commit bool) {
@@ -132,7 +132,7 @@ func (s *Shell) finishXLSEdit(c *ui.Context, x *xlsDocument, commit bool) {
 	e.cell.Close()
 	e.bar.Close()
 	c.SetFocus(x.gridID)
-	c.Invalidate()
+	widget.Changed(c)
 }
 
 func (x *xlsDocument) setCellInput(name string, at sheet.Ref, value string) error {
@@ -350,7 +350,7 @@ func (s *Shell) xlsEditCommands(c *ui.Context, x *xlsDocument) {
 		}
 	}
 	e.keys = e.keys[:0]
-	c.Invalidate()
+	widget.Changed(c)
 }
 
 func (e *xlsEditing) replace(value string, caret int) {
@@ -482,7 +482,7 @@ func (s *Shell) drawXLSAssist(c *ui.Context, x *xlsDocument, w *editor.ViewW) {
 						if row.Interact(input.CursorPointer).Clicked {
 							e.complete(start, fn.Name)
 							c.SetFocus(e.editorID)
-							c.Invalidate()
+							widget.Changed(c)
 						}
 					})
 				}
@@ -555,8 +555,11 @@ func (s *Shell) drawXLSFunctions(c *ui.Context, x *xlsDocument) {
 			ui.Column(c, func() {
 				ui.Row(c, func() {
 					label(c, i18n.T("sheet.edit.searchForAFunction"), 12.5, p.Ink2).Layout(layout.W(85))
-					if ui.Input(c, &f.query).A11yLabel(i18n.T("sheet.edit.searchForAFunction")).Placeholder(i18n.T("sheet.edit.enterAFunctionNameOrWhatItDoes")).
-						Layout(layout.Grow(1), layout.MinW(0)).Changed() {
+					if bindField(c, &f.query, func(signal *ui.Signal[string]) *ui.InputW {
+						// TODO(signals-field)
+						return ui.Input(c, signal).A11yLabel(i18n.T("sheet.edit.searchForAFunction")).Placeholder(i18n.T("sheet.edit.enterAFunctionNameOrWhatItDoes")).
+							Layout(layout.Grow(1), layout.MinW(0))
+					}).Changed() {
 						query := strings.TrimSpace(f.query)
 						for _, fn := range xlsFunctionsList {
 							if strings.HasPrefix(fn.Name, strings.ToUpper(query)) || strings.Contains(fn.Desc, query) {

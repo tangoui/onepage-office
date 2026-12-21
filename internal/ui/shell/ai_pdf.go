@@ -195,7 +195,7 @@ func (p *pdfAIInput) drawAnswer(c *ui.Context, output string, pages []int) {
 	link := ui.RichText(c, spans...).Size(13).Color(p.shell.palette().Ink).Layout(layout.MinW(0)).ClickedLink()
 	if page, err := strconv.Atoi(link); err == nil {
 		p.view.Jump(page-1, 0, false)
-		c.Invalidate()
+		widget.Changed(c)
 	}
 }
 
@@ -211,7 +211,7 @@ func (s *Shell) drawPDFAIActions(c *ui.Context, chat *aiConversation) {
 		ui.Row(c, func() {
 			if ui.Button(c, pdfAIOperationLabel(ai.Summarize)).Clicked() {
 				s.beginAI(ai.Summarize, "")
-				c.Invalidate()
+				widget.Changed(c)
 			}
 			var language string
 			options := make([]ui.Option, 0, len(aiTargetLanguages))
@@ -219,17 +219,23 @@ func (s *Shell) drawPDFAIActions(c *ui.Context, chat *aiConversation) {
 				options = append(options, ui.Option{Label: i18n.T("ai.language." + target.key), Value: target.name})
 			}
 			title := aiOperationLabel(ai.Translate)
-			if ui.Select(c, &language, options).A11yLabel(title).Placeholder(title).Width(150).Changed() {
+			if bindField(c, &language, func(signal *ui.Signal[string]) *ui.SelectW {
+				// TODO(signals-field)
+				return ui.Select(c, signal, options).A11yLabel(title).Placeholder(title).Width(150)
+			}).Changed() {
 				s.beginAI(ai.Translate, language)
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}, layout.Gap(8))
 		label := i18n.T("ai.pdfQuestion")
-		ui.TextArea(c, &chat.question).Rows(3).A11yLabel(label).Placeholder(label).Layout(layout.MinW(0)).Changed()
+		bindField(c, &chat.question, func(signal *ui.Signal[string]) *ui.TextAreaW {
+			// TODO(signals-field)
+			return ui.TextArea(c, signal).Rows(3).A11yLabel(label).Placeholder(label).Layout(layout.MinW(0))
+		}).Changed()
 		if ui.Button(c, i18n.T("ai.preview")).Primary().Disabled(strings.TrimSpace(chat.question) == "").Clicked() {
 			s.beginAI(ai.Question, chat.question)
 			chat.question = ""
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}, layout.Pad(12), layout.Gap(7), layout.MinW(0), layout.Shrink(0))
 }

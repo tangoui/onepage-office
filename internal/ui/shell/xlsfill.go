@@ -138,11 +138,17 @@ func (s *Shell) drawXLSSeries(c *ui.Context, x *xlsDocument) {
 				ui.Row(c, func() {
 					ui.Column(c, func() {
 						label(c, i18n.T("sheet.fill.seriesIn"), 12.5, p.Ink2)
-						ui.RadioGroup(c, &d.direction, ui.Opts(i18n.T("slides.menus.rows"), i18n.T("slides.menus.columns")))
+						bindField(c, &d.direction, func(signal *ui.Signal[string]) *ui.RadioGroupW {
+							// TODO(signals-field)
+							return ui.RadioGroup(c, signal, ui.Opts(i18n.T("slides.menus.rows"), i18n.T("slides.menus.columns")))
+						})
 					}, layout.Grow(1))
 					ui.Column(c, func() {
 						label(c, i18n.T("pdf.export.type"), 12.5, p.Ink2)
-						ui.RadioGroup(c, &d.mode, ui.Opts(i18n.T("sheet.fill.linear"), i18n.T("sheet.fill.growth")))
+						bindField(c, &d.mode, func(signal *ui.Signal[string]) *ui.RadioGroupW {
+							// TODO(signals-field)
+							return ui.RadioGroup(c, signal, ui.Opts(i18n.T("sheet.fill.linear"), i18n.T("sheet.fill.growth")))
+						})
 					}, layout.Grow(1))
 				}, layout.Gap(12))
 				for _, field := range []struct {
@@ -151,7 +157,10 @@ func (s *Shell) drawXLSSeries(c *ui.Context, x *xlsDocument) {
 				}{{i18n.T("sheet.fill.stepValue"), &d.step}, {i18n.T("sheet.fill.stopValue"), &d.end}} {
 					ui.Row(c, func() {
 						label(c, field.label, 12.5, p.Ink2).Layout(layout.W(65))
-						ui.Input(c, field.value).A11yLabel(field.label).Layout(layout.Grow(1))
+						bindField(c, field.value, func(signal *ui.Signal[string]) *ui.InputW {
+							// TODO(signals-field)
+							return ui.Input(c, signal).A11yLabel(field.label).Layout(layout.Grow(1))
+						})
 					}, layout.Middle(), layout.Gap(8))
 				}
 			}, layout.Pad(16), layout.Gap(9))

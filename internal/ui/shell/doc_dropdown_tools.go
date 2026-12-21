@@ -27,7 +27,7 @@ func (s *Shell) wordEfficiencyMenu(c *ui.Context) []widget.MenuItem {
 			}
 			tab := s.ws.New(kind.XLS)
 			tab.Payload, tab.Dirty = newXLSDocument(tab, book), true
-			c.Invalidate()
+			widget.Changed(c)
 		}},
 		{Label: i18n.T("doc.dropdown.correctionService"), Sub: func() []widget.MenuItem {
 			return []widget.MenuItem{

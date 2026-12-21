@@ -206,7 +206,7 @@ func (s *Shell) drawRibbonButtonPart(c *ui.Context, k kind.Kind, it ribbon.Item)
 	var box *ui.Box
 	switch it.Kind {
 	case ribbon.Big:
-		w, padding := ribbonBigWidth(c, it)
+		w, padding := s.ribbonBigWidth(c, it)
 		title := fitLabel(c, it.Label, w-padding, 12)
 		box = ui.Column(c, func() {
 			s.symbol(c, it.Icon, 26, ink)
@@ -220,7 +220,7 @@ func (s *Shell) drawRibbonButtonPart(c *ui.Context, k kind.Kind, it ribbon.Item)
 		}, layout.Size(w, theme.RibbonBigHeight), layout.Padding(geom.Insets{Top: ribbonBigIconTop, Left: 7, Right: 7, Bottom: ribbonBigLabelBottom}),
 			layout.AlignItems(layout.AlignCenter), layout.Shrink(0))
 	case ribbon.Small:
-		w, available := ribbonSmallWidth(c, it)
+		w, available := s.ribbonSmallWidth(c, it)
 		box = ui.Row(c, func() {
 			s.symbol(c, it.Icon, 16, ink)
 			label(c, fitLabel(c, it.Label, available, 12), 12, labelInk)
@@ -292,7 +292,7 @@ func (s *Shell) drawRibbonButtonPart(c *ui.Context, k kind.Kind, it ribbon.Item)
 		box.Opacity(.45)
 	}
 	if xls && !enabled && (it.Label == i18n.T("sheet.parity.dataQuery") || it.Label == i18n.T("sheet.parity.refreshAll")) {
-		if hit.Hovered && !widget.MenuOpen(c) {
+		if hit.Hovered() && !widget.MenuOpen(c) {
 			key := "sheet.parity.noQueries"
 			if it.Label == i18n.T("sheet.parity.dataQuery") {
 				key = "sheet.parity.noWorkbookQuery"
@@ -341,7 +341,7 @@ func (s *Shell) openRibbonDropdown(c *ui.Context, r geom.Rect, title, stage stri
 	if x := s.activeXLS(); x != nil && x.book != nil {
 		if title == i18n.T("ribbon.toolbar.shapes") {
 			x.shapeInsert = xlsShapeInsert{open: !x.shapeInsert.open, anchor: r}
-			c.Invalidate()
+			widget.Changed(c)
 			return
 		}
 		if items := s.xlsMenu(c, x, title); len(items) != 0 {

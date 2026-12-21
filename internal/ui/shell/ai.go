@@ -303,7 +303,10 @@ func (s *Shell) drawMarkdownSource(c *ui.Context, a *aiView, width float32) {
 	}
 	if len(options) > 0 {
 		path := a.path
-		if ui.Select(c, &path, options).A11yLabel(i18n.T("shell.ai.sourceFile")).Placeholder(i18n.T("shell.ai.sourceFile")).Width(width).Changed() {
+		if bindField(c, &path, func(signal *ui.Signal[string]) *ui.SelectW {
+			// TODO(signals-field)
+			return ui.Select(c, signal, options).A11yLabel(i18n.T("shell.ai.sourceFile")).Placeholder(i18n.T("shell.ai.sourceFile")).Width(width)
+		}).Changed() {
 			s.convertAI(a, path)
 		}
 	}
@@ -328,10 +331,22 @@ func (s *Shell) drawMarkdownResultActions(c *ui.Context, a *aiView) {
 
 func (s *Shell) drawMarkdownOptions(c *ui.Context, a *aiView) {
 	tables, images := !a.options.PlainTables, !a.options.OmitImages
-	changed := ui.Checkbox(c, i18n.T("shell.ai.keepTablesAsTables"), &tables).Changed()
-	changed = ui.Checkbox(c, i18n.T("shell.ai.convertChartsToText"), &images).Changed() || changed
-	changed = ui.Checkbox(c, i18n.T("shell.ai.includeComments"), &a.options.IncludeAnnots).Changed() || changed
-	changed = ui.Checkbox(c, i18n.T("shell.ai.includePageNumbers"), &a.options.PageMarkers).Changed() || changed
+	changed := bindField(c, &tables, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+		// TODO(signals-field)
+		return ui.Checkbox(c, i18n.T("shell.ai.keepTablesAsTables"), signal)
+	}).Changed()
+	changed = bindField(c, &images, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+		// TODO(signals-field)
+		return ui.Checkbox(c, i18n.T("shell.ai.convertChartsToText"), signal)
+	}).Changed() || changed
+	changed = bindField(c, &a.options.IncludeAnnots, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+		// TODO(signals-field)
+		return ui.Checkbox(c, i18n.T("shell.ai.includeComments"), signal)
+	}).Changed() || changed
+	changed = bindField(c, &a.options.PageMarkers, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+		// TODO(signals-field)
+		return ui.Checkbox(c, i18n.T("shell.ai.includePageNumbers"), signal)
+	}).Changed() || changed
 	if changed {
 		a.options.PlainTables, a.options.OmitImages = !tables, !images
 		if a.path != "" {

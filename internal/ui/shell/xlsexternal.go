@@ -146,7 +146,10 @@ func (s *Shell) drawXLSExternalData(c *ui.Context, x *xlsDocument) {
 
 func (s *Shell) xlsImportFile(c *ui.Context, value *string, title, label string) {
 	ui.Row(c, func() {
-		ui.Input(c, value).A11yLabel(label).Placeholder(label).Layout(layout.Grow(1), layout.MinW(0))
+		bindField(c, value, func(signal *ui.Signal[string]) *ui.InputW {
+			// TODO(signals-field)
+			return ui.Input(c, signal).A11yLabel(label).Placeholder(label).Layout(layout.Grow(1), layout.MinW(0))
+		})
 		if s.xlsExternal.pick != nil && s.xlsDialogButton(c, i18n.T("sheet.m6.browse"), false, false) {
 			filename, err := s.xlsExternal.pick(title)
 			if err != nil && !errors.Is(err, dialog.ErrCanceled) {
@@ -200,7 +203,10 @@ func (s *Shell) drawXLSTextFormats(c *ui.Context, d *xlsExternalData) {
 				title := strings.TrimSuffix(sheet.FormatRef(sheet.Ref{Col: col}), "1")
 				ui.Row(c, func() {
 					label(c, title, 12, s.palette().Ink2).Layout(layout.W(26))
-					ui.Select(c, &d.formats[col], options).A11yLabel(i18n.T("sheet.m6.columnFormat", "column", title)).Layout(layout.W(106))
+					bindField(c, &d.formats[col], func(signal *ui.Signal[string]) *ui.SelectW {
+						// TODO(signals-field)
+						return ui.Select(c, signal, options).A11yLabel(i18n.T("sheet.m6.columnFormat", "column", title)).Layout(layout.W(106))
+					})
 					label(c, strings.Join(samples, " · "), 12, s.palette().Ink).Layout(layout.Grow(1), layout.MinW(0))
 				}, layout.Gap(7), layout.Middle())
 			})
@@ -295,11 +301,20 @@ func (s *Shell) drawXLSQuery(c *ui.Context, d *xlsExternalData, title string) {
 		s.xlsAdvancedField(c, i18n.T("sheet.m6.port"), &conn.Port, nil)
 		s.xlsAdvancedField(c, i18n.T("sheet.m6.database"), &conn.Database, nil)
 		s.xlsAdvancedField(c, i18n.T("sheet.m6.user"), &conn.User, nil)
-		ui.Input(c, &d.password).Password().Placeholder(i18n.T("sheet.m6.password")).A11yLabel(i18n.T("sheet.m6.password"))
-		ui.Checkbox(c, i18n.T("sheet.m6.tls"), &conn.TLS)
+		bindField(c, &d.password, func(signal *ui.Signal[string]) *ui.InputW {
+			// TODO(signals-field)
+			return ui.Input(c, signal).Password().Placeholder(i18n.T("sheet.m6.password")).A11yLabel(i18n.T("sheet.m6.password"))
+		})
+		bindField(c, &conn.TLS, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+			// TODO(signals-field)
+			return ui.Checkbox(c, i18n.T("sheet.m6.tls"), signal)
+		})
 	}
 	sql := i18n.T("sheet.m6.sql")
-	ui.TextArea(c, &conn.Statement).Placeholder(sql).A11yLabel(sql).Layout(layout.H(86))
+	bindField(c, &conn.Statement, func(signal *ui.Signal[string]) *ui.TextAreaW {
+		// TODO(signals-field)
+		return ui.TextArea(c, signal).Placeholder(sql).A11yLabel(sql).Layout(layout.H(86))
+	})
 	s.xlsAdvancedField(c, i18n.T("sheet.advanced.startingCell"), &d.target, nil)
 }
 

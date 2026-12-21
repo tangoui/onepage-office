@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"time"
 
 	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/ui/layout"
@@ -19,7 +18,7 @@ import (
 type pptSpeechState struct {
 	open   bool
 	cancel context.CancelFunc
-	done   <-chan error
+	done   *ui.Signal[*error]
 }
 
 func (s *Shell) pptReviewDropdown(c *ui.Context, v *pptDocument, title string) []widget.MenuItem {
@@ -90,7 +89,10 @@ func (s *Shell) drawPPTReviewDropdownDialogs(c *ui.Context, tab *workspace.Doc, 
 							options[i].Value = "ko-KR"
 						}
 					}
-					ui.RadioGroup(c, &d.proofLanguage, options)
+					bindField(c, &d.proofLanguage, func(signal *ui.Signal[string]) *ui.RadioGroupW {
+						// TODO(signals-field)
+						return ui.RadioGroup(c, signal, options)
+					})
 				}, layout.Pad(16))
 			}, OnOK: func() bool {
 				restore := v.deckState()
@@ -151,10 +153,11 @@ func (d *pptSpeechState) start(v *pptDocument, scope string) {
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan error, 1)
+	done := ui.NewSignal[*error](nil)
 	d.cancel, d.done = cancel, done
 	go func() {
-		done <- speech.Read(ctx, requests, speech.SystemVoice, func() speech.Controls { return speech.Controls{Rate: 1} }, func(int) {})
+		err := speech.Read(ctx, requests, speech.SystemVoice, func() speech.Controls { return speech.Controls{Rate: 1} }, func(int) {})
+		done.Set(&err)
 	}()
 }
 
@@ -167,15 +170,12 @@ func (d *pptSpeechState) stop() {
 
 func (s *Shell) drawPPTSpeech(c *ui.Context, v *pptDocument) {
 	d := &v.review.speech
-	select {
-	case err := <-d.done:
-		d.stop()
-		if err != nil && !errors.Is(err, context.Canceled) {
-			widget.Toast(i18n.T("slides.dropdown.review.speech") + " · " + err.Error())
-		}
-	default:
-		if d.done != nil {
-			c.WakeAt(c.Now().Add(70 * time.Millisecond))
+	if d.done != nil {
+		if result := d.done.Get(c); result != nil {
+			d.stop()
+			if err := *result; err != nil && !errors.Is(err, context.Canceled) {
+				widget.Toast(i18n.T("slides.dropdown.review.speech") + " · " + err.Error())
+			}
 		}
 	}
 	if !d.open {

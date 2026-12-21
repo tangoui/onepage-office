@@ -96,17 +96,17 @@ func (s *Shell) openPPTDropdown(c *ui.Context, r geom.Rect, title string) bool {
 			if f() {
 				v.changed(tab)
 			}
-			c.Invalidate()
+			widget.Changed(c)
 		}}
 	}
 	act := func(name, icon, id, arg string) widget.MenuItem {
-		return widget.MenuItem{Label: name, Icon: icon, Run: func() { s.pptCommand(id, arg); c.Invalidate() }}
+		return widget.MenuItem{Label: name, Icon: icon, Run: func() { s.pptCommand(id, arg); widget.Changed(c) }}
 	}
 	var items []widget.MenuItem
 	switch title {
 	case i18n.T("ribbon.toolbar.shapes"), i18n.T("ribbon.toolbar.layout"), i18n.T("ribbon.toolbar.newSlide"), i18n.T("ribbon.toolbar.table"):
 		v.dialog.gallery, v.dialog.anchor = title, r
-		c.Invalidate()
+		widget.Changed(c)
 		return true
 	case i18n.T("ribbon.toolbar.font"), i18n.T("ribbon.toolbar.fontSize"):
 		values := []string{"微软雅黑", "黑体", "宋体", "楷体", "Arial"}
@@ -175,7 +175,7 @@ func (s *Shell) openPPTDropdown(c *ui.Context, r geom.Rect, title string) bool {
 		items = []widget.MenuItem{
 			run(i18n.T("slides.menus.standard43"), "paper", func() bool { return v.resizeSlides(9144000, 6858000) }),
 			run(i18n.T("slides.menus.widescreen169"), "paper", func() bool { return v.resizeSlides(12192000, 6858000) }),
-			{Separator: true}, {Label: i18n.T("slides.menus.customSize"), Run: func() { v.openPPTSize(true); c.Invalidate() }},
+			{Separator: true}, {Label: i18n.T("slides.menus.customSize"), Run: func() { v.openPPTSize(true); widget.Changed(c) }},
 		}
 	case i18n.T("ribbon.toolbar.arrange"), i18n.T("ribbon.toolbar.align"), i18n.T("ribbon.toolbar.rotate"):
 		align := func() []widget.MenuItem {
@@ -385,7 +385,7 @@ func (s *Shell) usePPTClipboard(c *ui.Context, v *pptDocument, action string) {
 			v.changed(s.ws.Active())
 		}
 	}
-	c.Invalidate()
+	widget.Changed(c)
 }
 
 func (s *Shell) registerPPTContext(add func(command.Command)) {
@@ -473,7 +473,7 @@ func (s *Shell) pptStageMenu(c *ui.Context, v *pptDocument, point slideview.Poin
 	id := view.Hit(point)
 	var items []widget.MenuItem
 	action := func(title, icon, shortcut string, run func()) widget.MenuItem {
-		return widget.MenuItem{Label: title, Icon: icon, Shortcut: shortcut, Run: func() { run(); c.Invalidate() }}
+		return widget.MenuItem{Label: title, Icon: icon, Shortcut: shortcut, Run: func() { run(); widget.Changed(c) }}
 	}
 	command := func(title, icon, shortcut, id string) widget.MenuItem {
 		return action(title, icon, shortcut, func() { s.run(c, id) })

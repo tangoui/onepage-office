@@ -31,6 +31,8 @@ var showBlack = color.NRGBA{A: 255}
 var showButton = color.NRGBA{R: 42, G: 46, B: 54, A: 255}
 
 type pptShowState struct {
+	revision *ui.Signal[struct{}]
+
 	state      *slideview.Show
 	presenter  bool
 	useTimings bool
@@ -68,7 +70,12 @@ func (s *Shell) bindPPTShow(app *tango.App) {
 				widget.Toast(i18n.T("slides.show.couldnTStartTheSlideShow") + err.Error())
 				return
 			}
-			show.media.post = runner.Post
+			show.media.post = func(fn func()) {
+				runner.Post(func() {
+					fn()
+					show.revision.Notify()
+				})
+			}
 			show.close = surface.Close
 			surface.OnClosed(func() {
 				s.finishPPTShowMedia(v, show)
@@ -126,6 +133,10 @@ func (s *Shell) startPPTShowSequence(v *pptDocument, slides []*pptx.Slide, index
 }
 
 func (s *Shell) drawPPTShow(c *ui.Context, v *pptDocument, show *pptShowState) {
+	if show.revision == nil {
+		show.revision = ui.NewSignal(struct{}{})
+	}
+	widget.BeginFrame(c, show.revision)
 	state := show.state
 	if deadline, ok := state.AdvanceDeadline(show.kiosk); ok && show.useTimings && show.media.mode == pptShowStandard {
 		now := time.Now()
@@ -164,7 +175,7 @@ func (s *Shell) drawPPTShow(c *ui.Context, v *pptDocument, show *pptShowState) {
 			if !s.followPPTShowLink(v, show, bounds, point) {
 				state.Next()
 			}
-			c.Invalidate()
+			widget.Changed(c)
 		}
 		ui.Row(c, func() {
 			label(c, i18n.T("slides.show.toNavigateClickToAdvanceEscToExit"), 12, color.NRGBA{R: 255, G: 255, B: 255, A: 145})
@@ -179,7 +190,7 @@ func (s *Shell) drawPPTShow(c *ui.Context, v *pptDocument, show *pptShowState) {
 				box := ui.Row(c, func() { s.symbol(c, control.icon, 16, showWhite) }, layout.Size(30, 30), layout.Center(), layout.Middle()).Radius(15).Bg(showButton)
 				if buttonHit(c, box, control.title, false, showDark).Clicked {
 					control.run()
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}
 		}, layout.Abs(16, layout.Unset, layout.Unset, 14), layout.Gap(4))
@@ -192,7 +203,7 @@ func (s *Shell) drawPPTShow(c *ui.Context, v *pptDocument, show *pptShowState) {
 	}
 	if c.Escape() {
 		state.End()
-		c.Invalidate()
+		widget.Changed(c)
 	}
 	for _, ev := range c.EventsFor(area.ID()) {
 		switch ev := ev.(type) {
@@ -201,7 +212,7 @@ func (s *Shell) drawPPTShow(c *ui.Context, v *pptDocument, show *pptShowState) {
 				key := showKeyName(ev.Key)
 				if key != "" {
 					state.Key(key)
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}
 		case input.TextInput:
@@ -394,7 +405,7 @@ func (s *Shell) drawPPTPresenter(c *ui.Context, v *pptDocument, show *pptShowSta
 		box := ui.Row(c, func() { label(c, title, 13, showWhite) }, layout.H(30), layout.PadVH(0, 12), layout.Middle()).Bg(buttonColor).Radius(6)
 		if buttonHit(c, box, title, false, showDark).Clicked {
 			run()
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}
 	ui.Column(c, func() {
@@ -443,7 +454,7 @@ func (s *Shell) drawPPTPresenter(c *ui.Context, v *pptDocument, show *pptShowSta
 			s.handlePPTInk(c, v, show, current.Rect(), true)
 			if buttonHit(c, current, i18n.T("slides.show.nextPage"), false, showDark).Clicked && show.ink.tool == "" {
 				state.Next()
-				c.Invalidate()
+				widget.Changed(c)
 			}
 			ui.Column(c, func() {
 				label(c, i18n.T("slides.show.nextSlide"), 12, showWhite)
@@ -475,7 +486,7 @@ func (s *Shell) drawPPTPresenter(c *ui.Context, v *pptDocument, show *pptShowSta
 				var items []widget.MenuItem
 				for i, slide := range state.Slides {
 					if !slide.Hidden {
-						items = append(items, widget.MenuItem{Label: fmt.Sprintf(i18n.T("slides.show.slide2"), i+1), Run: func() { state.Jump(i); c.Invalidate() }})
+						items = append(items, widget.MenuItem{Label: fmt.Sprintf(i18n.T("slides.show.slide2"), i+1), Run: func() { state.Jump(i); widget.Changed(c) }})
 					}
 				}
 				r := box.Rect()

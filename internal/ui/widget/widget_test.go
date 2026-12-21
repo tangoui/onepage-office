@@ -16,6 +16,7 @@ import (
 func menuDriver(items []MenuItem) *ui.Driver {
 	first := true
 	d := ui.NewDriver(func(c *ui.Context) {
+		BeginFrame(c, nil)
 		if first {
 			first = false
 			OpenMenu(c, "测试菜单", items, geom.Pt(20, 20))
@@ -102,6 +103,7 @@ func TestDialogEscCloses(t *testing.T) {
 	called := false
 	spec := DialogSpec{Title: "设置", OnOK: func() bool { called = true; return true }}
 	d := ui.NewDriver(func(c *ui.Context) {
+		BeginFrame(c, nil)
 		Dialog(c, &spec, &open)
 	}, ui.DriverOptions{Accessibility: true})
 	d.Settle()

@@ -294,7 +294,7 @@ func (s *Shell) drawPDFTools(c *ui.Context) {
 					if hit.Clicked && !t.busy {
 						t.mode = entry[0]
 						t.message = ""
-						c.Invalidate()
+						widget.Changed(c)
 					}
 				}
 			}, layout.Gap(4))
@@ -314,7 +314,10 @@ func (s *Shell) drawPDFToolPassword(c *ui.Context) {
 			ui.Column(c, func() {
 				label(c, filepath.Base(t.passwordPaths[0]), 13, s.palette().Ink2)
 				s.pdfFormRow(c, i18n.T("shell.protection.passwordToOpen"), func() {
-					ui.Input(c, &t.password).Password().A11yLabel(i18n.T("shell.protection.passwordToOpen")).Layout(layout.Grow(1))
+					bindField(c, &t.password, func(signal *ui.Signal[string]) *ui.InputW {
+						// TODO(signals-field)
+						return ui.Input(c, signal).Password().A11yLabel(i18n.T("shell.protection.passwordToOpen")).Layout(layout.Grow(1))
+					})
 				})
 				if t.passwordRetry {
 					label(c, i18n.T("shell.protection.incorrectPasswordTryAgain"), 12, s.palette().Err)
@@ -343,25 +346,34 @@ func (s *Shell) drawPDFToolCard(c *ui.Context) {
 		}
 		if action != nil {
 			action()
-			c.Invalidate()
+			widget.Changed(c)
 		}
 		if t.mode == "merge" || len(files) == 0 {
 			ui.Row(c, func() {
 				if ui.Button(c, i18n.T("pdf.toolpage.addFiles")).Disabled(t.busy).Clicked() {
 					s.pickPDFToolFiles()
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}, layout.PadVH(10, 14))
 		}
 		if t.mode == "split" && len(files) > 0 {
 			ui.Column(c, func() {
-				ui.Select(c, &t.splitMode, ui.Opts(i18n.T("pdf.toolpage.oneFilePerPage"), i18n.T("pdf.toolpage.byPageRange"), i18n.T("pdf.toolpage.byBookmark"))).A11yLabel(i18n.T("pdf.toolpage.splitMethod")).Disabled(t.busy)
+				bindField(c, &t.splitMode, func(signal *ui.Signal[string]) *ui.SelectW {
+					// TODO(signals-field)
+					return ui.Select(c, signal, ui.Opts(i18n.T("pdf.toolpage.oneFilePerPage"), i18n.T("pdf.toolpage.byPageRange"), i18n.T("pdf.toolpage.byBookmark"))).A11yLabel(i18n.T("pdf.toolpage.splitMethod")).Disabled(t.busy)
+				})
 				if t.splitMode == i18n.T("pdf.toolpage.byPageRange") {
-					ui.Input(c, &t.rangeText).A11yLabel(i18n.T("pdf.toolpage.pageRanges")).Placeholder(i18n.T("pdf.toolpage.forExample1348912")).Disabled(t.busy)
+					bindField(c, &t.rangeText, func(signal *ui.Signal[string]) *ui.InputW {
+						// TODO(signals-field)
+						return ui.Input(c, signal).A11yLabel(i18n.T("pdf.toolpage.pageRanges")).Placeholder(i18n.T("pdf.toolpage.forExample1348912")).Disabled(t.busy)
+					})
 				} else if t.splitMode != i18n.T("pdf.toolpage.byBookmark") {
 					ui.Row(c, func() {
 						label(c, i18n.T("pdf.toolpage.splitEvery"), 13, p.Ink2)
-						ui.Input(c, &t.countText).A11yLabel(i18n.T("pdf.toolpage.pagesPerFile")).Width(64).Disabled(t.busy)
+						bindField(c, &t.countText, func(signal *ui.Signal[string]) *ui.InputW {
+							// TODO(signals-field)
+							return ui.Input(c, signal).A11yLabel(i18n.T("pdf.toolpage.pagesPerFile")).Width(64).Disabled(t.busy)
+						})
 						label(c, i18n.T("pdf.toolpage.pagesIntoAFile"), 13, p.Ink2)
 					}, layout.Gap(6), layout.Middle())
 				}
@@ -394,12 +406,15 @@ func (s *Shell) drawPDFToolCard(c *ui.Context) {
 				if ui.Button(c, i18n.T("pdf.print.cancel")).Clicked() {
 					t.cancel()
 					t.message = i18n.T("pdf.toolpage.canceling")
-					c.Invalidate()
+					widget.Changed(c)
 				}
 				return
 			}
 			if t.mode == "merge" {
-				ui.Checkbox(c, i18n.T("pdf.toolpage.keepBookmarks"), &t.preserveBookmarks)
+				bindField(c, &t.preserveBookmarks, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("pdf.toolpage.keepBookmarks"), signal)
+				})
 			}
 			title, required := i18n.T("pdf.toolpage.mergeIntoOnePdf"), 2
 			if t.mode == "split" {
@@ -412,7 +427,7 @@ func (s *Shell) drawPDFToolCard(c *ui.Context) {
 			ui.ConfigProvider(c).PrimaryColor(p.PDF).Body(func() {
 				if ui.Button(c, title).Primary().Disabled(len(files) < required).Clicked() {
 					s.startPDFTool()
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			})
 		}, layout.PadVH(12, 14), layout.Middle(), layout.Gap(12))
@@ -432,7 +447,10 @@ func (s *Shell) drawPDFToolFile(c *ui.Context, index int, f pdfToolFile) (action
 			label(c, fmt.Sprintf(i18n.T("pdf.toolpage.pages"), f.pages, formatPDFBytes(f.size)), 11, p.Ink3)
 		}, layout.Grow(1), layout.MinW(0), layout.Gap(3))
 		if t.mode == "merge" {
-			ui.Input(c, &t.merge[index].selection).A11yLabel(i18n.T("pdf.toolpage.pageRanges")).Width(135).Disabled(t.busy)
+			bindField(c, &t.merge[index].selection, func(signal *ui.Signal[string]) *ui.InputW {
+				// TODO(signals-field)
+				return ui.Input(c, signal).A11yLabel(i18n.T("pdf.toolpage.pageRanges")).Width(135).Disabled(t.busy)
+			})
 			for i, item := range [][2]string{{i18n.T("ribbon.toolbar.moveUp"), "up"}, {i18n.T("ribbon.toolbar.moveDown"), "down"}, {i18n.T("pdf.toolpage.remove"), "x"}} {
 				box := ui.Row(c, func() { s.symbol(c, item[1], 14, p.Ink2) }, layout.Size(24, 24), layout.Center(), layout.Middle()).Radius(5)
 				if buttonHit(c, box, item[0], t.busy || i == 0 && index == 0 || i == 1 && index == len(t.merge)-1, p.Hover).Clicked {
@@ -447,7 +465,7 @@ func (s *Shell) drawPDFToolFile(c *ui.Context, index int, f pdfToolFile) (action
 			}
 		} else if ui.Button(c, i18n.T("pdf.toolpage.chooseAnotherFile")).Disabled(t.busy).Clicked() {
 			s.pickPDFToolFiles()
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}, layout.H(62), layout.PadVH(10, 14), layout.Middle(), layout.Gap(10))
 	ui.Div(c, layout.H(1)).Bg(p.Hair)
@@ -588,7 +606,7 @@ func (s *Shell) drawPDFCompressionProfiles(c *ui.Context, t *pdfToolView) {
 			}
 			if buttonHit(c, card, profile[0], t.busy, p.Hover).Clicked {
 				t.compression = ops.CompressionProfile(i)
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}
 	}, layout.PadVH(12, 14), layout.Gap(8))

@@ -146,7 +146,10 @@ func (s *Shell) drawPPTReview(c *ui.Context, v *pptDocument, tab *workspace.Doc)
 					label(c, i18n.T(key), 13, p.Ink2)
 				}
 				if !d.listComments {
-					ui.TextArea(c, &d.commentText).Placeholder(i18n.T("pdf.right.writeSomething")).A11yLabel(i18n.T("word.review.commentText")).Rows(3)
+					bindField(c, &d.commentText, func(signal *ui.Signal[string]) *ui.TextAreaW {
+						// TODO(signals-field)
+						return ui.TextArea(c, signal).Placeholder(i18n.T("pdf.right.writeSomething")).A11yLabel(i18n.T("word.review.commentText")).Rows(3)
+					})
 				}
 			}, layout.Pad(16), layout.Gap(10))
 		}, OnOK: func() bool {
@@ -171,7 +174,10 @@ func (s *Shell) drawPPTReview(c *ui.Context, v *pptDocument, tab *workspace.Doc)
 					}
 				}
 				label(c, fmt.Sprintf(i18n.T("slides.review.startFromSlide"), d.index+1), 13, p.Ink2)
-				ui.Input(c, &d.sectionName).Placeholder(i18n.T("slides.review.sectionName")).A11yLabel(i18n.T("slides.review.sectionName"))
+				bindField(c, &d.sectionName, func(signal *ui.Signal[string]) *ui.InputW {
+					// TODO(signals-field)
+					return ui.Input(c, signal).Placeholder(i18n.T("slides.review.sectionName")).A11yLabel(i18n.T("slides.review.sectionName"))
+				})
 			}, layout.Pad(16), layout.Gap(8))
 		}, Alternate: i18n.T("slides.review.deleteSection"), OnAlternate: func() bool {
 			if v.p.RemoveSection(d.index) {

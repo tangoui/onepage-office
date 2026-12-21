@@ -99,7 +99,7 @@ func (s *Shell) drawPPTStage(c *ui.Context, tab *workspace.Doc, v *pptDocument, 
 		Semantics(a11y.RoleGroup, i18n.T("slides.stage.slideEditingArea")).A11yKeyboard().Clip()
 	v.focus = box.ID()
 	c.CaptureTab(v.focus)
-	if box.Focusable(input.CursorDefault).FocusVisible {
+	if box.Focusable(input.CursorDefault).FocusVisible() {
 		box.Border(2, popupFocusColor(c))
 	}
 	if v.current() == nil {
@@ -111,12 +111,12 @@ func (s *Shell) drawPPTStage(c *ui.Context, tab *workspace.Doc, v *pptDocument, 
 		}
 		v.stageScroll += dy
 		v.stageScrollX += dx
-		c.Invalidate()
+		widget.Changed(c)
 	}
 	area, scale := v.stageRect(box.Rect(), tab.Zoom)
 	modal := widget.ModalOpen(c)
 	if modal && v.finishPPTDrag(tab) {
-		c.Invalidate()
+		widget.Changed(c)
 	}
 	for _, ev := range c.PointerEvents() {
 		if widget.MenuOpen(c) || modal {
@@ -131,7 +131,7 @@ func (s *Shell) drawPPTStage(c *ui.Context, tab *workspace.Doc, v *pptDocument, 
 		case input.Press:
 			if area.Contains(ev.Pos) && ev.Button == input.ButtonRight {
 				s.pptStageMenu(c, v, pt(ev.Pos), ev.Pos)
-				c.Invalidate()
+				widget.Changed(c)
 				continue
 			}
 			if !area.Contains(ev.Pos) || ev.Button != input.ButtonLeft {
@@ -140,25 +140,25 @@ func (s *Shell) drawPPTStage(c *ui.Context, tab *workspace.Doc, v *pptDocument, 
 			c.SetFocus(v.focus)
 			if v.applyPPTAnimationBrush(v.view().Hit(pt(ev.Pos))) {
 				v.changed(tab)
-				c.Invalidate()
+				widget.Changed(c)
 				continue
 			}
 			if v.applyBrush(pt(ev.Pos)) {
 				v.changed(tab)
-				c.Invalidate()
+				widget.Changed(c)
 				continue
 			}
 			if v.pptPress(pt(ev.Pos), ev.Clicks, shift, float64(scale)) {
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		case input.Move:
 			if v.drag.mode != "" {
 				v.pptMove(pt(ev.Pos), shift, ev.Mods.Has(input.ModAlt), float64(scale))
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		case input.Release:
 			if v.finishPPTDrag(tab) {
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}
 	}
@@ -192,6 +192,7 @@ func (s *Shell) drawPPTStage(c *ui.Context, tab *workspace.Doc, v *pptDocument, 
 		c.WakeAt(c.Now().Add(time.Second / 60))
 	}
 	box.Paint(func(l *paint.List, r geom.Rect) {
+		widget.Observe(c)
 		area, scale := v.stageRect(r, tab.Zoom)
 		shadows := []paint.Shadow{{Y: 2, Blur: 6, Color: color.NRGBA{A: 38}}, {Y: 16, Blur: 40, Spread: -16, Color: color.NRGBA{A: 89}}}
 		if phase >= 1 && slidepaint.HasOpaqueBackground(v.current(), v.p) {
@@ -203,7 +204,7 @@ func (s *Shell) drawPPTStage(c *ui.Context, tab *workspace.Doc, v *pptDocument, 
 		if !v.fontsReplaced {
 			opt.Shaper = slidepaint.TangoShaper{OnReplace: func() {
 				v.fontsReplaced = true
-				c.Invalidate()
+				widget.Changed(c)
 			}}
 		}
 		if activePreview {
@@ -490,7 +491,7 @@ func (s *Shell) pptInput(c *ui.Context, tab *workspace.Doc, v *pptDocument, scal
 				case input.KeyA:
 					if v.edit == nil {
 						view.SelectAll()
-						c.Invalidate()
+						widget.Changed(c)
 					} else {
 						v.edit.anchor = pptTextPos{}
 						if shape := v.editShape(); shape != nil && shape.Text != nil && len(shape.Text.Paras) > 0 {
@@ -572,7 +573,7 @@ func (s *Shell) pptInput(c *ui.Context, tab *workspace.Doc, v *pptDocument, scal
 		if changed {
 			v.changed(tab)
 		}
-		c.Invalidate()
+		widget.Changed(c)
 	}
 }
 
@@ -589,7 +590,7 @@ func (s *Shell) drawPPTNotes(c *ui.Context, tab *workspace.Doc, v *pptDocument) 
 		case input.Move:
 			if v.resizeNotes {
 				v.notesHeight = max(34, min(280, v.notesY+v.notesStart-event.Pos.Y))
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		case input.Release:
 			v.resizeNotes = false
@@ -599,8 +600,11 @@ func (s *Shell) drawPPTNotes(c *ui.Context, tab *workspace.Doc, v *pptDocument) 
 		value := slide.Notes
 		ui.Key(c, slide, func() {
 			ui.ConfigProvider(c).Components(uitheme.Components{Input: uitheme.InputToken{HoverBorderColor: p.Panel, ActiveBorderColor: p.Panel}}).Body(func() {
-				if ui.TextArea(c, &value).Variant("borderless").Placeholder(i18n.T("slides.stage.clickToAddNotes")).A11yLabel(i18n.T("slides.stage.slideNotes")).
-					Layout(layout.Grow(1), layout.H(v.notesHeight-8), layout.Margin(geom.Insets{Left: 8, Right: 8, Top: 4, Bottom: 4})).Changed() &&
+				if bindField(c, &value, func(signal *ui.Signal[string]) *ui.TextAreaW {
+					// TODO(signals-field)
+					return ui.TextArea(c, signal).Variant("borderless").Placeholder(i18n.T("slides.stage.clickToAddNotes")).A11yLabel(i18n.T("slides.stage.slideNotes")).
+						Layout(layout.Grow(1), layout.H(v.notesHeight-8), layout.Margin(geom.Insets{Left: 8, Right: 8, Top: 4, Bottom: 4}))
+				}).Changed() &&
 					v.setNotes(value) {
 					v.changed(tab)
 				}

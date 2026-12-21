@@ -132,7 +132,7 @@ func (s *Shell) drawWordReading(c *ui.Context, v *wordDocument) {
 		ui.Row(c, func() {
 			if ui.Button(c, i18n.T("word.view.readModeEscToExit")).Text().Clicked() {
 				s.setWordView(v, wordPage)
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}, uilayout.Abs(uilayout.Unset, uilayout.Unset, 14, 12)).Bg(bg).Radius(6)
 	}, uilayout.Fill())
@@ -168,18 +168,18 @@ func (s *Shell) drawWordOutlineMode(c *ui.Context, v *wordDocument) {
 					}
 					e.ApplyStyle("Heading" + strconv.Itoa(min(9, max(1, level+action.delta))))
 					s.wordChanged(v)
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}
 			if ui.Button(c, i18n.T("word.view.expandAll")).Size(ui.Small).Clicked() {
 				clear(v.folded)
-				c.Invalidate()
+				widget.Changed(c)
 			}
 			if ui.Button(c, i18n.T("word.view.collapseAll")).Size(ui.Small).Clicked() {
 				for _, h := range e.Layout.Headings {
 					v.folded[minimal(h)] = true
 				}
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}, uilayout.Pad(8), uilayout.Gap(6), uilayout.Self(uilayout.AlignCenter)).Bg(p.Panel).Radius(6)
 		ui.Scroll(c, func() {
@@ -206,12 +206,12 @@ func (s *Shell) drawWordOutlineMode(c *ui.Context, v *wordDocument) {
 						}
 						if ui.Button(c, fold).Text().A11yLabel(i18n.T("word.view.collapseOrExpand") + h.Text).Clicked() {
 							v.folded[key] = !v.folded[key]
-							c.Invalidate()
+							widget.Changed(c)
 						}
 						box := ui.Row(c, func() { label(c, h.Text, 17, p.PaperInk).FontFamily(docEastAsiaFonts).Strong() }, uilayout.Grow(1), uilayout.Middle())
 						if buttonHit(c, box, h.Text, false, p.Hover).Clicked {
 							e.SetCaret(docview.Pos{Path: h.Path}, false)
-							c.Invalidate()
+							widget.Changed(c)
 						}
 					}, uilayout.Gap(10), uilayout.PadSE(0, float32(20*h.Level), 8), uilayout.Middle(), uilayout.H(34))
 				})
@@ -289,7 +289,10 @@ func (s *Shell) drawWordPageSettings(c *ui.Context, v *wordDocument) {
 					}
 					papers = append(papers, i18n.T("word.view.customSize"))
 					wordField(c, i18n.T("ribbon.toolbar.size2"), func() {
-						if ui.Select(c, &p.paper, wordOptions(papers, nil)).A11yLabel(i18n.T("ribbon.toolbar.size2")).Layout(uilayout.Stretch()).Changed() {
+						if bindField(c, &p.paper, func(signal *ui.Signal[string]) *ui.SelectW {
+							// TODO(signals-field)
+							return ui.Select(c, signal, wordOptions(papers, nil)).A11yLabel(i18n.T("ribbon.toolbar.size2")).Layout(uilayout.Stretch())
+						}).Changed() {
 							for _, paper := range wordPapers() {
 								if paper.name == p.paper {
 									p.width, p.height = fmt.Sprint(paper.w), fmt.Sprint(paper.h)
@@ -303,7 +306,10 @@ func (s *Shell) drawWordPageSettings(c *ui.Context, v *wordDocument) {
 						wordTextField(c, i18n.T("word.view.heightCm"), &p.height)
 					}, uilayout.Gap(12))
 				case 2:
-					ui.Checkbox(c, i18n.T("word.insert.differentFirstPage"), &p.firstPage)
+					bindField(c, &p.firstPage, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+						// TODO(signals-field)
+						return ui.Checkbox(c, i18n.T("word.insert.differentFirstPage"), signal)
+					})
 					ui.Row(c, func() {
 						wordTextField(c, i18n.T("word.view.headerFromEdge"), &p.header)
 						wordTextField(c, i18n.T("word.view.footerFromEdge"), &p.footer)
@@ -353,7 +359,7 @@ func (s *Shell) wordPageMenu(c *ui.Context, bounds geom.Rect, title string) bool
 	}
 	var items []widget.MenuItem
 	add := func(label string, apply func(*docx.Section)) {
-		items = append(items, widget.MenuItem{Label: label, Run: func() { s.changeWordPage(v, apply); c.Invalidate() }})
+		items = append(items, widget.MenuItem{Label: label, Run: func() { s.changeWordPage(v, apply); widget.Changed(c) }})
 	}
 	tab := 0
 	settings := "word.view.customSettings"
@@ -389,7 +395,7 @@ func (s *Shell) wordPageMenu(c *ui.Context, bounds geom.Rect, title string) bool
 	default:
 		return false
 	}
-	items = append(items, widget.MenuItem{Separator: true}, widget.MenuItem{Label: i18n.T(settings), Run: func() { s.openWordPageSettings(v, tab); c.Invalidate() }})
+	items = append(items, widget.MenuItem{Separator: true}, widget.MenuItem{Label: i18n.T(settings), Run: func() { s.openWordPageSettings(v, tab); widget.Changed(c) }})
 	widget.OpenMenu(c, title, items, geom.Pt(bounds.X, bounds.Y+bounds.H+3))
 	return true
 }

@@ -35,8 +35,11 @@ func (s *Shell) drawHome(c *ui.Context) {
 			ui.Column(c, func() {
 				ui.Row(c, func() {
 					s.symbol(c, "find", 16, p.Ink3)
-					ui.Input(c, &s.homeQuery).Placeholder(i18n.T("home.searchRecentFiles")).Borderless().Bg(p.Panel).
-						Layout(layout.H(38), layout.Grow(1), layout.MinW(0)).Changed()
+					bindField(c, &s.homeQuery, func(signal *ui.Signal[string]) *ui.InputW {
+						// TODO(signals-field)
+						return ui.Input(c, signal).Placeholder(i18n.T("home.searchRecentFiles")).Borderless().Bg(p.Panel).
+							Layout(layout.H(38), layout.Grow(1), layout.MinW(0))
+					}).Changed()
 				}, layout.Size(min(560, width), 40), layout.Middle(), layout.Gap(8), layout.PadVH(0, 12)).
 					Bg(p.Panel).Border(1, p.Line).Radius(10)
 				s.homeNew(c, width)
@@ -71,7 +74,7 @@ func (s *Shell) homeRail(c *ui.Context) {
 			layout.H(32), layout.Center(), layout.Middle(), layout.Margin(geom.Insets{Left: 4, Right: 4, Bottom: 10})).Bg(p.Accent).Radius(7)
 		if buttonHit(c, newButton, i18n.T("shell.commands.new"), false, p.AccentH).Clicked {
 			s.openTemplates()
-			c.Invalidate()
+			widget.Changed(c)
 		}
 		s.homeNav(c, i18n.T("home.recent"), "clock", !s.homeStars, "", fmt.Sprint(len(s.st.Recents(kind.Home))), func() { s.homeStars = false })
 		s.homeNav(c, i18n.T("home.starred"), "star", s.homeStars, "", "", func() { s.homeStars = true })
@@ -113,7 +116,7 @@ func (s *Shell) homeNav(c *ui.Context, title, icon string, current bool, stage, 
 	}
 	if hit.Clicked && run != nil {
 		run()
-		c.Invalidate()
+		widget.Changed(c)
 	}
 }
 
@@ -127,7 +130,7 @@ func (s *Shell) homeNew(c *ui.Context, width float32) {
 			more := ui.Row(c, func() { label(c, i18n.T("home.moreTemplates"), 12.5, p.Accent) })
 			if buttonHit(c, more, i18n.T("home.moreTemplates"), false, p.Hover).Clicked {
 				s.openTemplates()
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}, layout.Gap(8), layout.Middle())
 		cards := []struct {
@@ -208,7 +211,7 @@ func (s *Shell) homeCard(c *ui.Context, k kind.Kind, title string, template bool
 		} else {
 			s.ws.New(k)
 		}
-		c.Invalidate()
+		widget.Changed(c)
 	}
 }
 
@@ -241,7 +244,7 @@ func (s *Shell) recentSection(c *ui.Context, width float32) {
 					Bg(bg).Border(1, border).Radius(12)
 				if buttonHit(c, box, title, false, bg).Clicked {
 					s.homeFilter = k
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}
 		}, layout.Gap(6), layout.Middle())
@@ -302,7 +305,7 @@ func (s *Shell) recentRow(c *ui.Context, recent *store.Recent) {
 		}, layout.Size(24, 24), layout.Center(), layout.Middle(), layout.Shrink(0)).Radius(5)
 		if recent != nil && buttonHit(c, star, i18n.T("home.starred2")+name, false, p.Line).Clicked {
 			s.starRecent(*recent)
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}, layout.H(40), layout.PadVH(0, 12), layout.Middle(), layout.Gap(10)).
 		PaintOver(func(l *paint.List, r geom.Rect) {
@@ -315,9 +318,9 @@ func (s *Shell) recentRow(c *ui.Context, recent *store.Recent) {
 	hit := buttonHit(c, row, name, false, p.Hover)
 	if hit.Clicked {
 		s.openRecent(recent.Path, recent.Missing)
-		c.Invalidate()
+		widget.Changed(c)
 	}
-	if hit.Hovered && !widget.MenuOpen(c) {
+	if hit.Hovered() && !widget.MenuOpen(c) {
 		widget.TipAt(c, row.Rect(), name, "", recent.Path)
 	}
 	if pos, ok := c.ContextMenuFor(row.ID()); ok {

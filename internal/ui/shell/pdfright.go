@@ -48,7 +48,7 @@ func (s *Shell) pdfColorChoices(c *ui.Context, colors []color.NRGBA, names []str
 		}
 		if buttonHit(c, box, names[i], false, col).Clicked {
 			apply(col)
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}
 }
@@ -104,7 +104,7 @@ func (s *Shell) drawPDFAnnotProperties(c *ui.Context, v *pdfDocument, a pdfAnnot
 				}
 				if a.Type == "link" && ui.Button(c, i18n.T("pdf.annot.editLink")).Clicked() {
 					s.editPDFAnnot(v, a, "link")
-					c.Invalidate()
+					widget.Changed(c)
 				}
 				ui.Row(c, func() { label(c, i18n.T("shell.properties.author"), 12, p.Ink3); label(c, a.Author, 12, p.Ink2) }, layout.Gap(18), layout.Middle())
 				if a.Type != "note" && a.Contents != "" {
@@ -115,7 +115,10 @@ func (s *Shell) drawPDFAnnotProperties(c *ui.Context, v *pdfDocument, a pdfAnnot
 				if a.Type == "note" {
 					comment = a.Contents
 				}
-				field := ui.TextArea(c, &comment).A11yLabel(i18n.T("pdf.export.comment")).Placeholder(i18n.T("pdf.right.writeSomething")).Rows(3)
+				field := bindField(c, &comment, func(signal *ui.Signal[string]) *ui.TextAreaW {
+					// TODO(signals-field)
+					return ui.TextArea(c, signal).A11yLabel(i18n.T("pdf.export.comment")).Placeholder(i18n.T("pdf.right.writeSomething")).Rows(3)
+				})
 				v.annotationFieldFocused = field.Focused()
 				if field.Changed() {
 					if a.Type == "note" {
@@ -134,12 +137,12 @@ func (s *Shell) drawPDFAnnotProperties(c *ui.Context, v *pdfDocument, a pdfAnnot
 						}
 					}, layout.Gap(3), layout.Pad(8)).Bg(p.Panel2).Radius(6)
 				}
-				draft := ui.State(c, pdfReplyDraftID, func() string { return "" })
+				draft := s.pdfReplyDraft
 				reply := ui.Input(c, draft).A11yLabel(i18n.T("word.review.reply")).Placeholder(i18n.T("pdf.right.replyPressEnterToSend"))
 				v.annotationFieldFocused = v.annotationFieldFocused || reply.Focused()
-				if reply.Submitted() && strings.TrimSpace(*draft) != "" {
-					s.addPDFReply(v, a, strings.TrimSpace(*draft))
-					*draft = ""
+				if reply.Submitted() && strings.TrimSpace(draft.Peek()) != "" {
+					s.addPDFReply(v, a, strings.TrimSpace(draft.Peek()))
+					draft.Set("")
 				}
 				ui.Row(c, func() {
 					if ui.Button(c, i18n.T("ribbon.toolbar.delete")).Danger().Clicked() {
@@ -156,7 +159,7 @@ func (s *Shell) drawPDFAnnotProperties(c *ui.Context, v *pdfDocument, a pdfAnnot
 					ui.Div(c, layout.Grow(1))
 					if ui.Button(c, i18n.T("pdf.advanced.done")).Clicked() {
 						v.SelectedAnnot = ""
-						c.Invalidate()
+						widget.Changed(c)
 					}
 				}, layout.Gap(8), layout.Middle())
 			}, layout.Gap(10))
@@ -168,7 +171,10 @@ func (s *Shell) pdfPropertySlider(c *ui.Context, title string, value *float64, l
 	p := s.palette()
 	ui.Row(c, func() {
 		label(c, title, 12, p.Ink2).Layout(layout.W(54))
-		if ui.Slider(c, value, low, high).Step(step).A11yLabel(title).Layout(layout.Grow(1), layout.MinW(20)).Changed() {
+		if bindField(c, value, func(signal *ui.Signal[float64]) *ui.SliderW {
+			// TODO(signals-field)
+			return ui.Slider(c, signal, low, high).Step(step).A11yLabel(title).Layout(layout.Grow(1), layout.MinW(20))
+		}).Changed() {
 			apply()
 		}
 		label(c, readout, 11, p.Ink3).NoWrap().Layout(layout.W(37), layout.Margin(geom.Insets{Left: 4}))
@@ -178,7 +184,10 @@ func (s *Shell) pdfPropertySlider(c *ui.Context, title string, value *float64, l
 func (s *Shell) pdfPropertySelect(c *ui.Context, title string, value *string, options []ui.Option, apply func()) {
 	ui.Row(c, func() {
 		label(c, title, 12, s.palette().Ink2).Layout(layout.W(64))
-		if ui.Select(c, value, options).A11yLabel(title).Layout(layout.W(110)).Changed() {
+		if bindField(c, value, func(signal *ui.Signal[string]) *ui.SelectW {
+			// TODO(signals-field)
+			return ui.Select(c, signal, options).A11yLabel(title).Layout(layout.W(110))
+		}).Changed() {
 			apply()
 		}
 	}, layout.Middle())
@@ -251,8 +260,6 @@ func pdfToolTitle(tool string) string {
 	}
 	return pdfTools()[tool]
 }
-
-const pdfReplyDraftID ui.ID = 0x17893c5a99bee031
 
 func (s *Shell) addPDFReply(v *pdfDocument, parent pdfAnnotation, reply string) {
 	if _, err := v.Session.AddAnnot(context.Background(), parent.page, engine.Annot{

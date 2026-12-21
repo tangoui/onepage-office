@@ -6,6 +6,7 @@ import (
 	"github.com/tangoui/tango/ui/input"
 	"github.com/tangoui/tango/ui/layout"
 	"github.com/tangoui/tango/ui/paint"
+	"onepage-office/internal/ui/widget"
 
 	"onepage-office/internal/core/sheet"
 )
@@ -88,22 +89,22 @@ func (s *Shell) drawXLSScrollbar(c *ui.Context, x *xlsDocument, row bool) {
 			page = -page
 		}
 		v.ScrollTo(row, frozen+max(0, first+page))
-		c.Invalidate()
-	case hit.Pressed && v.bar != nil && v.bar.row == row:
+		widget.Changed(c)
+	case hit.Pressed() && v.bar != nil && v.bar.row == row:
 		if span := length - thumb; span > 0 {
 			frac := max(0, min(1, (at-v.bar.grab)/span))
 			target := frozen + int(frac*float32(total-visible)+.5)
 			if target != frozen+first {
 				v.ScrollTo(row, target)
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}
-	case !hit.Pressed && v.bar != nil && v.bar.row == row:
+	case !hit.Pressed() && v.bar != nil && v.bar.row == row:
 		v.bar = nil
-		c.Invalidate()
+		widget.Changed(c)
 	}
 	ink := p.Ink4
-	if hit.Hovered || v.bar != nil && v.bar.row == row {
+	if hit.Hovered() || v.bar != nil && v.bar.row == row {
 		ink = p.Ink3
 	}
 	box.Paint(func(l *paint.List, b geom.Rect) {

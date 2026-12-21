@@ -191,7 +191,7 @@ func (s *Shell) drawOfficeProofing(c *ui.Context) {
 					} else if ui.Button(c, title).AutoInsertSpace(false).Clicked() {
 						result.jump()
 						d.open = false
-						c.Invalidate()
+						widget.Changed(c)
 					}
 				}
 			}, layout.H(min(360, float32(34*len(d.results)))), layout.Pad(12), layout.Gap(4))

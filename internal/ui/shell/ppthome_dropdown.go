@@ -153,7 +153,10 @@ func (s *Shell) drawPPTHomeDialogs(c *ui.Context, tab *workspace.Doc, v *pptDocu
 		spec.Body = column(func() {
 			for _, entry := range []struct{ label, flag string }{{"ribbon.toolbar.gridlines", "pgrid"}, {"slides.parity.referenceGuides", "referenceGuides"}, {"ribbon.toolbar.smartGuides", "pguide"}} {
 				active := v.flags[entry.flag]
-				if ui.Checkbox(c, i18n.T(entry.label), &active).Changed() {
+				if bindField(c, &active, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T(entry.label), signal)
+				}).Changed() {
 					v.flags[entry.flag] = active
 				}
 			}
@@ -166,7 +169,10 @@ func (s *Shell) drawPPTHomeDialogs(c *ui.Context, tab *workspace.Doc, v *pptDocu
 				for _, shape := range v.view().Shapes() {
 					id := slideview.ShapeID(shape)
 					selected := slices.Contains(v.view().Selected, id)
-					if ui.Checkbox(c, fmt.Sprintf("%d · %s", id, pptShapeName(shape)), &selected).Changed() {
+					if bindField(c, &selected, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+						// TODO(signals-field)
+						return ui.Checkbox(c, fmt.Sprintf("%d · %s", id, pptShapeName(shape)), signal)
+					}).Changed() {
 						v.view().Toggle(id)
 					}
 				}
@@ -217,11 +223,19 @@ func (s *Shell) drawPPTHomeDialogs(c *ui.Context, tab *workspace.Doc, v *pptDocu
 				}
 			}
 			options = append(options, ui.Option{Label: i18n.T("slides.dropdown.home.text"), Value: "text"})
-			ui.RadioGroup(c, &d.pasteMode, options)
+			bindField(c, &d.pasteMode, func(signal *ui.Signal[string]) *ui.RadioGroupW {
+				// TODO(signals-field)
+				return ui.RadioGroup(c, signal, options)
+			})
 		})
 		spec.OnOK = func() bool { s.pastePPTMode(c, v, d.pasteMode); return true }
 	case "outline":
-		spec.Body = column(func() { ui.TextArea(c, &d.from).Rows(7).A11yLabel(spec.Title) })
+		spec.Body = column(func() {
+			bindField(c, &d.from, func(signal *ui.Signal[string]) *ui.TextAreaW {
+				// TODO(signals-field)
+				return ui.TextArea(c, signal).Rows(7).A11yLabel(spec.Title)
+			})
+		})
 		spec.OnOK = func() bool { return v.pptSlidesFromOutline(tab, d.from) }
 	default:
 		return

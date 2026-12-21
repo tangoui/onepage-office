@@ -39,12 +39,12 @@ func (s *Shell) drawPPTInkTools(c *ui.Context, show *pptShowState) {
 			box.Border(1, showWhite)
 		}
 		hit := buttonHit(c, box, tool.title, false, showDark)
-		if hit.Hovered {
+		if hit.Hovered() {
 			widget.TipAt(c, box.Rect(), tool.title, "", "")
 		}
 		if hit.Clicked {
 			show.ink.tool, show.ink.dragSlide = tool.id, nil
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}
 }
@@ -84,7 +84,7 @@ func (s *Shell) handlePPTInk(c *ui.Context, v *pptDocument, show *pptShowState, 
 				}
 				ink.set(slide, append(slices.Clone(ink.get(slide)), stroke))
 			}
-			c.Invalidate()
+			widget.Changed(c)
 		case input.Move:
 			if ink.dragSlide != slide {
 				continue
@@ -98,7 +98,7 @@ func (s *Shell) handlePPTInk(c *ui.Context, v *pptDocument, show *pptShowState, 
 					current.Points = append(current.Points, point)
 				}
 			}
-			c.Invalidate()
+			widget.Changed(c)
 		case input.Release:
 			ink.dragSlide = nil
 		}
@@ -163,10 +163,12 @@ func (s *Shell) drawPPTInkReview(c *ui.Context, tab *workspace.Doc, v *pptDocume
 	if !d.open {
 		return
 	}
-	modal := widget.Modal(c, &d.open, i18n.T("m6d.keepInk")).Width(400).Centered().MaskClosable(false).
+	modalControl, writeOpen := widget.Modal(c, &d.open, i18n.T("m6d.keepInk"))
+	modal := modalControl.Width(400).Centered().MaskClosable(false).
 		OkText(i18n.T("m6d.keepInkButton")).CancelText(i18n.T("m6d.discardInk")).Body(func() {
 		label(c, i18n.T("m6d.keepInkPrompt"), 13, s.palette().Ink2)
 	})
+	writeOpen()
 	if modal.Ok() {
 		for slide, ink := range d.pages {
 			if !slices.Contains(v.p.Slides, slide) {
@@ -181,7 +183,7 @@ func (s *Shell) drawPPTInkReview(c *ui.Context, tab *workspace.Doc, v *pptDocume
 			}
 		}
 		d.open = false
-		c.Invalidate()
+		widget.Changed(c)
 	}
 	if !d.open {
 		d.pages = nil

@@ -79,9 +79,12 @@ func (s *Shell) drawPalette(c *ui.Context) {
 		panel = ui.Column(c, func() {
 			var changed, submitted bool
 			ui.Row(c, func() {
-				entry := ui.Input(c, &s.paletteQuery).Borderless().Bg(p.Panel).
-					Placeholder(i18n.T("palette.findACommandOrFileTryMergeSignature")).A11yLabel(i18n.T("palette.findACommandOrFile")).
-					Layout(layout.Grow(1))
+				entry := bindField(c, &s.paletteQuery, func(signal *ui.Signal[string]) *ui.InputW {
+					// TODO(signals-field)
+					return ui.Input(c, signal).Borderless().Bg(p.Panel).
+						Placeholder(i18n.T("palette.findACommandOrFileTryMergeSignature")).A11yLabel(i18n.T("palette.findACommandOrFile")).
+						Layout(layout.Grow(1))
+				})
 				if s.paletteNew {
 					entry.Focus()
 					s.paletteNew = false
@@ -98,7 +101,7 @@ func (s *Shell) drawPalette(c *ui.Context) {
 				if item := items[i]; item.stage == "" && item.run != nil {
 					s.paletteOpen = false
 					item.run()
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}
 			if submitted && len(items) != 0 {
@@ -161,7 +164,7 @@ func (s *Shell) drawPalette(c *ui.Context) {
 			_, offset := scroll.Offset()
 			if offset != s.paletteScroll {
 				s.paletteScroll = offset
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}, layout.W(min(580, c.Size().W*.92)), layout.Self(layout.AlignCenter)).
 			Bg(p.Panel).Border(1, p.Line).Radius(12).Clip().Semantics(a11y.RoleDialog, i18n.T("shell.commands.findACommand")).
@@ -169,7 +172,7 @@ func (s *Shell) drawPalette(c *ui.Context) {
 	}, layout.PadVH(80, 0))
 	if c.EscapeAt(mask.ID()) || panel.Rect().W != 0 && c.PointerDownOutside(panel.Rect()) {
 		s.paletteOpen = false
-		c.Invalidate()
+		widget.Changed(c)
 	}
 }
 

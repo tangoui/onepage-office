@@ -34,7 +34,10 @@ func (s *Shell) drawXLSProtection(c *ui.Context, x *xlsDocument) {
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
 				label(c, i18n.T("sheet.protect.password"), 13, s.palette().Ink2)
-				ui.Input(c, &d.password).A11yLabel(i18n.T("sheet.protect.password")).Password()
+				bindField(c, &d.password, func(signal *ui.Signal[string]) *ui.InputW {
+					// TODO(signals-field)
+					return ui.Input(c, signal).A11yLabel(i18n.T("sheet.protect.password")).Password()
+				})
 			}, layout.Pad(16), layout.Gap(9))
 		},
 		OnOK: func() bool {

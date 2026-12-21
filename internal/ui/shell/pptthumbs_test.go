@@ -19,14 +19,12 @@ import (
 func TestPPTThumbnailWorkerPublishesOnNextDraw(t *testing.T) {
 	s := newTestShell(t, kind.PPT)
 	v := newPPTDocument(pptx.New())
-	posted := make(chan struct{}, 1)
-	s.pdf.post = func(fn func()) {
-		fn()
-		posted <- struct{}{}
-	}
+	s.pdf.post = func(fn func()) { fn() }
+	v.thumbResults = make(chan pptThumbResult, pptThumbBatchSize)
 	s.queuePPTThumbnails(v)
 	select {
-	case <-posted:
+	case result := <-v.thumbResults:
+		v.thumbResults <- result
 	case <-time.After(5 * time.Second):
 		t.Fatal("thumbnail worker did not finish")
 	}

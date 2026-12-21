@@ -94,8 +94,14 @@ func (s *Shell) drawXLSSolver(c *ui.Context, d *xlsWhatIf) {
 	s.xlsAdvancedField(c, i18n.T("sheet.m6.variableRange"), &d.input, nil)
 	s.xlsAdvancedField(c, i18n.T("sheet.m6.solverMethod"), &d.method, xlsOptions(
 		[]string{i18n.T("sheet.m6.linear"), i18n.T("sheet.m6.nonlinear")}, []string{"linear", "nonlinear"}))
-	ui.Checkbox(c, i18n.T("sheet.m6.maximize"), &d.maximize)
-	ui.Checkbox(c, i18n.T("sheet.m6.nonnegative"), &d.nonnegative)
+	bindField(c, &d.maximize, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+		// TODO(signals-field)
+		return ui.Checkbox(c, i18n.T("sheet.m6.maximize"), signal)
+	})
+	bindField(c, &d.nonnegative, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+		// TODO(signals-field)
+		return ui.Checkbox(c, i18n.T("sheet.m6.nonnegative"), signal)
+	})
 	label(c, i18n.T("sheet.m6.constraints"), 12.5, s.palette().Ink2)
 	if len(d.constraints) != 0 {
 		ui.Scroll(c, func() {
@@ -104,11 +110,20 @@ func (s *Shell) drawXLSSolver(c *ui.Context, d *xlsWhatIf) {
 					entry := &d.constraints[i]
 					ui.Row(c, func() {
 						solverField := i18n.T("sheet.m6.constraintCell")
-						ui.Input(c, &entry.cell).Placeholder(solverField).A11yLabel(solverField).Layout(layout.Grow(1), layout.MinW(0))
+						bindField(c, &entry.cell, func(signal *ui.Signal[string]) *ui.InputW {
+							// TODO(signals-field)
+							return ui.Input(c, signal).Placeholder(solverField).A11yLabel(solverField).Layout(layout.Grow(1), layout.MinW(0))
+						})
 						comparison := i18n.T("sheet.m6.constraintRelation")
-						ui.Select(c, &entry.relation, ui.Opts("<=", "=", ">=")).A11yLabel(comparison).Layout(layout.W(70))
+						bindField(c, &entry.relation, func(signal *ui.Signal[string]) *ui.SelectW {
+							// TODO(signals-field)
+							return ui.Select(c, signal, ui.Opts("<=", "=", ">=")).A11yLabel(comparison).Layout(layout.W(70))
+						})
 						limit := i18n.T("sheet.m6.constraintLimit")
-						ui.Input(c, &entry.limit).Placeholder(limit).A11yLabel(limit).Layout(layout.Grow(1), layout.MinW(0))
+						bindField(c, &entry.limit, func(signal *ui.Signal[string]) *ui.InputW {
+							// TODO(signals-field)
+							return ui.Input(c, signal).Placeholder(limit).A11yLabel(limit).Layout(layout.Grow(1), layout.MinW(0))
+						})
 					}, layout.Gap(7), layout.Middle())
 				})
 			}

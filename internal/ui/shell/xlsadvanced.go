@@ -237,14 +237,16 @@ func (x *xlsDocument) applyXLSPivot() error {
 // A select popup can extend beyond its dialog. MaskClosable(false) keeps
 // the dialog open while the popup handles the pointer press.
 func xlsAdvancedModal(c *ui.Context, open *bool, title string, width float32, body func(), apply func() error) {
-	modal := widget.Modal(c, open, title).Width(min(width, .92*c.Size().W)).Centered().
+	modalControl, writeOpen := widget.Modal(c, open, title)
+	modal := modalControl.Width(min(width, .92*c.Size().W)).Centered().
 		MaskClosable(false).OkText(i18n.T("sheet.advanced.ok")).CancelText(i18n.T("pdf.print.cancel")).Body(body)
+	writeOpen()
 	if modal.Ok() {
 		err := apply()
 		xlsToast(err)
 		if err == nil {
 			*open = false
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}
 }
@@ -257,7 +259,10 @@ func (s *Shell) xlsAdvancedField(c *ui.Context, title string, value *string, opt
 	changed := false
 	ui.Row(c, func() {
 		label(c, title, 12.8, s.palette().Ink2).Layout(layout.W(85), layout.Shrink(0))
-		changed = ui.Select(c, value, options).A11yLabel(title).Layout(layout.Grow(1), layout.MinW(0)).Changed()
+		changed = bindField(c, value, func(signal *ui.Signal[string]) *ui.SelectW {
+			// TODO(signals-field)
+			return ui.Select(c, signal, options).A11yLabel(title).Layout(layout.Grow(1), layout.MinW(0))
+		}).Changed()
 	}, layout.Gap(8), layout.Middle())
 	return changed
 }

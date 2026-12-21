@@ -12,15 +12,15 @@ func (s *Shell) wordTableMenu(c *ui.Context) []widget.MenuItem {
 	v := s.activeDocument()
 	table, _, _ := v.editor.TableAtCaret()
 	return []widget.MenuItem{
-		{Label: i18n.T("word.insert.insertTable2"), Run: func() { s.wordInsertCommand("d:table"); c.Invalidate() }},
+		{Label: i18n.T("word.insert.insertTable2"), Run: func() { s.wordInsertCommand("d:table"); widget.Changed(c) }},
 		{Separator: true},
 		{Label: i18n.T("doc.dropdown.textToTable"), Disabled: !v.editor.CanConvertTextToTable(), Run: func() {
 			v.insert.convertTable, v.insert.tableSeparator = "table", "\t"
-			c.Invalidate()
+			widget.Changed(c)
 		}},
 		{Label: i18n.T("doc.dropdown.tableToText"), Disabled: table == nil, Run: func() {
 			v.insert.convertTable, v.insert.tableSeparator = "text", "\t"
-			c.Invalidate()
+			widget.Changed(c)
 		}},
 	}
 }

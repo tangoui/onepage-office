@@ -35,7 +35,10 @@ func (s *Shell) drawWordArtDialog(c *ui.Context, v *wordDocument) {
 					[]string{"2B6CF0", "C2410C", "15803D", "253045"},
 					[]string{i18n.T("ribbon.toolbar.blue"), i18n.T("doc.parity.wordArtOrange"), i18n.T("ribbon.toolbar.green"), i18n.T("word.commands.black")},
 				))
-				ui.Checkbox(c, i18n.T("doc.parity.wordArtShadow"), &d.shadow)
+				bindField(c, &d.shadow, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("doc.parity.wordArtShadow"), signal)
+				})
 			}, uilayout.Pad(16), uilayout.Gap(8))
 		},
 		OnOK: func() bool {

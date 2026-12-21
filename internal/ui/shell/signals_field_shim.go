@@ -1,0 +1,19 @@
+package shell
+
+import (
+	"reflect"
+
+	"github.com/tangoui/tango/ui"
+
+	"onepage-office/internal/ui/widget"
+)
+
+// bindField builds a configured control, processes its input and writes the
+// edited value back before the caller checks Changed or reads its model.
+func bindField[T any, W interface{ Changed() bool }](c *ui.Context, field *T, build func(*ui.Signal[T]) W) W {
+	signal, writeBack := widget.FieldSignal(c, reflect.ValueOf(build).Pointer(), field)
+	control := build(signal)
+	control.Changed()
+	writeBack()
+	return control
+}

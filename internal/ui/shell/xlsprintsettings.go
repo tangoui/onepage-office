@@ -55,7 +55,10 @@ func (s *Shell) drawXLSPrintSettings(c *ui.Context) {
 					wordTextField(c, i18n.T("sheet.print.footer"), &d.last)
 				default:
 					name := i18n.T("shell.protection.passwordToOpen")
-					ui.Input(c, &d.first).Password().A11yLabel(name).Placeholder(name).Layout(layout.Self(layout.AlignStretch))
+					bindField(c, &d.first, func(signal *ui.Signal[string]) *ui.InputW {
+						// TODO(signals-field)
+						return ui.Input(c, signal).Password().A11yLabel(name).Placeholder(name).Layout(layout.Self(layout.AlignStretch))
+					})
 				}
 			}, layout.Pad(16), layout.Gap(8))
 		},

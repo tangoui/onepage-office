@@ -68,17 +68,17 @@ func (s *Shell) interactPDFPage(c *ui.Context, v *pdfDocument, pb pdfview.PageBo
 			}
 			if v.colorSample != nil {
 				s.samplePDFColor(v, pb.Index, (e.Pos.X-r.X)/r.W, (e.Pos.Y-r.Y)/r.H)
-				c.Invalidate()
+				widget.Changed(c)
 				continue
 			}
 			start := pb.DisplayPoint(e.Pos.X-r.X, e.Pos.Y-r.Y)
 			if tool == "select" && e.Clicks >= 2 && v.fixed == nil && s.pdfEditable() && s.editPDFTableAt(v, pb.Index, start) {
-				c.Invalidate()
+				widget.Changed(c)
 				continue
 			}
 			if v.advanced.editing {
 				s.openPDFOriginalText(v, pb.Index, start)
-				c.Invalidate()
+				widget.Changed(c)
 				continue
 			}
 			var selected *pdfAnnotation
@@ -107,7 +107,7 @@ func (s *Shell) interactPDFPage(c *ui.Context, v *pdfDocument, pb pdfview.PageBo
 					_ = s.pdfPageText(v, pb.Index)
 				}
 			}
-			c.Invalidate()
+			widget.Changed(c)
 		case input.Move, input.Release:
 			g := v.annotGesture
 			if g == nil || g.page != pb.Index {
@@ -137,7 +137,7 @@ func (s *Shell) interactPDFPage(c *ui.Context, v *pdfDocument, pb pdfview.PageBo
 				v.annotGesture = nil
 				s.finishPDFGesture(v, g)
 			}
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}
 	if pos, ok := c.ContextMenuFor(box.ID()); ok {
@@ -290,7 +290,7 @@ func (s *Shell) handlePDFPan(c *ui.Context, v *pdfDocument, scroll *ui.ScrollBox
 		case input.Move:
 			if v.panning {
 				scroll.ScrollTo(float64(v.panX+v.panOrigin.X-e.Pos.X), float64(v.panY+v.panOrigin.Y-e.Pos.Y))
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		case input.Release:
 			v.panning = false
@@ -376,13 +376,16 @@ func (s *Shell) drawPDFInlineText(c *ui.Context, v *pdfDocument) {
 	page := v.Layout.Pages[edit.annotation.page]
 	rect := page.DisplayRect(geom.R(page.X, page.Y, page.W, page.H), edit.annotation.Rect)
 	ui.Key(c, "pdf-inline-text", func() {
-		field := ui.TextArea(c, &edit.value).A11yLabel(i18n.T("pdf.annot.editTextBoxComment")).Rows(1).
-			Layout(layout.Abs(rect.X, rect.Y, layout.Unset, layout.Unset), layout.Size(max(50, rect.W), max(28, rect.H)))
+		field := bindField(c, &edit.value, func(signal *ui.Signal[string]) *ui.TextAreaW {
+			// TODO(signals-field)
+			return ui.TextArea(c, signal).A11yLabel(i18n.T("pdf.annot.editTextBoxComment")).Rows(1).
+				Layout(layout.Abs(rect.X, rect.Y, layout.Unset, layout.Unset), layout.Size(max(50, rect.W), max(28, rect.H)))
+		})
 		edit.field = field.ID()
 		if edit.focus {
 			c.SetFocus(field.ID())
 			edit.focus = false
-			c.Invalidate()
+			widget.Changed(c)
 		}
 		field.Changed()
 	})
@@ -429,8 +432,14 @@ func (s *Shell) drawPDFAnnotDialog(c *ui.Context, v *pdfDocument) {
 	}
 	widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("ribbon.toolbar.addLink"), Width: 420, Body: func(c *ui.Context, _ int) {
 		ui.Column(c, func() {
-			ui.Select(c, &v.annotLinkType, []ui.Option{{Label: i18n.T("pdf.annot.webAddress"), Value: "url"}, {Label: i18n.T("pdf.annot.pageInThisFile"), Value: "page"}}).A11yLabel(i18n.T("pdf.annot.linkTo"))
-			ui.Input(c, &v.annotEditor).A11yLabel(i18n.T("word.insert.address")).Placeholder(i18n.T("word.insert.address"))
+			bindField(c, &v.annotLinkType, func(signal *ui.Signal[string]) *ui.SelectW {
+				// TODO(signals-field)
+				return ui.Select(c, signal, []ui.Option{{Label: i18n.T("pdf.annot.webAddress"), Value: "url"}, {Label: i18n.T("pdf.annot.pageInThisFile"), Value: "page"}}).A11yLabel(i18n.T("pdf.annot.linkTo"))
+			})
+			bindField(c, &v.annotEditor, func(signal *ui.Signal[string]) *ui.InputW {
+				// TODO(signals-field)
+				return ui.Input(c, signal).A11yLabel(i18n.T("word.insert.address")).Placeholder(i18n.T("word.insert.address"))
+			})
 		}, layout.Pad(16), layout.Gap(8))
 	}, OnOK: func() bool {
 		a := *v.annotDraft

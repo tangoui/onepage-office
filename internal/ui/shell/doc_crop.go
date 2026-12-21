@@ -116,7 +116,7 @@ func (s *Shell) drawCropPreview(c *ui.Context, state *wordInsertState) {
 				if e.Kind == input.Release {
 					state.cropEdge = -1
 				}
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}
 	}

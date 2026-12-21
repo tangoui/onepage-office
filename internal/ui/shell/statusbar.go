@@ -2,6 +2,7 @@ package shell
 
 import (
 	"fmt"
+	"onepage-office/internal/ui/widget"
 
 	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/ui/geom"
@@ -55,12 +56,12 @@ func (s *Shell) drawStatus(c *ui.Context, d *workspace.Doc) {
 				box := ui.Row(c, func() { label(c, words, 11.8, p.Ink3) }, layout.H(24), layout.Middle())
 				if buttonHit(c, box, words, false, p.Hover).Clicked {
 					s.wordFormatCommand("d:count", "")
-					c.Invalidate()
+					widget.Changed(c)
 				}
 				check := ui.Row(c, func() { label(c, i18n.T("ribbon.toolbar.spelling"), 11.8, p.Ink3) }, layout.H(24), layout.Middle())
 				if buttonHit(c, check, i18n.T("ribbon.toolbar.spelling"), false, p.Hover).Clicked {
 					s.openWordSpelling(word)
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}
 			ui.Div(c, layout.Grow(1))
@@ -106,7 +107,7 @@ func (s *Shell) drawStatus(c *ui.Context, d *workspace.Doc) {
 						} else {
 							ppt.viewMode = i
 						}
-						c.Invalidate()
+						widget.Changed(c)
 					}
 					if view != nil && hit.Clicked {
 						if i == 2 {
@@ -114,11 +115,11 @@ func (s *Shell) drawStatus(c *ui.Context, d *workspace.Doc) {
 						} else {
 							view.Dual = i == 1
 						}
-						c.Invalidate()
+						widget.Changed(c)
 					}
 					if wordReady && hit.Clicked {
 						s.setWordView(word, wordViewTitle(i))
-						c.Invalidate()
+						widget.Changed(c)
 					}
 					if xlsReady && hit.Clicked {
 						s.runXLSRibbon(c, control.label)
@@ -133,8 +134,11 @@ func (s *Shell) drawStatus(c *ui.Context, d *workspace.Doc) {
 					HandleColor: accent, HandleActiveColor: accent, HandleBg: p.Panel,
 				}}).Body(func() {
 					zoom := float64(d.Zoom)
-					if ui.Slider(c, &zoom, float64(d.MinZoom()), workspace.MaxZoom).Step(workspace.ZoomStep).
-						A11yLabel(i18n.T("ribbon.toolbar.zoom2")).Layout(layout.Size(100, 20), layout.Margin(geom.VH(0, 4))).Changed() {
+					if bindField(c, &zoom, func(signal *ui.Signal[float64]) *ui.SliderW {
+						// TODO(signals-field)
+						return ui.Slider(c, signal, float64(d.MinZoom()), workspace.MaxZoom).Step(workspace.ZoomStep).
+							A11yLabel(i18n.T("ribbon.toolbar.zoom2")).Layout(layout.Size(100, 20), layout.Margin(geom.VH(0, 4)))
+					}).Changed() {
 						s.ws.SetZoom(d.ID, int(zoom))
 					}
 				})
@@ -144,7 +148,7 @@ func (s *Shell) drawStatus(c *ui.Context, d *workspace.Doc) {
 					layout.H(20), layout.MinW(38), layout.End(), layout.Middle()).Radius(4)
 				if buttonHit(c, box, percent, false, p.Hover).Clicked {
 					s.ws.SetZoom(d.ID, workspace.DefaultZoom)
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}, layout.Gap(3), layout.Middle())
 		}, layout.H(theme.StatusBarHeight-1), layout.Gap(16), layout.Middle(), layout.PadSE(0, 12, 10))
@@ -157,7 +161,7 @@ func (s *Shell) zoomButton(c *ui.Context, d *workspace.Doc, title, icon string, 
 		layout.Size(20, 20), layout.Center(), layout.Middle()).Radius(4)
 	if buttonHit(c, box, title, false, p.Hover).Clicked {
 		s.ws.SetZoom(d.ID, d.Zoom+delta)
-		c.Invalidate()
+		widget.Changed(c)
 	}
 }
 

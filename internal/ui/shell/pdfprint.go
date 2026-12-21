@@ -158,12 +158,18 @@ func (s *Shell) drawPrintPreview(c *ui.Context, state *pdfPrintView, pages []int
 				}, layout.Gap(8), layout.Middle())
 				label(c, i18n.T("pdf.print.printer"), 12, p.Ink3)
 				label(c, i18n.T("pdf.print.selectInTheSystemPrintDialog"), 13, p.Ink)
-				ui.Input(c, &state.copies).A11yLabel(i18n.T("pdf.print.copies")).Placeholder(i18n.T("pdf.print.copies")).Width(70)
+				bindField(c, &state.copies, func(signal *ui.Signal[string]) *ui.InputW {
+					// TODO(signals-field)
+					return ui.Input(c, signal).A11yLabel(i18n.T("pdf.print.copies")).Placeholder(i18n.T("pdf.print.copies")).Width(70)
+				})
 				pdfDeskTitle(c, i18n.T("pdf.print.layout"), p)
 				items := ui.Opts(i18n.T("word.print.allPages"), i18n.T("word.watermark.currentPage"), i18n.T("word.print.custom"))
 				s.pdfPropertySelect(c, i18n.T("pdf.print.range"), &state.rangeMode, items, func() {})
 				if state.rangeMode == i18n.T("word.print.custom") {
-					ui.Input(c, &state.custom).A11yLabel(i18n.T("pdf.convert.pageRange")).Placeholder(i18n.T("pdf.print.forExample135"))
+					bindField(c, &state.custom, func(signal *ui.Signal[string]) *ui.InputW {
+						// TODO(signals-field)
+						return ui.Input(c, signal).A11yLabel(i18n.T("pdf.convert.pageRange")).Placeholder(i18n.T("pdf.print.forExample135"))
+					})
 				}
 				pdfDeskTitle(c, i18n.T("word.view.paper"), p)
 				orientation := i18n.T("word.view.portrait")
@@ -179,11 +185,11 @@ func (s *Shell) drawPrintPreview(c *ui.Context, state *pdfPrintView, pages []int
 				ui.Row(c, func() {
 					if ui.Button(c, i18n.T("pdf.print.cancel")).Clicked() {
 						state.open = false
-						c.Invalidate()
+						widget.Changed(c)
 					}
 					if ui.Button(c, i18n.T("shell.commands.print")).Primary().Disabled(state.busy || len(pages) == 0).Clicked() {
 						dispatch()
-						c.Invalidate()
+						widget.Changed(c)
 					}
 				}, layout.Gap(8))
 			}, layout.W(299), layout.Shrink(0), layout.PadVH(16, 18), layout.Gap(12)).Bg(p.Panel)

@@ -64,13 +64,13 @@ func (s *Shell) drawMenuBar(c *ui.Context, d *workspace.Doc) {
 					})
 				}
 				hit := box.Focusable(input.CursorPointer)
-				if display != name && hit.Hovered && !widget.MenuOpen(c) {
+				if display != name && hit.Hovered() && !widget.MenuOpen(c) {
 					widget.TipAt(c, box.Rect(), name, "", "")
 				}
 				if s.ribbonKeyTab(c, box, hit, tab.Name) {
 					d.RibbonTab = tab.Name
 					s.collapsed = hit.Clicks == 2
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}
 		}, layout.H(theme.MenuBarHeight), layout.Grow(1), layout.MinW(0)).Semantics(a11y.RoleTabList, i18n.T("menubar.ribbonTabs"))
@@ -89,7 +89,7 @@ func (s *Shell) drawMenuBar(c *ui.Context, d *workspace.Doc) {
 			}, layout.Size(searchWidth, 26), layout.PadVH(0, 8), layout.Gap(6), layout.Middle()).Radius(6).Bg(p.Panel2)
 			if buttonHit(c, searchBox, i18n.T("menubar.findCommandsAndFeatures"), false, p.Hover).Clicked {
 				s.openPalette()
-				c.Invalidate()
+				widget.Changed(c)
 			}
 			share := ui.Row(c, func() {
 				s.symbol(c, "share", 14, accent)
@@ -104,7 +104,7 @@ func (s *Shell) drawMenuBar(c *ui.Context, d *workspace.Doc) {
 }
 
 func (s *Shell) controlTip(c *ui.Context, box *ui.Box, hit ui.Interaction, title, shortcut, stage string) {
-	if hit.Hovered && !widget.MenuOpen(c) {
+	if hit.Hovered() && !widget.MenuOpen(c) {
 		if shortcut == "" {
 			shortcut = prototypeTips()[title][0]
 		}

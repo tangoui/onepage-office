@@ -14,19 +14,19 @@ func (s *Shell) wordSelectionMenu(c *ui.Context, v *wordDocument) []widget.MenuI
 	objects := v.editor.SelectableObjects()
 	table, _, _ := v.editor.TableAtCaret()
 	return []widget.MenuItem{
-		{Label: i18n.T("doc.dropdown.selectAll"), Run: func() { v.editor.SelectAll(); c.Invalidate() }},
+		{Label: i18n.T("doc.dropdown.selectAll"), Run: func() { v.editor.SelectAll(); widget.Changed(c) }},
 		{Label: i18n.T("doc.dropdown.selectObjects"), Disabled: len(objects) == 0, Run: func() {
 			s.revealWordSelection(v, objects[0].Range)
 			v.selectionOpen = true
-			c.Invalidate()
+			widget.Changed(c)
 		}},
 		{Label: i18n.T("doc.dropdown.selectTable"), Disabled: table == nil, Run: func() {
 			if v.editor.SelectContainingTable() {
 				v.wordViewFlags.tableGuides = true
 			}
-			c.Invalidate()
+			widget.Changed(c)
 		}},
-		{Label: i18n.T("doc.dropdown.selectionPane"), Run: func() { v.selectionOpen = true; c.Invalidate() }},
+		{Label: i18n.T("doc.dropdown.selectionPane"), Run: func() { v.selectionOpen = true; widget.Changed(c) }},
 	}
 }
 
@@ -63,7 +63,7 @@ func (s *Shell) wordPasteMenu(c *ui.Context, v *wordDocument) []widget.MenuItem 
 	var items []widget.MenuItem
 	add := func(label string, paste func()) {
 		items = append(items, widget.MenuItem{Label: i18n.T(label), Disabled: value == "" || v.editor.Document.Settings.ReadOnly,
-			Run: func() { paste(); s.wordChanged(v); c.Invalidate() }})
+			Run: func() { paste(); s.wordChanged(v); widget.Changed(c) }})
 	}
 	keepSource := s.wordClipboard.text == value && value != ""
 	add("doc.dropdown.keepPasteFormat", func() {
@@ -83,12 +83,12 @@ func (s *Shell) wordHomeMenu(c *ui.Context, action string) []widget.MenuItem {
 	format := func(label, action string) widget.MenuItem {
 		return widget.MenuItem{Label: i18n.T(label), Run: func() {
 			s.wordFormatCommand(action, "")
-			c.Invalidate()
+			widget.Changed(c)
 		}}
 	}
 	pane := widget.MenuItem{Label: i18n.T("doc.dropdown.selectionPane"), Run: func() {
 		v.selectionOpen = true
-		c.Invalidate()
+		widget.Changed(c)
 	}}
 	switch action {
 	case "d:paragraph-menu":
@@ -104,7 +104,7 @@ func (s *Shell) wordHomeMenu(c *ui.Context, action string) []widget.MenuItem {
 			format("ribbon.toolbar.paragraph", "d:para"),
 			{Label: i18n.T("word.commands.moreStyles"), Run: func() {
 				v.wordViewFlags.taskPane, v.wordViewFlags.taskPaneReview = true, false
-				c.Invalidate()
+				widget.Changed(c)
 			}},
 		}
 	case "d:home-arrange":
@@ -123,7 +123,7 @@ func (s *Shell) wordHomeMenu(c *ui.Context, action string) []widget.MenuItem {
 					result = append(result, widget.MenuItem{Label: i18n.T(entry.label), Run: func() {
 						s.setWordImageWrap(v, entry.wrap)
 						s.wordChanged(v)
-						c.Invalidate()
+						widget.Changed(c)
 					}})
 				}
 				return result
@@ -155,11 +155,11 @@ func (s *Shell) wordCaptureMenu(c *ui.Context, ocr bool) []widget.MenuItem {
 	return []widget.MenuItem{
 		{Label: i18n.T(take), Disabled: busy || s.capture.source == nil, Run: func() {
 			s.openCaptureMode(false, ocr)
-			c.Invalidate()
+			widget.Changed(c)
 		}},
 		{Label: i18n.T(hide), Disabled: busy || s.capture.excludeSource == nil, Run: func() {
 			s.openCaptureMode(true, ocr)
-			c.Invalidate()
+			widget.Changed(c)
 		}},
 	}
 }

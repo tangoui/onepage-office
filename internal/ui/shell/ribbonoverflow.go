@@ -5,6 +5,7 @@ import (
 	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/layout"
 	"github.com/tangoui/tango/ui/text"
+	"onepage-office/internal/ui/widget"
 
 	"onepage-office/internal/core/kind"
 	"onepage-office/internal/ui/ribbon"
@@ -12,35 +13,29 @@ import (
 	"slices"
 )
 
-const ribbonIconsOnlyKey ui.ID = 0x6a42d38f91b10a7a
-
-func ribbonIconsOnly(c *ui.Context) *bool {
-	return ui.State(c, ribbonIconsOnlyKey, func() bool { return false })
-}
-
 func ribbonLabelWidth(c *ui.Context, value string) float32 {
 	return text.Measure(value, c.TextStyle(interfaceTextSize(c, 12), text.Regular), c.TextOpts(text.Options{NoWrap: true})).W
 }
 
-func ribbonBigWidth(c *ui.Context, it ribbon.Item) (width, padding float32) {
+func (s *Shell) ribbonBigWidth(c *ui.Context, it ribbon.Item) (width, padding float32) {
 	padding = 14
 	if it.Dropdown {
 		padding += 10
 	}
-	if it.Icon != "" && *ribbonIconsOnly(c) {
+	if it.Icon != "" && s.st.Settings().RibbonIconsOnly {
 		return 42, 42
 	}
 	return min(132, max(theme.RibbonBigWidth, ribbonLabelWidth(c, it.Label)+padding)), padding
 }
 
-func ribbonSmallWidth(c *ui.Context, it ribbon.Item) (width, labelCap float32) {
+func (s *Shell) ribbonSmallWidth(c *ui.Context, it ribbon.Item) (width, labelCap float32) {
 	labelCap = 98
 	chrome := float32(16 + 5 + 7 + 6)
 	if it.Dropdown {
 		labelCap -= 13
 		chrome += 13
 	}
-	if it.Icon != "" && *ribbonIconsOnly(c) {
+	if it.Icon != "" && s.st.Settings().RibbonIconsOnly {
 		return chrome, 0
 	}
 	return chrome + min(labelCap, ribbonLabelWidth(c, it.Label)), labelCap
@@ -49,10 +44,10 @@ func ribbonSmallWidth(c *ui.Context, it ribbon.Item) (width, labelCap float32) {
 func (s *Shell) ribbonItemWidth(c *ui.Context, k kind.Kind, it ribbon.Item) float32 {
 	switch it.Kind {
 	case ribbon.Big:
-		w, _ := ribbonBigWidth(c, it)
+		w, _ := s.ribbonBigWidth(c, it)
 		return w
 	case ribbon.Small:
-		w, _ := ribbonSmallWidth(c, it)
+		w, _ := s.ribbonSmallWidth(c, it)
 		return w
 	case ribbon.Tiny:
 		if it.Dropdown || k == kind.DOC && it.Action == "exec:underline" && s.wordReady() {
@@ -113,15 +108,18 @@ func (s *Shell) drawRibbonOverflow(c *ui.Context, k kind.Kind, items []ribbon.It
 		label(c, fitLabel(c, name, width-8, 12), 12, p.Ink)
 	}, layout.Size(width, 72), layout.Center(), layout.Middle(), layout.Gap(8), layout.Shrink(0)).Radius(5)
 	hit := buttonHit(c, button, name, false, p.Hover)
-	open := ui.State(c, button.ID(), func() bool { return false })
-	wasOpen := *open
+	var open *ui.Signal[bool]
+	ui.Scope(c, button.ID(), func() { open = ui.UseSignal(c, false) })
+	wasOpen := open.Get(c)
+	isOpen := wasOpen
 	s.controlTip(c, button, hit, name, "", "")
 	if s.ribbonKeyControl(c, button, hit, true, false) {
-		*open = !*open
-		c.Invalidate()
+		isOpen = !isOpen
+		open.Set(isOpen)
+		widget.Changed(c)
 	}
 	button.A11yState(a11y.Expandable | a11y.HasPopup)
-	if !*open {
+	if !isOpen {
 		return
 	}
 	button.A11yState(a11y.Expanded)
@@ -130,14 +128,16 @@ func (s *Shell) drawRibbonOverflow(c *ui.Context, k kind.Kind, items []ribbon.It
 	panel := ui.Overlay(c, ui.OverlayOptions{Anchor: button.ID(), Place: ui.BottomEnd, Offset: 4}, func() {
 		ui.Column(c, func() {
 			row := 0
+			items := items
 			for len(items) > 0 {
 				if items[0].Kind == ribbon.Separator {
 					items = items[1:]
 					continue
 				}
 				end := max(1, s.ribbonFit(c, k, items, maxWidth))
+				rowItems := items[:end]
 				ui.Key(c, row, func() {
-					ui.Row(c, func() { s.drawRibbonItems(c, k, items[:end]) },
+					ui.Row(c, func() { s.drawRibbonItems(c, k, rowItems) },
 						layout.Gap(1), layout.Middle(), layout.Shrink(0))
 				})
 				items = items[end:]
@@ -147,13 +147,13 @@ func (s *Shell) drawRibbonOverflow(c *ui.Context, k kind.Kind, items []ribbon.It
 	}, layout.Pad(9)).Bg(p.Panel).Radius(8).Border(1, p.Line).Semantics(a11y.RoleDialog, name)
 	if !wasOpen && len(s.ribbonKeys.commands) > start {
 		c.SetFocus(s.ribbonKeys.commands[start])
-		c.Invalidate()
+		widget.Changed(c)
 	}
 	if c.Dismissed(panel.ID(), button.ID()) {
-		*open = false
+		open.Set(false)
 		if slices.Contains(s.ribbonKeys.commands[start:], c.Focused()) {
 			c.SetFocus(button.ID())
 		}
-		c.Invalidate()
+		widget.Changed(c)
 	}
 }

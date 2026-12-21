@@ -2,6 +2,7 @@ package widget
 
 import (
 	"image/color"
+	"weak"
 
 	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/ui/a11y"
@@ -34,37 +35,29 @@ type dialogState struct {
 	tab  int
 }
 
-const dialogStateID ui.ID = 0xbf52fbda5b7d9ddc
-const modalFrameID ui.ID = 0xc32c52c6a1d94b6f
-
 type modalFrame struct {
 	previous, current bool
 }
 
-// BeginModalFrame carries the visible masks from the previous build into input
-// handling. The dismissing pointer event belongs to that mask.
-func BeginModalFrame(c *ui.Context) {
-	state := ui.State[modalFrame](c, modalFrameID, nil)
-	state.previous, state.current = state.current, false
-}
-
 // ModalOpen reports whether a mask covers the underlying document.
 func ModalOpen(c *ui.Context) bool {
-	state := ui.State[modalFrame](c, modalFrameID, nil)
-	return state.previous || state.current
+	state := windowFor(c)
+	return state != nil && (state.modal.previous || state.modal.current)
 }
 
 // Modal wraps the Tango dialog so document canvases can gate raw pointer events.
-func Modal(c *ui.Context, open *bool, title string) *ui.ModalW {
+func Modal(c *ui.Context, open *bool, title string) (*ui.ModalW, func()) {
 	if *open {
-		ui.State[modalFrame](c, modalFrameID, nil).current = true
+		windowFor(c).modal.current = true
 	}
-	return ui.Modal(c, open, title)
+	// TODO(signals-field)
+	signal, writeBack := FieldSignal(c, "modal:"+title, open)
+	return ui.Modal(c, signal, title), writeBack
 }
 
 // ModalMask creates a full-screen overlay and traps focus in it.
 func ModalMask(c *ui.Context, body func(), opts ...layout.Option) *ui.Box {
-	ui.State[modalFrame](c, modalFrameID, nil).current = true
+	windowFor(c).modal.current = true
 	mask := ui.Overlay(c, ui.OverlayOptions{Place: ui.ScreenFill}, body, opts...).
 		Bg(color.NRGBA{R: 15, G: 20, B: 30, A: 82})
 	c.TrapFocus(mask.ID())
@@ -76,22 +69,23 @@ func Dialog(c *ui.Context, spec *DialogSpec, open *bool) {
 }
 
 func DialogWithTab(c *ui.Context, spec *DialogSpec, open *bool, initialTab int) {
-	states := ui.State(c, dialogStateID, func() map[*bool]*dialogState { return make(map[*bool]*dialogState) })
+	states := windowFor(c).dialogs
+	key := weak.Make(open)
 	if !*open {
-		delete(*states, open)
+		delete(states, key)
 		return
 	}
-	state := (*states)[open]
+	state := states[key]
 	if state == nil {
 		state = &dialogState{tab: initialTab}
-		(*states)[open] = state
+		states[key] = state
 	}
 	pop := popupState(c)
 	p := pop.palette
 	closeDialog := func() {
 		*open = false
-		delete(*states, open)
-		c.Invalidate()
+		delete(states, key)
+		Changed(c)
 	}
 	confirm := func() {
 		if spec.OnOK == nil || spec.OnOK() {
@@ -112,12 +106,12 @@ func DialogWithTab(c *ui.Context, spec *DialogSpec, open *bool, initialTab int) 
 					icons.Draw(list, "x", geom.R(r.X+5, r.Y+5, 16, 16), p.Ink2, pop.accent, color.NRGBA{}, false)
 				})
 				hit := x.Focusable(input.CursorPointer)
-				if hit.FocusVisible {
+				if hit.FocusVisible() {
 					x.Border(2, p.AccentH)
 				}
 				if hit.Clicked {
 					closeDialog()
-				} else if hit.Hovered {
+				} else if hit.Hovered() {
 					x.Bg(p.Hover)
 				}
 			}, layout.PadVH(12, 16), layout.Middle())
@@ -132,12 +126,12 @@ func DialogWithTab(c *ui.Context, spec *DialogSpec, open *bool, initialTab int) 
 							button.Bg(p.AccentSoft).A11yState(a11y.Selected)
 						}
 						hit := button.Focusable(input.CursorPointer)
-						if hit.FocusVisible {
+						if hit.FocusVisible() {
 							button.Border(2, p.AccentH)
 						}
 						if hit.Clicked {
 							state.tab = i
-							c.Invalidate()
+							Changed(c)
 						}
 					}
 				}, layout.Gap(4), layout.Margin(geom.Insets{Top: 12, Left: 16, Right: 16}))
@@ -172,7 +166,7 @@ func DialogWithTab(c *ui.Context, spec *DialogSpec, open *bool, initialTab int) 
 			Bg(p.Panel).Radius(12).Border(1, p.Line).Clip().
 			Shadow([]paint.Shadow{{Y: 24, Blur: 60, Spread: -20, Color: color.NRGBA{A: 115}}}).
 			Semantics(a11y.RoleDialog, spec.Title)
-		if panel.Focusable(input.CursorDefault).FocusVisible {
+		if panel.Focusable(input.CursorDefault).FocusVisible() {
 			panel.Border(2, p.AccentH)
 		}
 	}, dialogMaskLayout(spec.Centered)...)

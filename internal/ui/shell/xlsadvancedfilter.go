@@ -84,7 +84,10 @@ func (s *Shell) drawXLSAdvancedFilter(c *ui.Context, x *xlsDocument) {
 					s.xlsAdvancedField(c, i18n.T("sheet.advanced.startingCell"), &d.target, nil)
 				}
 			}
-			ui.Checkbox(c, i18n.T("sheet.dropdown.filterUnique"), &d.unique)
+			bindField(c, &d.unique, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+				// TODO(signals-field)
+				return ui.Checkbox(c, i18n.T("sheet.dropdown.filterUnique"), signal)
+			})
 			if s.xlsDialogButton(c, i18n.T("sheet.m6.preview"), false, x.calculating) {
 				op, err := d.operation()
 				if err == nil {

@@ -353,7 +353,7 @@ func (s *Shell) drawPPTStatus(c *ui.Context, v *pptDocument) {
 	b := ui.Row(c, func() { label(c, i18n.T("slides.notes"), 11.8, p.Ink3) }, layout.H(24), layout.Middle(), layout.PadVH(0, 4))
 	if buttonHit(c, b, i18n.T("slides.notes"), false, p.Hover).Clicked {
 		v.hideNotes = !v.hideNotes
-		c.Invalidate()
+		widget.Changed(c)
 	}
 	ink := p.Ink3
 	if v.fitWidth {
@@ -365,6 +365,6 @@ func (s *Shell) drawPPTStatus(c *ui.Context, v *pptDocument) {
 	}
 	if buttonHit(c, fit, i18n.T("slides.fitWidth"), false, p.Hover).Clicked {
 		v.fitWidth, v.stageScroll, v.stageScrollX = !v.fitWidth, 0, 0
-		c.Invalidate()
+		widget.Changed(c)
 	}
 }

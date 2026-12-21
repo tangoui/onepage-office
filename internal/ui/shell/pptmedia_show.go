@@ -223,7 +223,7 @@ func (s *Shell) drawPPTShowMedia(c *ui.Context, v *pptDocument, show *pptShowSta
 		hit := ui.Div(c, box, layout.Size(r.W, r.H))
 		if buttonHit(c, hit, i18n.T("slides.a11y.toggleMedia"), false, color.NRGBA{}).Clicked {
 			m.toggle(clip)
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}
 	if len(buttons) == 0 && m.clipError == "" {
@@ -252,7 +252,7 @@ func (s *Shell) drawPPTShowMedia(c *ui.Context, v *pptDocument, show *pptShowSta
 			button := ui.Row(c, func() { label(c, title, 13, showWhite) }, layout.H(34), layout.MaxW(280), layout.PadVH(0, 10), layout.Middle()).Radius(6).Bg(showButton)
 			if buttonHit(c, button, title, false, showDark).Clicked {
 				m.toggle(clip)
-				c.Invalidate()
+				widget.Changed(c)
 			}
 			if position != "" {
 				label(c, position, 12, showWhite)

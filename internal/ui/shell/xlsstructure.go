@@ -34,7 +34,10 @@ func (s *Shell) drawXLSStructure(c *ui.Context, x *xlsDocument) {
 	widget.Dialog(c, &widget.DialogSpec{Title: title, Width: 340, Centered: true,
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
-				ui.RadioGroup(c, &d.mode, ui.Opts(horizontal, vertical, i18n.T("sheet.structure.entireRow"), i18n.T("sheet.structure.entireColumn"))).Vertical()
+				bindField(c, &d.mode, func(signal *ui.Signal[string]) *ui.RadioGroupW {
+					// TODO(signals-field)
+					return ui.RadioGroup(c, signal, ui.Opts(horizontal, vertical, i18n.T("sheet.structure.entireRow"), i18n.T("sheet.structure.entireColumn"))).Vertical()
+				})
 			}, layout.Pad(16))
 		},
 		OnOK: func() bool {

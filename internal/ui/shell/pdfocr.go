@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"onepage-office/internal/ui/widget"
 	"os"
 	"path/filepath"
 
@@ -94,7 +95,7 @@ func (s *Shell) drawPDFOCRLanguages(c *ui.Context, t *pdfToolView) {
 			}
 			if buttonHit(c, card, model.name, t.busy, p.Hover).Clicked {
 				t.language = model.code
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}
 	}, layout.PadVH(12, 14), layout.Gap(8))

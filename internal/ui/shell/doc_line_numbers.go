@@ -38,17 +38,17 @@ func (s *Shell) wordLineNumberMenu(c *ui.Context) []widget.MenuItem {
 				})
 				s.wordChanged(v)
 			}
-			c.Invalidate()
+			widget.Changed(c)
 		}})
 	}
 	suppressed := e.CurrentParagraph().SuppressLineNumbers
 	items = append(items, widget.MenuItem{Separator: true}, widget.MenuItem{Label: i18n.T("doc.parity.linesSuppress"), Checked: suppressed, Run: func() {
 		e.FormatParagraphs(func(props *docx.ParaProps) { props.SuppressLineNumbers = !suppressed })
 		s.wordChanged(v)
-		c.Invalidate()
+		widget.Changed(c)
 	}})
 	return append(items, widget.MenuItem{Separator: true}, widget.MenuItem{Label: i18n.T("doc.dropdown.lineOptions"), Run: func() {
 		s.openWordPageExtras(v, "lines")
-		c.Invalidate()
+		widget.Changed(c)
 	}})
 }

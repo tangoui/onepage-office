@@ -46,7 +46,7 @@ func (s *Shell) drawDiagram(c *ui.Context, tab *workspace.Doc, v *diagramDocumen
 						s.controlTip(c, box, hit, name, "", "")
 						if hit.Clicked {
 							v.pick(tab, n.ID)
-							c.Invalidate()
+							widget.Changed(c)
 						}
 					})
 				}
@@ -76,7 +76,10 @@ func (s *Shell) drawDiagram(c *ui.Context, tab *workspace.Doc, v *diagramDocumen
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
 				label(c, i18n.T("addons.nodeText"), 13, p.Ink)
-				ui.Input(c, &v.draft).A11yLabel(i18n.T("addons.nodeText")).Layout(uilayout.Grow(1))
+				bindField(c, &v.draft, func(signal *ui.Signal[string]) *ui.InputW {
+					// TODO(signals-field)
+					return ui.Input(c, signal).A11yLabel(i18n.T("addons.nodeText")).Layout(uilayout.Grow(1))
+				})
 			}, uilayout.Pad(16), uilayout.Gap(8), uilayout.Stretch())
 		},
 		OnOK: func() bool {
@@ -118,7 +121,7 @@ func (s *Shell) diagramButton(c *ui.Context, name string, disabled bool, run fun
 		Bg(p.Panel2).Border(1, p.Line).Radius(5)
 	if buttonHit(c, box, name, disabled, p.Hover).Clicked {
 		run()
-		c.Invalidate()
+		widget.Changed(c)
 	}
 }
 
@@ -132,7 +135,7 @@ func (s *Shell) drawDiagramCanvas(c *ui.Context, tab *workspace.Doc, v *diagramD
 	box.Paint(func(l *paint.List, r geom.Rect) {
 		layout.PaintDiagram(l, v.layout(), r, scale, v.selected, v.connecting)
 	}).Shadow(paperShadow())
-	if box.Focusable(input.CursorDefault).FocusVisible {
+	if box.Focusable(input.CursorDefault).FocusVisible() {
 		box.Border(2, popupFocusColor(c))
 	}
 	r := box.Rect()
@@ -159,7 +162,7 @@ func (s *Shell) drawDiagramCanvas(c *ui.Context, tab *workspace.Doc, v *diagramD
 				} else if v.model.Type == diagram.Flow && !connecting {
 					v.drag = &diagramDrag{id: n.ID, start: pt, original: n.Position, position: n.Position}
 				}
-				c.Invalidate()
+				widget.Changed(c)
 				break
 			}
 		case input.Move:
@@ -170,7 +173,7 @@ func (s *Shell) drawDiagramCanvas(c *ui.Context, tab *workspace.Doc, v *diagramD
 					drag.position = next
 					v.model.Find(drag.id).Position = next
 					v.changed(tab)
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}
 		case input.Release:
@@ -183,7 +186,7 @@ func (s *Shell) drawDiagramCanvas(c *ui.Context, tab *workspace.Doc, v *diagramD
 	for _, event := range c.EventsFor(box.ID()) {
 		if key, ok := event.(input.KeyEvent); ok && key.Down && !key.Mods.Shortcut() {
 			v.key(tab, key)
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}
 }

@@ -304,8 +304,8 @@ func (s *Shell) wordParityMenu(c *ui.Context, bounds geom.Rect, item ribbon.Item
 	case "d:page-settings-menu":
 		v := s.activeDocument()
 		widget.OpenMenu(c, item.Label, []widget.MenuItem{
-			{Label: i18n.T("word.view.pageSetup"), Run: func() { s.openWordPageSettings(v, 0); c.Invalidate() }},
-			{Label: i18n.T("ribbon.toolbar.paragraph"), Run: func() { s.wordFormatCommand("d:para", ""); c.Invalidate() }},
+			{Label: i18n.T("word.view.pageSetup"), Run: func() { s.openWordPageSettings(v, 0); widget.Changed(c) }},
+			{Label: i18n.T("ribbon.toolbar.paragraph"), Run: func() { s.wordFormatCommand("d:para", ""); widget.Changed(c) }},
 		}, geom.Pt(bounds.X, bounds.Bottom()+3))
 		return true
 	case "d:efficiency":
@@ -326,7 +326,7 @@ func (s *Shell) wordParityMenu(c *ui.Context, bounds geom.Rect, item ribbon.Item
 			options = append(options, widget.MenuItem{Label: i18n.T(choice.key), Run: func() {
 				v.editor.SetDropCap(choice.mode)
 				s.wordChanged(v)
-				c.Invalidate()
+				widget.Changed(c)
 			}})
 		}
 		widget.OpenMenu(c, item.Label, options, geom.Pt(bounds.X, bounds.Bottom()+3))
@@ -344,7 +344,7 @@ func (s *Shell) wordParityMenu(c *ui.Context, bounds geom.Rect, item ribbon.Item
 			options = append(options, widget.MenuItem{Label: sequence, Run: func() {
 				v.editor.InsertFigureTable(sequence)
 				s.wordChanged(v)
-				c.Invalidate()
+				widget.Changed(c)
 			}})
 		}
 		widget.OpenMenu(c, item.Label, options, geom.Pt(bounds.X, bounds.Bottom()+3))
@@ -361,7 +361,7 @@ func (s *Shell) wordParagraphMenu(c *ui.Context, action string) []widget.MenuIte
 		menu = append(menu, widget.MenuItem{Label: label, Run: func() {
 			v.editor.FormatParagraphs(edit)
 			s.wordChanged(v)
-			c.Invalidate()
+			widget.Changed(c)
 		}})
 	}
 	switch action {
@@ -428,7 +428,10 @@ func (s *Shell) drawWordParityDialog(c *ui.Context, v *wordDocument) {
 						return
 					}
 					disabled := s.macros.disabled
-					if ui.Checkbox(c, i18n.T("doc.parity.disableMacros"), &disabled).Changed() {
+					if bindField(c, &disabled, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+						// TODO(signals-field)
+						return ui.Checkbox(c, i18n.T("doc.parity.disableMacros"), signal)
+					}).Changed() {
 						s.SetMacrosDisabled(disabled)
 					}
 					return

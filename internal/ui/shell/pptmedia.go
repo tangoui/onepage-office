@@ -173,10 +173,14 @@ func (s *Shell) exportPPTVideo(v *pptDocument) {
 		bundle, err := pptMediaBundle()
 		if err == nil {
 			err = exportPPTSnapshot(ctx, bundle, snapshot, path, dir, func(done int) {
-				w.app.Post(func() { widget.Toast(fmt.Sprintf(i18n.T("slides.media.exportingVideoSlidesComplete"), done)) })
+				w.app.Post(func() {
+					widget.Toast(fmt.Sprintf(i18n.T("slides.media.exportingVideoSlidesComplete"), done))
+					s.changed()
+				})
 			})
 		}
 		w.app.Post(func() {
+			defer s.changed()
 			cancel()
 			w.exportCancel = nil
 			switch {

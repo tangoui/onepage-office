@@ -137,7 +137,7 @@ func (s *Shell) drawXLSFormat(c *ui.Context, x *xlsDocument) {
 					}
 					if box.Focusable(input.CursorPointer).Clicked {
 						d.tab = i
-						c.Invalidate()
+						widget.Changed(c)
 					}
 				}
 			}, layout.Padding(geom.Insets{Left: 12})).PaintOver(func(l *paint.List, r geom.Rect) { l.Fill(geom.R(r.X, r.Bottom()-1, r.W, 1), geom.Rad(0), p.Line) })
@@ -148,21 +148,36 @@ func (s *Shell) drawXLSFormat(c *ui.Context, x *xlsDocument) {
 				case 1:
 					s.xlsField(c, i18n.T("sheet.format.horizontalAlignment"), &st.HAlign, xlsOptions([]string{i18n.T("ribbon.toolbar.general"), i18n.T("ribbon.toolbar.alignLeft"), i18n.T("ribbon.toolbar.center"), i18n.T("ribbon.toolbar.alignRight")}, []string{"general", "left", "center", "right"}))
 					s.xlsField(c, i18n.T("sheet.format.verticalAlignment"), &st.VAlign, xlsOptions([]string{i18n.T("sheet.format.top"), i18n.T("ribbon.toolbar.center"), i18n.T("sheet.format.bottom")}, []string{"top", "center", "bottom"}))
-					ui.Checkbox(c, i18n.T("ribbon.toolbar.wrapText"), &st.Wrap)
+					bindField(c, &st.Wrap, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+						// TODO(signals-field)
+						return ui.Checkbox(c, i18n.T("ribbon.toolbar.wrapText"), signal)
+					})
 				case 2:
 					s.xlsField(c, i18n.T("ribbon.toolbar.font"), &st.Font.Name, ui.Opts(xlsFontNames...))
 					s.xlsField(c, i18n.T("ribbon.toolbar.fontSize"), &d.size, ui.Opts("8", "9", "10", "11", "12", "14", "16", "18", "20", "24", "28", "36"))
 					ui.Row(c, func() {
-						ui.Checkbox(c, i18n.T("ribbon.toolbar.bold"), &st.Font.Bold)
-						ui.Checkbox(c, i18n.T("ribbon.toolbar.italic"), &st.Font.Italic)
-						ui.Checkbox(c, i18n.T("ribbon.toolbar.strikethrough"), &st.Font.Strike)
+						bindField(c, &st.Font.Bold, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+							// TODO(signals-field)
+							return ui.Checkbox(c, i18n.T("ribbon.toolbar.bold"), signal)
+						})
+						bindField(c, &st.Font.Italic, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+							// TODO(signals-field)
+							return ui.Checkbox(c, i18n.T("ribbon.toolbar.italic"), signal)
+						})
+						bindField(c, &st.Font.Strike, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+							// TODO(signals-field)
+							return ui.Checkbox(c, i18n.T("ribbon.toolbar.strikethrough"), signal)
+						})
 					}, layout.Gap(14))
 					s.xlsField(c, i18n.T("ribbon.toolbar.underline"), &st.Font.Underline, xlsOptions([]string{i18n.T("ribbon.toolbar.none"), i18n.T("sheet.format.singleUnderline"), i18n.T("sheet.format.doubleUnderline")}, []string{"", "single", "double"}))
 					s.xlsField(c, i18n.T("word.appearance.color"), &st.Font.Color, nil)
 				case 3:
 					for i, field := range []string{i18n.T("sheet.format.leftBorder"), i18n.T("sheet.format.rightBorder"), i18n.T("sheet.format.topBorder"), i18n.T("sheet.format.bottomBorder")} {
 						checked := st.Border[i].Style > 0
-						if ui.Checkbox(c, field, &checked).Changed() {
+						if bindField(c, &checked, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+							// TODO(signals-field)
+							return ui.Checkbox(c, field, signal)
+						}).Changed() {
 							st.Border[i] = sheet.BorderSide{}
 							if checked {
 								st.Border[i] = sheet.BorderSide{Style: 1, Color: "1F2328"}
@@ -173,8 +188,14 @@ func (s *Shell) drawXLSFormat(c *ui.Context, x *xlsDocument) {
 					s.xlsField(c, i18n.T("ribbon.toolbar.fillColor"), &st.Fill, nil)
 					ui.Div(c, layout.H(53)).Bg(xlsColor(st.Fill, p.Panel2)).Border(1, p.Line).Radius(5)
 				case 5:
-					ui.Checkbox(c, i18n.T("sheet.format.locked"), &st.Locked)
-					ui.Checkbox(c, i18n.T("sheet.format.hideFormulas"), &st.FormulaHidden)
+					bindField(c, &st.Locked, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+						// TODO(signals-field)
+						return ui.Checkbox(c, i18n.T("sheet.format.locked"), signal)
+					})
+					bindField(c, &st.FormulaHidden, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+						// TODO(signals-field)
+						return ui.Checkbox(c, i18n.T("sheet.format.hideFormulas"), signal)
+					})
 				}
 			}, layout.Pad(16), layout.MinH(210), layout.Gap(9))
 		},
@@ -235,7 +256,7 @@ func (s *Shell) drawXLSNumbers(c *ui.Context, x *xlsDocument) {
 					}
 					if buttonHit(c, box, xlsFormatNames()[i], false, p.Hover).Clicked {
 						st.NumFmt = xlsFormatCodes[i]
-						c.Invalidate()
+						widget.Changed(c)
 					}
 				}
 			}, layout.Pad(3)).Border(1, p.Line).Radius(5)
@@ -264,9 +285,15 @@ func (s *Shell) xlsField(c *ui.Context, title string, value *string, choices []u
 	ui.Row(c, func() {
 		label(c, title, 12.8, s.palette().Ink2).Layout(layout.W(85), layout.Shrink(0))
 		if len(choices) > 0 {
-			ui.Select(c, value, choices).A11yLabel(title).Layout(layout.Grow(1), layout.MinW(0))
+			bindField(c, value, func(signal *ui.Signal[string]) *ui.SelectW {
+				// TODO(signals-field)
+				return ui.Select(c, signal, choices).A11yLabel(title).Layout(layout.Grow(1), layout.MinW(0))
+			})
 		} else {
-			ui.Input(c, value).A11yLabel(title).Layout(layout.Grow(1), layout.MinW(0))
+			bindField(c, value, func(signal *ui.Signal[string]) *ui.InputW {
+				// TODO(signals-field)
+				return ui.Input(c, signal).A11yLabel(title).Layout(layout.Grow(1), layout.MinW(0))
+			})
 		}
 	}, layout.Gap(8), layout.Middle())
 }

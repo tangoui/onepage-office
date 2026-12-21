@@ -48,7 +48,10 @@ func (s *Shell) drawLanguageSetting(c *ui.Context) {
 		if locked {
 			s.drawPolicyLock(c)
 		}
-		if !ui.Select(c, &value, options).Width(180).A11yLabel(name).Disabled(locked).Changed() {
+		if !bindField(c, &value, func(signal *ui.Signal[string]) *ui.SelectW {
+			// TODO(signals-field)
+			return ui.Select(c, signal, options).Width(180).A11yLabel(name).Disabled(locked)
+		}).Changed() {
 			return
 		}
 		if value == "system" {
@@ -59,7 +62,7 @@ func (s *Shell) drawLanguageSetting(c *ui.Context) {
 		if err := s.st.SaveSettings(settings); err != nil {
 			widget.Toast(i18n.T("settings.saveError", "error", err))
 		}
-		c.Invalidate()
+		widget.Changed(c)
 	})
 }
 
@@ -128,7 +131,7 @@ func (s *Shell) drawSettings(c *ui.Context) {
 							s.aiSettings.reset()
 						}
 						s.settingsTab = i
-						c.Invalidate()
+						widget.Changed(c)
 					}
 				}
 			}, layout.W(149), layout.Shrink(0), layout.PadVH(10, 8)).Bg(p.Panel2)
@@ -208,12 +211,18 @@ func (s *Shell) drawSettingsSection(c *ui.Context) {
 func (s *Shell) drawScreenRecordingSettings(c *ui.Context) {
 	minutesLabel := i18n.T("capture.recordingLimit")
 	s.settingRow(c, minutesLabel, i18n.T("capture.restoreToStop"), func() {
-		ui.Input(c, &s.recordingMinutes).A11yLabel(minutesLabel).Layout(layout.W(95), layout.Shrink(0))
+		bindField(c, &s.recordingMinutes, func(signal *ui.Signal[string]) *ui.InputW {
+			// TODO(signals-field)
+			return ui.Input(c, signal).A11yLabel(minutesLabel).Layout(layout.W(95), layout.Shrink(0))
+		})
 	})
 	if runtime.GOOS == "linux" {
 		shortcutLabel := i18n.T("capture.stopShortcut")
 		s.settingRow(c, shortcutLabel, "", func() {
-			ui.Input(c, &s.recordingShortcut).A11yLabel(shortcutLabel).Layout(layout.W(145), layout.Shrink(0))
+			bindField(c, &s.recordingShortcut, func(signal *ui.Signal[string]) *ui.InputW {
+				// TODO(signals-field)
+				return ui.Input(c, signal).A11yLabel(shortcutLabel).Layout(layout.W(145), layout.Shrink(0))
+			})
 		})
 	}
 	saved := false
@@ -276,7 +285,7 @@ func (s *Shell) segment(c *ui.Context, current string, options [][2]string, run 
 			}
 			if buttonHit(c, box, option[1], false, bg).Clicked {
 				run(option[0])
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}
 	}, layout.Pad(3), layout.Shrink(0)).Bg(p.Panel).Border(1, p.Line).Radius(18)

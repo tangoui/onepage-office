@@ -18,14 +18,14 @@ func (s *Shell) wordCodeMenu(c *ui.Context, gallery bool) []widget.MenuItem {
 	}{{"doc.dropdown.barcode", false}, {"doc.dropdown.qrCode", true}} {
 		items = append(items, widget.MenuItem{Label: i18n.T(choice.key), Run: func() {
 			v.insert.barcodeOpen, v.insert.barcodeQR, v.insert.barcodeText = true, choice.qr, ""
-			c.Invalidate()
+			widget.Changed(c)
 		}})
 	}
 	if gallery {
 		items = append(items, widget.MenuItem{Label: i18n.T("doc.dropdown.chemicalEquation"), Run: func() {
 			s.wordInsertCommand("d:eq")
 			v.insert.equationInput = "2H_2 + O_2 → 2H_2O"
-			c.Invalidate()
+			widget.Changed(c)
 		}})
 	}
 	return items

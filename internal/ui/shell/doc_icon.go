@@ -42,7 +42,7 @@ func (s *Shell) drawWordIconGallery(c *ui.Context, v *wordDocument) {
 									if s.insertWordIcon(v, item.name) {
 										v.insert.iconGallery = false
 									}
-									c.Invalidate()
+									widget.Changed(c)
 								}
 							})
 						}

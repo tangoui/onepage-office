@@ -150,18 +150,30 @@ func (s *Shell) drawPDFHeaderFooterDialog(c *ui.Context, v *pdfDocument) {
 			ui.Column(c, func() {
 				if !d.headerNumber {
 					s.pdfFormRow(c, i18n.T("pdf.advanced.headerText"), func() {
-						ui.Input(c, &d.header.Header).A11yLabel(i18n.T("pdf.advanced.headerText")).Placeholder(i18n.T("pdf.advanced.forExample2026BudgetReport")).Layout(layout.Grow(1), layout.H(30))
+						bindField(c, &d.header.Header, func(signal *ui.Signal[string]) *ui.InputW {
+							// TODO(signals-field)
+							return ui.Input(c, signal).A11yLabel(i18n.T("pdf.advanced.headerText")).Placeholder(i18n.T("pdf.advanced.forExample2026BudgetReport")).Layout(layout.Grow(1), layout.H(30))
+						})
 					})
 					s.pdfFormRow(c, i18n.T("pdf.advanced.footerText"), func() {
-						ui.Input(c, &d.header.Footer).A11yLabel(i18n.T("pdf.advanced.footerText")).Placeholder(i18n.T("pdf.advanced.forExampleInternalUseOnly")).Layout(layout.Grow(1), layout.H(30))
+						bindField(c, &d.header.Footer, func(signal *ui.Signal[string]) *ui.InputW {
+							// TODO(signals-field)
+							return ui.Input(c, signal).A11yLabel(i18n.T("pdf.advanced.footerText")).Placeholder(i18n.T("pdf.advanced.forExampleInternalUseOnly")).Layout(layout.Grow(1), layout.H(30))
+						})
 					})
 					return
 				}
 				s.pdfFormRow(c, i18n.T("ribbon.toolbar.format"), func() {
-					ui.Select(c, &d.header.Number, pdfNumberFormats()).A11yLabel(i18n.T("ribbon.toolbar.format")).Layout(layout.Grow(1), layout.H(30))
+					bindField(c, &d.header.Number, func(signal *ui.Signal[string]) *ui.SelectW {
+						// TODO(signals-field)
+						return ui.Select(c, signal, pdfNumberFormats()).A11yLabel(i18n.T("ribbon.toolbar.format")).Layout(layout.Grow(1), layout.H(30))
+					})
 				})
 				s.pdfFormRow(c, i18n.T("pdf.advanced.startingPageNumber"), func() {
-					ui.Input(c, &d.headerStart).A11yLabel(i18n.T("pdf.advanced.startingPageNumber")).Layout(layout.Size(84, 30))
+					bindField(c, &d.headerStart, func(signal *ui.Signal[string]) *ui.InputW {
+						// TODO(signals-field)
+						return ui.Input(c, signal).A11yLabel(i18n.T("pdf.advanced.startingPageNumber")).Layout(layout.Size(84, 30))
+					})
 				})
 				s.pdfDialogNote(c, i18n.T("pdf.advanced.pageNumbersAppearOnTheRightSideOf"))
 			}, layout.Pad(16), layout.Gap(10))
@@ -190,12 +202,30 @@ func (s *Shell) drawPDFPrivacyDialog(c *ui.Context, v *pdfDocument) {
 			ui.Column(c, func() {
 				s.pdfDialogNote(c, i18n.T("pdf.advanced.removeHiddenInformationBeforeSharingThisFile"))
 				ui.Div(c, layout.H(8))
-				ui.Checkbox(c, i18n.T("pdf.advanced.documentPropertiesAuthorCreationToolModificationDate"), &d.privacy.Metadata)
-				ui.Checkbox(c, i18n.T("pdf.advanced.annotationsAndComments"), &d.privacy.Annotations)
-				ui.Checkbox(c, i18n.T("pdf.advanced.hiddenTextAndLayers"), &d.privacy.Hidden)
-				ui.Checkbox(c, i18n.T("pdf.advanced.attachments"), &d.privacy.Attachments)
-				ui.Checkbox(c, i18n.T("pdf.advanced.scriptsAndFormActions"), &d.privacy.Actions)
-				ui.Checkbox(c, i18n.T("pdf.advanced.linksToExternalWebPages"), &d.privacy.ExternalLinks)
+				bindField(c, &d.privacy.Metadata, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("pdf.advanced.documentPropertiesAuthorCreationToolModificationDate"), signal)
+				})
+				bindField(c, &d.privacy.Annotations, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("pdf.advanced.annotationsAndComments"), signal)
+				})
+				bindField(c, &d.privacy.Hidden, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("pdf.advanced.hiddenTextAndLayers"), signal)
+				})
+				bindField(c, &d.privacy.Attachments, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("pdf.advanced.attachments"), signal)
+				})
+				bindField(c, &d.privacy.Actions, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("pdf.advanced.scriptsAndFormActions"), signal)
+				})
+				bindField(c, &d.privacy.ExternalLinks, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("pdf.advanced.linksToExternalWebPages"), signal)
+				})
 			}, layout.Pad(16))
 		}, OnOK: func() bool {
 			return s.runPDFRewrite(v, i18n.T("pdf.advanced.hiddenInformationRemoved"), true, func(ctx context.Context, doc engine.Doc) ([]byte, error) {
@@ -290,7 +320,7 @@ func (s *Shell) drawPDFOriginalTextBar(c *ui.Context, v *pdfDocument) {
 			label(c, i18n.T("pdf.advanced.clickAnyParagraphToEditItTheFont"), 12, p.Panel)
 			if ui.Button(c, i18n.T("pdf.advanced.done")).Clicked() {
 				v.advanced.editing = false
-				c.Invalidate()
+				widget.Changed(c)
 			}
 		}, layout.PadVH(3, 8), layout.Gap(8), layout.Middle()).Bg(p.Ink).Radius(6)
 	}, layout.H(39), layout.Middle(), layout.Center()).Bg(p.Desk)
@@ -319,10 +349,21 @@ func (s *Shell) drawPDFOriginalTextDialog(c *ui.Context, v *pdfDocument) {
 	widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("ribbon.toolbar.editText"), Width: 460, Centered: true,
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
-				ui.TextArea(c, &d.edit.Text).A11yLabel(i18n.T("pdf.advanced.originalText")).Rows(4)
-				s.pdfFormRow(c, i18n.T("ribbon.toolbar.fontSize"), func() { ui.Input(c, &d.editSize).A11yLabel(i18n.T("ribbon.toolbar.fontSize")).Layout(layout.W(84)) })
+				bindField(c, &d.edit.Text, func(signal *ui.Signal[string]) *ui.TextAreaW {
+					// TODO(signals-field)
+					return ui.TextArea(c, signal).A11yLabel(i18n.T("pdf.advanced.originalText")).Rows(4)
+				})
+				s.pdfFormRow(c, i18n.T("ribbon.toolbar.fontSize"), func() {
+					bindField(c, &d.editSize, func(signal *ui.Signal[string]) *ui.InputW {
+						// TODO(signals-field)
+						return ui.Input(c, signal).A11yLabel(i18n.T("ribbon.toolbar.fontSize")).Layout(layout.W(84))
+					})
+				})
 				s.pdfFormRow(c, i18n.T("word.appearance.color"), func() {
-					ui.Input(c, &d.editColor).A11yLabel(i18n.T("word.appearance.color")).Placeholder("#000000").Layout(layout.W(120))
+					bindField(c, &d.editColor, func(signal *ui.Signal[string]) *ui.InputW {
+						// TODO(signals-field)
+						return ui.Input(c, signal).A11yLabel(i18n.T("word.appearance.color")).Placeholder("#000000").Layout(layout.W(120))
+					})
 				})
 			}, layout.Pad(16), layout.Gap(10))
 		}, OnOK: func() bool {

@@ -83,11 +83,17 @@ func (s *Shell) drawXLSChartDialog(c *ui.Context, x *xlsDocument) {
 			ui.Column(c, func() {
 				ui.Row(c, func() {
 					label(c, i18n.T("sheet.chart.chartType"), 13, s.palette().Ink2).Layout(layout.W(80))
-					ui.Select(c, &d.kind, ui.Opts(options...)).A11yLabel(i18n.T("sheet.chart.chartType")).Layout(layout.Grow(1))
+					bindField(c, &d.kind, func(signal *ui.Signal[string]) *ui.SelectW {
+						// TODO(signals-field)
+						return ui.Select(c, signal, ui.Opts(options...)).A11yLabel(i18n.T("sheet.chart.chartType")).Layout(layout.Grow(1))
+					})
 				}, layout.Gap(8), layout.Middle())
 				ui.Row(c, func() {
 					label(c, i18n.T("sheet.advanced.dataRange"), 13, s.palette().Ink2).Layout(layout.W(80))
-					ui.Input(c, &d.source).A11yLabel(i18n.T("sheet.advanced.dataRange")).Layout(layout.Grow(1))
+					bindField(c, &d.source, func(signal *ui.Signal[string]) *ui.InputW {
+						// TODO(signals-field)
+						return ui.Input(c, signal).A11yLabel(i18n.T("sheet.advanced.dataRange")).Layout(layout.Grow(1))
+					})
 				}, layout.Gap(8), layout.Middle())
 				if d.err != "" {
 					label(c, d.err, 12, s.palette().Err)
@@ -214,7 +220,7 @@ func (s *Shell) xlsChartPointer(c *ui.Context, x *xlsDocument, ws *sheet.Sheet, 
 		switch e.Kind {
 		case input.Move:
 			v.chartDrag.delta = geom.Pt(e.Pos.X-v.chartDrag.start.X, e.Pos.Y-v.chartDrag.start.Y)
-			c.Invalidate()
+			widget.Changed(c)
 			return true
 		case input.Release:
 			drag := v.chartDrag
@@ -231,7 +237,7 @@ func (s *Shell) xlsChartPointer(c *ui.Context, x *xlsDocument, ws *sheet.Sheet, 
 					}
 				}
 			}
-			c.Invalidate()
+			widget.Changed(c)
 			return true
 		}
 	}
@@ -247,7 +253,7 @@ func (s *Shell) xlsChartPointer(c *ui.Context, x *xlsDocument, ws *sheet.Sheet, 
 			} else {
 				v.chartDrag = xlsChartDrag{id: item.ID, start: e.Pos}
 			}
-			c.Invalidate()
+			widget.Changed(c)
 			return true
 		}
 	}

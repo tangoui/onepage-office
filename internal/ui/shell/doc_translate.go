@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/tangoui/tango"
 	"github.com/tangoui/tango/sys/clipboard"
@@ -52,14 +51,20 @@ func (s *Shell) drawWordTranslationSettings(c *ui.Context) {
 		p := s.palette()
 		title := i18n.T("m6d.translationURL")
 		label(c, title, 13, p.Ink2)
-		ui.Input(c, &cfg.url).A11yLabel(title)
+		bindField(c, &cfg.url, func(signal *ui.Signal[string]) *ui.InputW {
+			// TODO(signals-field)
+			return ui.Input(c, signal).A11yLabel(title)
+		})
 		title = i18n.T("m6d.translationAPIKey")
 		label(c, title, 13, p.Ink2)
-		ui.Input(c, &cfg.key).Password().A11yLabel(title)
+		bindField(c, &cfg.key, func(signal *ui.Signal[string]) *ui.InputW {
+			// TODO(signals-field)
+			return ui.Input(c, signal).Password().A11yLabel(title)
+		})
 		ui.Text(c, i18n.T("m6d.translationSettingsHint")).Size(12).Color(p.Ink3)
 		if ui.Button(c, i18n.T("shell.commands.save")).Clicked() {
 			s.saveWordTranslationSettings()
-			c.Invalidate()
+			widget.Changed(c)
 		}
 	}, layout.Gap(8))
 }
@@ -101,7 +106,7 @@ type wordTranslationState struct {
 	scope, target string
 	result        string
 	cancel        context.CancelFunc
-	done          <-chan translationResult
+	done          *ui.Signal[*translationResult]
 }
 
 func (s *Shell) registerWordTranslation(add func(command.Command)) {
@@ -122,20 +127,18 @@ func (s *Shell) drawWordTranslation(c *ui.Context, v *wordDocument) {
 		return
 	}
 	if d.done != nil {
-		select {
-		case result := <-d.done:
+		if result := d.done.Get(c); result != nil {
 			d.stop()
 			if result.err != nil {
 				widget.Toast(i18n.T("m6d.translationFailed"))
 			} else {
 				d.result = result.text
 			}
-		default:
-			c.WakeAt(c.Now().Add(75 * time.Millisecond))
 		}
 	}
 	address := s.st.Settings().TranslationURL
-	modal := widget.Modal(c, &d.open, i18n.T("m6d.translation")).Centered().Width(540).NoFooter().MaskClosable(false)
+	modalControl, writeOpen := widget.Modal(c, &d.open, i18n.T("m6d.translation"))
+	modal := modalControl.Centered().Width(540).NoFooter().MaskClosable(false)
 	modal.Body(func() {
 		ui.Column(c, func() {
 			if address == "" {
@@ -143,7 +146,7 @@ func (s *Shell) drawWordTranslation(c *ui.Context, v *wordDocument) {
 				if ui.Button(c, i18n.T("m6d.openTranslationSettings")).Clicked() {
 					d.open = false
 					s.openSettings(translationSettingsTab)
-					c.Invalidate()
+					widget.Changed(c)
 				}
 				return
 			}
@@ -170,7 +173,7 @@ func (s *Shell) drawWordTranslation(c *ui.Context, v *wordDocument) {
 				}
 				if ui.Button(c, i18n.T("m6d.translateAction")).Clicked() {
 					s.startWordTranslation(v, address)
-					c.Invalidate()
+					widget.Changed(c)
 				}
 				if d.result != "" && s.translation.app != nil && ui.Button(c, i18n.T("ribbon.toolbar.copy")).Clicked() {
 					if err := clipboard.WriteText(s.translation.app, d.result); err != nil {
@@ -180,6 +183,7 @@ func (s *Shell) drawWordTranslation(c *ui.Context, v *wordDocument) {
 			}, layout.Middle(), layout.Gap(8))
 		}, layout.Gap(11))
 	})
+	writeOpen()
 	if !d.open {
 		d.stop()
 	}
@@ -200,7 +204,7 @@ func (s *Shell) startWordTranslation(v *wordDocument, endpoint string) {
 	}
 	app, keyName, target := s.translation.app, s.translationSecretName(endpoint), d.target
 	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan translationResult, 1)
+	done := ui.NewSignal[*translationResult](nil)
 	d.cancel, d.done, d.result = cancel, done, ""
 	go func() {
 		client := translate.Client{Endpoint: endpoint}
@@ -208,7 +212,7 @@ func (s *Shell) startWordTranslation(v *wordDocument, endpoint string) {
 			client.APIKey, _ = securestore.GetString(app, keyName)
 		}
 		result, err := client.Translate(ctx, text, target)
-		done <- translationResult{text: result, err: err}
+		done.Set(&translationResult{text: result, err: err})
 	}()
 }
 

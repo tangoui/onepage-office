@@ -68,7 +68,10 @@ func (s *Shell) drawXLSValidation(c *ui.Context, x *xlsDocument) {
 				}
 			}
 			if r.Type != "none" {
-				ui.Checkbox(c, i18n.T("sheet.advancedvalidation.ignoreBlank"), &r.AllowBlank)
+				bindField(c, &r.AllowBlank, func(signal *ui.Signal[bool]) *ui.CheckboxW {
+					// TODO(signals-field)
+					return ui.Checkbox(c, i18n.T("sheet.advancedvalidation.ignoreBlank"), signal)
+				})
 			}
 		}, layout.Pad(16), layout.Gap(9))
 	}, x.applyXLSValidation)

@@ -72,7 +72,10 @@ func (s *Shell) drawPDFFind(c *ui.Context, v *pdfDocument, width float32) {
 		ui.Row(c, func() {
 			s.symbol(c, "find", 14, p.Ink3)
 			query := v.Query
-			field := ui.Input(c, &query).A11yLabel(i18n.T("pdf.find.findInDocument")).Placeholder(i18n.T("pdf.find.findInDocument")).Borderless().Width(min(150, width/3))
+			field := bindField(c, &query, func(signal *ui.Signal[string]) *ui.InputW {
+				// TODO(signals-field)
+				return ui.Input(c, signal).A11yLabel(i18n.T("pdf.find.findInDocument")).Placeholder(i18n.T("pdf.find.findInDocument")).Borderless().Width(min(150, width/3))
+			})
 			if v.findFocus {
 				field.Focus().SelectAll()
 				v.findFocus = false
@@ -87,7 +90,7 @@ func (s *Shell) drawPDFFind(c *ui.Context, v *pdfDocument, width float32) {
 						step = -1
 					}
 					v.StepHit(step)
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}
 			status := ""
@@ -105,7 +108,7 @@ func (s *Shell) drawPDFFind(c *ui.Context, v *pdfDocument, width float32) {
 					} else {
 						v.StepHit(2*i - 1)
 					}
-					c.Invalidate()
+					widget.Changed(c)
 				}
 			}
 		}, layout.Abs(layout.Unset, 10, 18, layout.Unset), layout.Gap(2), layout.Middle(), layout.PadSE(4, 4, 10)).Bg(p.Panel).Border(1, p.Line).Radius(8).Shadow(paperShadow())
