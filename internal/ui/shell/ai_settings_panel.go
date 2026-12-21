@@ -107,10 +107,11 @@ func (s *Shell) drawAIProviderPicker(c *ui.Context, v store.AISettings) {
 }
 
 func (s *Shell) drawAIProviderFields(c *ui.Context, draft *aiProviderDraft) {
-	d, p := &s.aiSettings, &draft.provider
+	d := &s.aiSettings
+	p := draft.providerSignal()
 	busy := d.active != nil
 	s.aiSettingField(c, "ai.name", func(title string) {
-		aiField(c, title, &p.Name, busy)
+		aiField(c, title, ui.Field(p, func(v *ai.Provider) *string { return &v.Name }), busy).Changed()
 	})
 	s.aiSettingField(c, "ai.kind", func(title string) {
 		options := []ui.Option{
@@ -118,25 +119,22 @@ func (s *Shell) drawAIProviderFields(c *ui.Context, draft *aiProviderDraft) {
 			{Value: "ollama", Label: i18n.T("ai.ollama")},
 			{Value: "lmstudio", Label: i18n.T("ai.lmstudio")},
 		}
-		bindField(c, &p.Kind, func(signal *ui.Signal[string]) *ui.SelectW {
-			// TODO(signals-field)
-			return ui.Select(c, signal, options).A11yLabel(title).Disabled(busy).Layout(layout.Grow(1), layout.MinW(0))
-		})
+		ui.Select(c, ui.Field(p, func(v *ai.Provider) *string { return &v.Kind }), options).A11yLabel(title).Disabled(busy).Layout(layout.Grow(1), layout.MinW(0)).Changed()
 	})
 	s.aiSettingField(c, "ai.endpoint", func(title string) {
 		placeholder := "https://"
-		switch p.Kind {
+		switch p.Peek().Kind {
 		case "ollama":
 			placeholder = "http://localhost:11434/v1"
 		case "lmstudio":
 			placeholder = "http://localhost:1234/v1"
 		}
-		previous, _ := ai.NormalizeEndpoint(p.Endpoint)
-		if aiField(c, title, &p.Endpoint, busy).Placeholder(placeholder).Changed() {
+		previous, _ := ai.NormalizeEndpoint(p.Peek().Endpoint)
+		if aiField(c, title, ui.Field(p, func(v *ai.Provider) *string { return &v.Endpoint }), busy).Placeholder(placeholder).Changed() {
 			d.models, d.status, d.detail, d.elapsed = nil, "", "", ""
-			current, _ := ai.NormalizeEndpoint(p.Endpoint)
+			current, _ := ai.NormalizeEndpoint(p.Peek().Endpoint)
 			if current != previous {
-				draft.key = ""
+				draft.keySignal().Set("")
 			}
 		}
 	})
@@ -145,15 +143,15 @@ func (s *Shell) drawAIProviderFields(c *ui.Context, draft *aiProviderDraft) {
 		if draft.original.ID != "" {
 			placeholder = "ai.keyKeep"
 		}
-		aiField(c, title, &draft.key, busy || draft.clearKeySignal().Peek()).Password().VisibilityToggle(false).Placeholder(i18n.T(placeholder))
+		aiField(c, title, draft.keySignal(), busy || draft.clearKeySignal().Peek()).Password().VisibilityToggle(false).Placeholder(i18n.T(placeholder)).Changed()
 		if draft.original.ID != "" {
 			if ui.Checkbox(c, i18n.T("ai.clearKey"), draft.clearKeySignal()).Disabled(busy).Changed() && draft.clearKeySignal().Peek() {
-				draft.key = ""
+				draft.keySignal().Set("")
 			}
 		}
 	})
 	s.aiSettingField(c, "ai.model", func(title string) {
-		aiField(c, title, &p.Model, busy)
+		aiField(c, title, ui.Field(p, func(v *ai.Provider) *string { return &v.Model }), busy).Changed()
 		aiButton(c, "ai.models", busy, func() { s.startAIProbe(aiFetchModels, "") })
 	})
 	if len(d.models) > 0 {
@@ -162,15 +160,12 @@ func (s *Shell) drawAIProviderFields(c *ui.Context, draft *aiProviderDraft) {
 			for _, model := range d.models {
 				options = append(options, ui.Option{Value: model, Label: model})
 			}
-			bindField(c, &p.Model, func(signal *ui.Signal[string]) *ui.SelectW {
-				// TODO(signals-field)
-				return ui.Select(c, signal, options).A11yLabel(title).Placeholder(title).Disabled(busy).
-					Layout(layout.Grow(1), layout.MinW(0))
-			})
+			ui.Select(c, ui.Field(p, func(v *ai.Provider) *string { return &v.Model }), options).A11yLabel(title).Placeholder(title).Disabled(busy).
+				Layout(layout.Grow(1), layout.MinW(0)).Changed()
 		})
 	}
-	s.aiSettingField(c, "ai.tokens", func(title string) { aiField(c, title, &draft.tokens, busy) })
-	if endpoint, err := ai.NormalizeEndpoint(p.Endpoint); err == nil {
+	s.aiSettingField(c, "ai.tokens", func(title string) { aiField(c, title, draft.tokensSignal(), busy).Changed() })
+	if endpoint, err := ai.NormalizeEndpoint(p.Peek().Endpoint); err == nil {
 		if !ai.IsLocal(endpoint) && strings.HasPrefix(endpoint, "http://") {
 			ui.Text(c, i18n.T("ai.insecure")).Size(12).Color(s.palette().Ink2)
 		}
@@ -240,11 +235,8 @@ func (s *Shell) aiSettingField(c *ui.Context, key string, control func(string)) 
 	}, layout.Gap(8), layout.Middle())
 }
 
-func aiField(c *ui.Context, title string, value *string, disabled bool) *ui.InputW {
-	return bindField(c, value, func(signal *ui.Signal[string]) *ui.InputW {
-		// TODO(signals-field)
-		return ui.Input(c, signal).A11yLabel(title).Size(ui.Small).Disabled(disabled).Layout(layout.Grow(1), layout.MinW(0))
-	})
+func aiField(c *ui.Context, title string, value *ui.Signal[string], disabled bool) *ui.InputW {
+	return ui.Input(c, value).A11yLabel(title).Size(ui.Small).Disabled(disabled).Layout(layout.Grow(1), layout.MinW(0))
 }
 
 func aiButton(c *ui.Context, key string, disabled bool, action func()) {

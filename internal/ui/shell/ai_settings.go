@@ -49,16 +49,32 @@ func (s *Shell) bindAISettings(app *tango.App, surface *tango.Surface) {
 	}
 }
 
+type aiProviderForm struct {
+	provider ai.Provider
+	tokens   string
+	key      string
+	clearKey bool
+}
+
 type aiProviderDraft struct {
-	provider      ai.Provider
-	original      ai.Provider
-	tokens        string
-	key           string
-	clearKeyState *ui.Signal[bool]
+	original ai.Provider
+	form     *ui.Signal[aiProviderForm]
+}
+
+func (d *aiProviderDraft) providerSignal() *ui.Signal[ai.Provider] {
+	return ui.Field(d.form, func(v *aiProviderForm) *ai.Provider { return &v.provider })
 }
 
 func (d *aiProviderDraft) clearKeySignal() *ui.Signal[bool] {
-	return formSignal(&d.clearKeyState)
+	return ui.Field(d.form, func(v *aiProviderForm) *bool { return &v.clearKey })
+}
+
+func (d *aiProviderDraft) keySignal() *ui.Signal[string] {
+	return ui.Field(d.form, func(v *aiProviderForm) *string { return &v.key })
+}
+
+func (d *aiProviderDraft) tokensSignal() *ui.Signal[string] {
+	return ui.Field(d.form, func(v *aiProviderForm) *string { return &v.tokens })
 }
 
 type aiSettingsState struct {
@@ -107,13 +123,14 @@ func (d *aiSettingsState) reset() {
 
 func (d *aiSettingsState) selectProvider(p ai.Provider) {
 	d.reset()
-	d.draft = &aiProviderDraft{provider: p, original: p, tokens: strconv.Itoa(p.ContextTokens)}
+	form := aiProviderForm{provider: p, tokens: strconv.Itoa(p.ContextTokens)}
 	if p.ContextTokens == 0 {
-		d.draft.tokens = strconv.Itoa(ai.DefaultContextTokens)
+		form.tokens = strconv.Itoa(ai.DefaultContextTokens)
 	}
 	if p.ID == "" {
-		d.draft.provider.Kind = "openai"
+		form.provider.Kind = "openai"
 	}
+	d.draft = &aiProviderDraft{original: p, form: ui.NewSignal(form)}
 }
 
 func aiProviderIndex(v *store.AISettings, id string) int {
@@ -188,7 +205,7 @@ func (a aiSettingsServices) writeCredential(id string, credential aiCredential) 
 func (s *Shell) saveAIProvider() {
 	d := &s.aiSettings
 	draft := d.draft
-	p := draft.provider
+	p := draft.providerSignal().Peek()
 	p.Name = strings.TrimSpace(p.Name)
 	p.Model = strings.TrimSpace(p.Model)
 	if p.Name == "" {
@@ -205,7 +222,7 @@ func (s *Shell) saveAIProvider() {
 		d.status = "ai.errorModel"
 		return
 	}
-	p.ContextTokens, err = strconv.Atoi(strings.TrimSpace(draft.tokens))
+	p.ContextTokens, err = strconv.Atoi(strings.TrimSpace(draft.tokensSignal().Peek()))
 	if err != nil || p.ContextTokens < 1 {
 		d.status = "ai.errorTokens"
 		return
@@ -214,7 +231,7 @@ func (s *Shell) saveAIProvider() {
 		p.ID = rand.Text()
 	}
 	endpointChanged := draft.original.ID != "" && draft.original.Endpoint != p.Endpoint
-	updateKey := draft.key != "" || draft.clearKeySignal().Peek() || endpointChanged
+	updateKey := draft.keySignal().Peek() != "" || draft.clearKeySignal().Peek() || endpointChanged
 	err = s.updateAIProvider(draft.original, func(v *store.AISettings, index int) {
 		if index < 0 {
 			v.Providers = append(v.Providers, p)
@@ -227,7 +244,7 @@ func (s *Shell) saveAIProvider() {
 		if endpointChanged {
 			v.TrustedIDs = slices.DeleteFunc(v.TrustedIDs, func(id string) bool { return id == p.ID })
 		}
-	}, p.ID, aiCredential{Endpoint: p.Endpoint, Key: strings.TrimSpace(draft.key)}, updateKey)
+	}, p.ID, aiCredential{Endpoint: p.Endpoint, Key: strings.TrimSpace(draft.keySignal().Peek())}, updateKey)
 	if err != nil {
 		d.status = aiSaveError(err)
 		return
@@ -332,7 +349,7 @@ func (s *Shell) startAIProbe(kind aiProbe, confirmed string) {
 		return
 	}
 	d.status, d.detail, d.elapsed = "", "", ""
-	p := d.draft.provider
+	p := d.draft.providerSignal().Peek()
 	endpoint, err := ai.NormalizeEndpoint(p.Endpoint)
 	if err != nil {
 		d.status = "ai.errorEndpoint"
@@ -349,7 +366,7 @@ func (s *Shell) startAIProbe(kind aiProbe, confirmed string) {
 		return
 	}
 	d.consent, d.pending = "", ""
-	key := strings.TrimSpace(d.draft.key)
+	key := strings.TrimSpace(d.draft.keySignal().Peek())
 	v := s.st.Settings().AI
 	useSavedKey := key == "" && !d.draft.clearKeySignal().Peek() && d.draft.original.ID != "" && d.draft.original.Endpoint == endpoint
 	if useSavedKey {
