@@ -14,6 +14,12 @@ func RegisterCommands(reg *command.Registry, s *Shell) {
 	s.commandLocale = i18n.Locale()
 	add := func(c command.Command) {
 		if _, exists := reg.Lookup(c.ID); !exists {
+			if run := c.Run; run != nil {
+				c.Run = func(arg string) {
+					run(arg)
+					s.changed()
+				}
+			}
 			reg.Register(c)
 		}
 	}

@@ -555,6 +555,7 @@ func TestPDFAnnotationSidebarKeepsStartToolsEnabled(t *testing.T) {
 	d := driverFor(s)
 	s.activePDF().SideTab = 2
 	s.loadPDFAnnots(s.activePDF())
+	s.changed()
 	d.Settle()
 	for _, name := range []string{"选择", "抓手", "高亮", "下划线"} {
 		n, ok := d.A11yFind(a11y.RoleButton, name)

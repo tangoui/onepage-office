@@ -119,7 +119,10 @@ func (s *Shell) openAIConversation(doc *workspace.Doc) *aiConversation {
 		chat = &aiConversation{}
 		s.aiChats[doc] = chat
 	}
-	chat.open = true
+	if !chat.open {
+		chat.open = true
+		s.changed()
+	}
 	return chat
 }
 
@@ -149,6 +152,7 @@ func (s *Shell) beginAI(operation ai.Operation, arg string) {
 	if operation == "" || chat.active != nil {
 		return
 	}
+	defer s.changed()
 	chat.discardDraft()
 	chat.draft = &aiDraft{format: format, operation: operation, instruction: arg}
 	if !aiNeedsInstruction(operation) || strings.TrimSpace(arg) != "" {

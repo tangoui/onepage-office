@@ -90,6 +90,7 @@ func (s *Shell) setWordView(v *wordDocument, mode wordViewMode) {
 		return
 	}
 	v.mode = mode
+	s.changed()
 	v.scrollY, v.scrollX = 0, 0
 	v.jump = false
 	if mode != wordWeb {

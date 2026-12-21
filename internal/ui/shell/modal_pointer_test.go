@@ -18,10 +18,12 @@ func TestSettingsMaskBlocksWordPointer(t *testing.T) {
 	defer d.Runner().Close()
 	v := s.activeDocument()
 	v.editor.Paste("A line of text with distinct caret positions.")
+	s.changed()
 	d.Settle()
 
 	at := geom.Pt(390, 305)
 	s.settingsOpen = true
+	s.changed()
 	d.Settle()
 	before := v.editor.Selection
 	d.Click(at)
@@ -46,6 +48,7 @@ func TestSettingsMaskBlocksPPTContextMenu(t *testing.T) {
 
 	at := geom.Pt(500, 400)
 	s.settingsOpen = true
+	s.changed()
 	d.Settle()
 	rightClick := func() {
 		d.Inject(input.Pointer{Kind: input.Press, Pos: at, Button: input.ButtonRight})

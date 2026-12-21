@@ -26,6 +26,7 @@ func TestDocumentMacroRequiresConsentAndHonorsPolicy(t *testing.T) {
 		t.Fatalf("error = %v", err)
 	}
 	state.open = false
+	s.changed()
 	driver.Settle()
 	click(t, driver, a11y.RoleButton, i18n.T("macro.enable"))
 	state.open = false
@@ -61,6 +62,7 @@ func TestMacroManagerControlsAreNamed(t *testing.T) {
 	driver := driverFor(s)
 	s.openMacroManager()
 	s.beginMacroEditor(-1)
+	s.changed()
 	driver.Settle()
 	for _, key := range []string{"macro.name", "macro.source"} {
 		if _, found := driver.A11yFind(a11y.RoleTextbox, i18n.T(key)); !found {
@@ -79,12 +81,14 @@ func TestDisabledMacroPermissionsAreTabScoped(t *testing.T) {
 	p := s.macroPermission(first)
 	p.Enable()
 	s.ws.New(kind.DOC)
+	s.changed()
 	driver.Settle()
 	if s.macroPermission(s.ws.Active()).Check() == nil {
 		t.Fatal("second tab was enabled")
 	}
 	id := first.ID
 	s.ws.ForceClose(id)
+	s.changed()
 	driver.Settle()
 	if slices.Contains(s.ws.Docs(), first) || s.macros.permissions[first] != nil {
 		t.Fatal("closed tab's permission retained")

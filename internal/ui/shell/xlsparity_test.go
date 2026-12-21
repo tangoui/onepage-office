@@ -28,6 +28,7 @@ func TestXLSHomeParityMenus(t *testing.T) {
 		t.Fatal("insert cells did not open")
 	}
 	x.structure.open = false
+	s.changed()
 	d.Settle()
 	click(t, d, a11y.RoleButton, "行和列")
 	click(t, d, a11y.RoleMenuItem, "行高…")
@@ -35,6 +36,7 @@ func TestXLSHomeParityMenus(t *testing.T) {
 		t.Fatal("row height did not open")
 	}
 	x.size.open = false
+	s.changed()
 	d.Settle()
 	click(t, d, a11y.RoleButton, "工作表")
 	click(t, d, a11y.RoleMenuItem, "插入工作表")

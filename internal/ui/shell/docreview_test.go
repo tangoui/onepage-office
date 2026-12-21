@@ -14,12 +14,14 @@ func TestAcceptRejectFromUI(t *testing.T) {
 	v := s.activeDocument()
 	v.editor.SetTrackChanges(true)
 	v.editor.Type("修订", v.blinkStart)
+	s.changed()
 	d.Settle()
 	click(t, d, a11y.RoleButton, "接受修订")
 	if len(v.editor.Document.Revisions()) != 0 || v.editor.Paragraph(v.editor.Selection.Focus).Text() != "修订" {
 		t.Fatal("accept button did not apply the revision")
 	}
 	v.editor.Type("删除", v.blinkStart)
+	s.changed()
 	d.Settle()
 	click(t, d, a11y.RoleButton, "拒绝修订")
 	if len(v.editor.Document.Revisions()) != 0 || v.editor.Paragraph(v.editor.Selection.Focus).Text() != "修订" {
@@ -34,6 +36,7 @@ func TestCommentsPanel(t *testing.T) {
 	v.editor.Paste("会员")
 	v.editor.SelectAll()
 	id := v.editor.AddComment("陈静", "建议保留会员编号")
+	s.changed()
 	d.Settle()
 	click(t, d, a11y.RoleButton, "建议保留会员编号")
 	if v.review.commentID != id || v.editor.SelectedText() != "会员" {

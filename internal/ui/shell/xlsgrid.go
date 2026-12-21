@@ -57,6 +57,7 @@ func (s *Shell) drawXLSGridBody(c *ui.Context, x *xlsDocument) {
 		p.Panel = xlsTint(p.Panel, p.XLS, .10)
 	}
 	zoom := x.doc.Zoom
+	view.grid = view.Layout(ws, view.grid.Viewport, zoom).WithFillHandle(view.Primary())
 	var activeCell ui.ID
 	box := ui.StackBox(c, func() {
 		if !c.A11yEnabled() {

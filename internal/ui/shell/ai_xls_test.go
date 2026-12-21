@@ -45,7 +45,10 @@ func xlsAIDriver(t *testing.T, disabled bool) (*ui.Driver, *Shell) {
 		}
 	}, ui.DriverOptions{Width: 1800, Height: 900, Accessibility: true})
 	s.BindRunner(d.Runner())
-	s.pdf.post = func(fn func()) { posted <- fn }
+	s.pdf.post = func(fn func()) {
+		posted <- fn
+		s.changed()
+	}
 	d.Settle()
 	doc := s.ws.Active()
 	t.Cleanup(func() {

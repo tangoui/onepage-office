@@ -77,7 +77,13 @@ func (s *Shell) drawPalette(c *ui.Context) {
 	var panel *ui.Box
 	mask := widget.ModalMask(c, func() {
 		panel = ui.Column(c, func() {
-			var changed, submitted bool
+			activate := func(item paletteItem) {
+				if item.stage == "" && item.run != nil {
+					s.paletteOpen = false
+					item.run()
+					widget.Changed(c)
+				}
+			}
 			ui.Row(c, func() {
 				entry := bindField(c, &s.paletteQuery, func(signal *ui.Signal[string]) *ui.InputW {
 					// TODO(signals-field)
@@ -89,24 +95,20 @@ func (s *Shell) drawPalette(c *ui.Context) {
 					entry.Focus()
 					s.paletteNew = false
 				}
-				changed, submitted = entry.Changed(), entry.Submitted()
+				if entry.Changed() {
+					s.paletteIndex = 0
+					s.paletteScroll = 0
+					s.paletteResetScroll = true
+				}
+				if entry.Submitted() {
+					items := s.paletteItems()
+					if len(items) != 0 {
+						activate(items[min(max(s.paletteIndex, 0), len(items)-1)])
+					}
+				}
 			}, layout.H(52), layout.Middle(), layout.PadVH(0, 8), layout.Shrink(0))
-			if changed {
-				s.paletteIndex = 0
-				s.paletteScroll = 0
-			}
 			items := s.paletteItems()
 			s.paletteIndex = min(max(0, s.paletteIndex), max(0, len(items)-1))
-			activate := func(i int) {
-				if item := items[i]; item.stage == "" && item.run != nil {
-					s.paletteOpen = false
-					item.run()
-					widget.Changed(c)
-				}
-			}
-			if submitted && len(items) != 0 {
-				activate(s.paletteIndex)
-			}
 			ui.Div(c, layout.H(1)).Bg(p.Line)
 			scroll := ui.Scroll(c, func() {
 				group := ""
@@ -148,7 +150,7 @@ func (s *Shell) drawPalette(c *ui.Context) {
 						box.Bg(p.AccentSoft).A11yState(a11y.Selected)
 					}
 					if hit := buttonHit(c, box, item.title, item.stage != "", p.AccentSoft); hit.Clicked && item.stage == "" {
-						activate(i)
+						activate(item)
 					}
 				}
 				if len(items) == 0 {
@@ -158,7 +160,8 @@ func (s *Shell) drawPalette(c *ui.Context) {
 						layout.H(55), layout.Center(), layout.Middle())
 				}
 			}, layout.MaxH(380), layout.Padding(geom.Insets{Bottom: 6}))
-			if changed {
+			if s.paletteResetScroll {
+				s.paletteResetScroll = false
 				scroll.ScrollTo(0, 0)
 			}
 			_, offset := scroll.Offset()

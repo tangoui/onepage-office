@@ -100,34 +100,35 @@ type Shell struct {
 	xlsSaveDoc          *xlsDocument
 	xlsExternal         xlsExternalServices
 
-	opener        func(kind.Kind) ([]string, error)
-	revealPath    func(string) error
-	openWindow    func(string)
-	queuedKeys    []input.KeyEvent
-	queuedZoom    []float32 // Ctrl+wheel deltas, zoomwheel.go
-	zoomWheel     float32
-	homeFilter    kind.Kind
-	homeQuery     string
-	homeStars     bool
-	settingsOpen  bool
-	settingsTab   int
-	proofing      officeProofing
-	xlsSettings   xlsPrintSettingsDialog
-	preferences   preferenceDialogs
-	aiHTTP        *http.Client
-	aiChats       map[*workspace.Doc]*aiConversation
-	aiSettings    aiSettingsState
-	aiServices    aiSettingsServices
-	translation   wordTranslationSettings
-	about         aboutState
-	paletteOpen   bool
-	paletteNew    bool
-	paletteQuery  string
-	paletteIndex  int
-	paletteScroll float64
-	missingPath   string
-	missingOpen   bool
-	legacy        legacyOpenState
+	opener             func(kind.Kind) ([]string, error)
+	revealPath         func(string) error
+	openWindow         func(string)
+	queuedKeys         []input.KeyEvent
+	queuedZoom         []float32 // Ctrl+wheel deltas, zoomwheel.go
+	zoomWheel          float32
+	homeFilter         kind.Kind
+	homeQuery          string
+	homeStars          bool
+	settingsOpen       bool
+	settingsTab        int
+	proofing           officeProofing
+	xlsSettings        xlsPrintSettingsDialog
+	preferences        preferenceDialogs
+	aiHTTP             *http.Client
+	aiChats            map[*workspace.Doc]*aiConversation
+	aiSettings         aiSettingsState
+	aiServices         aiSettingsServices
+	translation        wordTranslationSettings
+	about              aboutState
+	paletteOpen        bool
+	paletteNew         bool
+	paletteQuery       string
+	paletteIndex       int
+	paletteScroll      float64
+	paletteResetScroll bool
+	missingPath        string
+	missingOpen        bool
+	legacy             legacyOpenState
 
 	recordingMinutes, recordingShortcut string
 }
@@ -516,6 +517,7 @@ func (s *Shell) close(id string) {
 					return
 				}
 			}
+			defer s.changed()
 			if s.ws.Close(id) {
 				s.closeDoc, s.closeOpen = d, true
 			} else {

@@ -29,6 +29,7 @@ func TestPPTRibbonToolsAndViews(t *testing.T) {
 		t.Fatal("Tools did not open the presentation's macro manager")
 	}
 	s.macros.open = false
+	s.changed()
 	d.Settle()
 
 	click(t, d, a11y.RoleTab, i18n.T("ribbon.tab.view"))

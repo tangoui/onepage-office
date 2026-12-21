@@ -146,6 +146,7 @@ func (s *Shell) openPDFTools(mode string) {
 }
 
 func (s *Shell) addPDFToolFiles(paths []string) {
+	defer s.changed()
 	t := &s.pdf.tools
 	t.passwordPaths = append(t.passwordPaths[:0], paths...)
 	t.passwordOpen, t.passwordRetry, t.password = false, false, ""

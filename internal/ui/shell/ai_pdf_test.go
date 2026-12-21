@@ -50,7 +50,10 @@ func pdfAIDriver(t *testing.T, path string, disabled bool) (*ui.Driver, *Shell) 
 		}
 	}, ui.DriverOptions{Width: 1400, Height: 900, Accessibility: true})
 	s.BindRunner(d.Runner())
-	s.pdf.post = func(fn func()) { posted <- fn }
+	s.pdf.post = func(fn func()) {
+		posted <- fn
+		s.changed()
+	}
 	d.Settle()
 	return d, s
 }

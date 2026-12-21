@@ -59,6 +59,7 @@ func TestXLSRibbonPrintLayout(t *testing.T) {
 		t.Fatal("undo did not remove manual break")
 	}
 	x.printView.open = false
+	s.changed()
 	d.Settle()
 	click(t, d, a11y.RoleButton, "打印缩放")
 	click(t, d, a11y.RoleMenuItem, i18n.T(xlsFitPage))

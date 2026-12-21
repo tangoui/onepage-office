@@ -54,6 +54,7 @@ func TestWordMediaRibbon(t *testing.T) {
 				t.Fatal(err)
 			}
 			s.ws.Active().Payload = newWordDocumentFor(reopened)
+			s.changed()
 			d.Settle()
 			click(t, d, a11y.RoleButton, i18n.T("doc.parity.attachment"))
 			click(t, d, a11y.RoleMenuItem, i18n.T("doc.parity.addAttachment"))

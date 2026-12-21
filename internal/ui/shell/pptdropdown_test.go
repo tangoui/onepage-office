@@ -95,6 +95,7 @@ func TestPPTDropdownInventory(t *testing.T) {
 	}
 	recordContext := func(name string) {
 		t.Helper()
+		s.changed()
 		d.Settle()
 		for _, rt := range s.pptTabs(tab) {
 			if rt.Name == "ribbon.tab."+name {

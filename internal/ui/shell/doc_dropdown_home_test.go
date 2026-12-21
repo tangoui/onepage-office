@@ -48,6 +48,7 @@ func TestWordHomeParagraphAndSettingsMenus(t *testing.T) {
 		t.Fatal("tabs did not open paragraph settings")
 	}
 	v.format.paraOpen = false
+	s.changed()
 	d.Settle()
 	click(t, d, a11y.RoleButton, i18n.T("shell.commands.settings"))
 	click(t, d, a11y.RoleMenuItem, i18n.T("ribbon.toolbar.font"))

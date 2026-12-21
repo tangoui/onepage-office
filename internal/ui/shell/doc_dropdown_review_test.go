@@ -27,10 +27,12 @@ func TestWordReviewDropdowns(t *testing.T) {
 		t.Fatal("comparison menu did not open its dialog")
 	}
 	v.review.compare.open = false
+	s.changed()
 	d.Settle()
 	click(t, d, a11y.RoleButton, i18n.T("ribbon.toolbar.trackChanges"))
 	click(t, d, a11y.RoleMenuItem, i18n.T("doc.dropdown.changeAuthor"))
 	v.review.authorName = "Editor"
+	s.changed()
 	d.Settle()
 	click(t, d, a11y.RoleButton, i18n.T("sheet.advanced.ok"))
 	if v.editor.Document.RevisionAuthor() != "Editor" {
@@ -58,6 +60,7 @@ func TestWordCompareShowsSourceDocuments(t *testing.T) {
 	click(t, d, a11y.RoleButton, i18n.T("ribbon.toolbar.compare"))
 	click(t, d, a11y.RoleMenuItem, i18n.T("ribbon.toolbar.compare"))
 	s.activeDocument().review.compare.path = file
+	s.changed()
 	d.Settle()
 	click(t, d, a11y.RoleButton, i18n.T("ribbon.toolbar.compare"))
 	click(t, d, a11y.RoleButton, i18n.T("ribbon.toolbar.compare"))

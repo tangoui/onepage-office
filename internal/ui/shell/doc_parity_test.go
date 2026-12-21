@@ -58,6 +58,7 @@ func TestWordParityRibbonCommands(t *testing.T) {
 		t.Fatal("Replace did not open its own tab")
 	}
 	v.review.findOpen = false
+	s.changed()
 	d.Settle()
 
 	click(t, d, a11y.RoleTab, i18n.T("ribbon.tab.page"))
@@ -66,6 +67,7 @@ func TestWordParityRibbonCommands(t *testing.T) {
 		t.Fatal("Manuscript grid did not open")
 	}
 	v.chinese.open = false
+	s.changed()
 	d.Settle()
 
 	click(t, d, a11y.RoleTab, i18n.T("ribbon.tab.references"))
@@ -74,6 +76,7 @@ func TestWordParityRibbonCommands(t *testing.T) {
 		t.Fatal("Mail merge did not open")
 	}
 	v.merge.open = false
+	s.changed()
 	d.Settle()
 
 	click(t, d, a11y.RoleTab, i18n.T("ribbon.tab.review"))

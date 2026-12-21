@@ -25,6 +25,7 @@ func TestFormulaErrorsDisplay(t *testing.T) {
 	if err := x.setCellInput("Sheet1", sheet.Ref{}, "=A1"); err != nil {
 		t.Fatal(err)
 	}
+	s.changed()
 	driver.Settle()
 	if _, ok := driver.FindText("循环引用：A1"); !ok {
 		t.Fatal("missing cycle status")

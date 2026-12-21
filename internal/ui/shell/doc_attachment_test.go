@@ -44,6 +44,7 @@ func TestWordAttachmentRibbon(t *testing.T) {
 	}
 	v = newWordDocumentFor(disk)
 	s.ws.Active().Payload = v
+	s.changed()
 	d.Settle()
 	click(t, d, a11y.RoleButton, i18n.T("doc.parity.attachment"))
 	click(t, d, a11y.RoleMenuItem, i18n.T("doc.parity.addAttachment"))

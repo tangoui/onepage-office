@@ -48,7 +48,10 @@ func wordAIDriver(t *testing.T, disabled bool) (*ui.Driver, *Shell) {
 		}
 	}, ui.DriverOptions{Width: 1400, Height: 900, Accessibility: true})
 	s.BindRunner(d.Runner())
-	s.pdf.post = func(fn func()) { posted <- fn }
+	s.pdf.post = func(fn func()) {
+		posted <- fn
+		s.changed()
+	}
 	d.Settle()
 	view := s.activeDocument()
 	view.editor.Type("The source text.", time.Time{})
@@ -197,6 +200,7 @@ func TestAISidebarPolicyAndSelectionMenu(t *testing.T) {
 			d.Click(center(editor.Bounds))
 			d.Key(input.KeyA, input.ModCtrl)
 			view.editor.SelectAll()
+			s.changed()
 			d.Settle()
 			_, floating := d.A11yFind(a11y.RoleButton, i18n.T("ai.selectionMenu"))
 			if floating == disabled {
@@ -300,12 +304,15 @@ func TestAISidebarMarkdownTab(t *testing.T) {
 	}
 	saveAISidebarShot(t, d, "docx-ai-markdown.png")
 	second := s.ws.New(kind.DOC)
+	s.changed()
 	d.Settle()
 	s.activeDocument().editor.Type("Independent text.", time.Time{})
 	s.openAI()
+	s.changed()
 	d.Settle()
 	waitAISidebarText(t, d, "Independent text.")
 	s.ws.Activate(doc.ID)
+	s.changed()
 	d.Settle()
 	if s.aiChats[doc].markdownView == s.aiChats[second].markdownView ||
 		strings.TrimSpace(s.aiChats[doc].markdownView.output) != "The source text." {

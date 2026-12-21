@@ -96,9 +96,7 @@ func TestPPTThumbnailContextMenu(t *testing.T) {
 }
 
 func TestPPTSorterContextMenuDelete(t *testing.T) {
-	d, v := pptThumbnailDriver(t)
-	v.viewMode = 1
-	d.Settle()
+	d, v := pptThumbnailDriver(t, func(v *pptDocument) { v.viewMode = 1 })
 	n, ok := d.A11yFind(a11y.RoleButton, fmt.Sprintf(i18n.T("slides.show.slide2"), 2))
 	if !ok {
 		t.Fatal("slide 2 missing from sorter")
@@ -146,7 +144,7 @@ func TestPPTThumbnailKeyboardDelete(t *testing.T) {
 	})
 }
 
-func pptThumbnailDriver(t *testing.T) (*ui.Driver, *pptDocument) {
+func pptThumbnailDriver(t *testing.T, setup ...func(*pptDocument)) (*ui.Driver, *pptDocument) {
 	t.Helper()
 	s := newTestShell(t, kind.PPT)
 	p := pptx.New()
@@ -157,6 +155,9 @@ func pptThumbnailDriver(t *testing.T) (*ui.Driver, *pptDocument) {
 		slide.Notes = fmt.Sprint(i + 1)
 	}
 	v := newPPTDocument(p)
+	for _, init := range setup {
+		init(v)
+	}
 	s.ws.Active().Payload = v
 	return driverFor(s), v
 }

@@ -65,6 +65,7 @@ func TestXLSDropdownInventory(t *testing.T) {
 			case i18n.T("slides.parity.arrangeWindows"):
 				s.xlsArrangeAvailable = func() bool { return true }
 				s.xlsArrangeWindows = func(xlsWindowLayout) {}
+				s.changed()
 				d.Settle()
 			case i18n.T("sheet.parity.refreshAll"):
 				ws := resources.book.ActiveSheet()
@@ -74,18 +75,21 @@ func TestXLSDropdownInventory(t *testing.T) {
 				}); err != nil {
 					t.Fatal(err)
 				}
+				s.changed()
 				d.Settle()
 			}
 			if item.Label == i18n.T("sheet.unhide") {
 				if err := resources.mutate(sheet.AddSheet{Name: "Hidden"}, sheet.SetSheetVisible{Name: "Hidden"}); err != nil {
 					t.Fatal(err)
 				}
+				s.changed()
 				d.Settle()
 			}
 			if item.Label == i18n.T("sheet.parity.pasteName") {
 				if err := resources.mutate(sheet.EditDefinedName{After: &sheet.DefinedName{Name: "Sample", Ref: "Sheet1!$A$1"}}); err != nil {
 					t.Fatal(err)
 				}
+				s.changed()
 				d.Settle()
 			}
 			opener := item.Label

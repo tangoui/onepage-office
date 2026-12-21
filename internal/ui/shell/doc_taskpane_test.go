@@ -22,6 +22,7 @@ func TestWordTaskPaneAppliesStyle(t *testing.T) {
 	v.editor.Paste("Review this text")
 	v.editor.SelectAll()
 	comment := v.editor.AddComment("Editor", "Confirm the title")
+	s.changed()
 	d.Settle()
 	click(t, d, a11y.RoleButton, i18n.T("doc.parity.reviewPane"))
 	click(t, d, a11y.RoleButton, i18n.T("word.review.edit"))
@@ -29,6 +30,7 @@ func TestWordTaskPaneAppliesStyle(t *testing.T) {
 		t.Fatal("task pane did not open the comment editor")
 	}
 	v.review.commentOpen = false
+	s.changed()
 	d.Settle()
 	click(t, d, a11y.RoleButton, i18n.T("doc.parity.taskPane"))
 	if _, ok := d.A11yFind(a11y.RoleButton, i18n.T("doc.parity.reviewPane")); ok {
