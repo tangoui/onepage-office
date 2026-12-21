@@ -581,6 +581,7 @@ func (p *perfRun) typing(k kind.Kind) {
 			return
 		}
 		p.focusSlide = true
+		p.s.changed()
 		d.Frame()
 	default:
 		return
