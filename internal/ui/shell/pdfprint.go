@@ -175,7 +175,7 @@ func (s *Shell) drawPrintPreview(c *ui.Context, state *pdfPrintView, pages []int
 				ui.Input(c, state.copiesSignal()).A11yLabel(i18n.T("pdf.print.copies")).Placeholder(i18n.T("pdf.print.copies")).Width(70).Changed()
 				pdfDeskTitle(c, i18n.T("pdf.print.layout"), p)
 				items := ui.Opts(i18n.T("word.print.allPages"), i18n.T("word.watermark.currentPage"), i18n.T("word.print.custom"))
-				s.pdfPropertySelect(c, i18n.T("pdf.print.range"), &state.rangeMode, items, func() {})
+				s.pdfPropertySelect(c, i18n.T("pdf.print.range"), state.rangeMode, items, func(value string) { state.rangeMode = value })
 				if state.rangeMode == i18n.T("word.print.custom") {
 					ui.Input(c, state.customSignal()).A11yLabel(i18n.T("pdf.convert.pageRange")).Placeholder(i18n.T("pdf.print.forExample135")).Changed()
 				}
@@ -184,12 +184,12 @@ func (s *Shell) drawPrintPreview(c *ui.Context, state *pdfPrintView, pages []int
 				if state.landscape {
 					orientation = i18n.T("word.view.landscape")
 				}
-				s.pdfPropertySelect(c, i18n.T("word.view.orientation"), &orientation, ui.Opts(i18n.T("word.view.portrait"), i18n.T("word.view.landscape")), func() { state.landscape = orientation == i18n.T("word.view.landscape") })
+				s.pdfPropertySelect(c, i18n.T("word.view.orientation"), orientation, ui.Opts(i18n.T("word.view.portrait"), i18n.T("word.view.landscape")), func(value string) { state.landscape = value == i18n.T("word.view.landscape") })
 				colour := i18n.T("pdf.print.color")
 				if state.gray {
 					colour = i18n.T("pdf.print.blackAndWhite")
 				}
-				s.pdfPropertySelect(c, i18n.T("word.appearance.color"), &colour, ui.Opts(i18n.T("pdf.print.color"), i18n.T("pdf.print.blackAndWhite")), func() { state.gray = colour == i18n.T("pdf.print.blackAndWhite") })
+				s.pdfPropertySelect(c, i18n.T("word.appearance.color"), colour, ui.Opts(i18n.T("pdf.print.color"), i18n.T("pdf.print.blackAndWhite")), func(value string) { state.gray = value == i18n.T("pdf.print.blackAndWhite") })
 				ui.Row(c, func() {
 					if ui.Button(c, i18n.T("pdf.print.cancel")).Clicked() {
 						state.open = false

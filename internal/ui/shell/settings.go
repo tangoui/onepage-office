@@ -72,8 +72,8 @@ func (s *Shell) openSettings(tab int) {
 	s.aiSettings.reset()
 	s.resetWordTranslationSettings()
 	v := s.st.Settings()
-	s.recordingMinutes = strconv.Itoa(int(v.ScreenRecordingLimit() / time.Minute))
-	s.recordingShortcut = v.ScreenStopShortcut()
+	s.recordingMinutesSignal().Set(strconv.Itoa(int(v.ScreenRecordingLimit() / time.Minute)))
+	s.recordingShortcutSignal().Set(v.ScreenStopShortcut())
 }
 
 func (s *Shell) toggleTheme() {
@@ -211,18 +211,12 @@ func (s *Shell) drawSettingsSection(c *ui.Context) {
 func (s *Shell) drawScreenRecordingSettings(c *ui.Context) {
 	minutesLabel := i18n.T("capture.recordingLimit")
 	s.settingRow(c, minutesLabel, i18n.T("capture.restoreToStop"), func() {
-		bindField(c, &s.recordingMinutes, func(signal *ui.Signal[string]) *ui.InputW {
-			// TODO(signals-field)
-			return ui.Input(c, signal).A11yLabel(minutesLabel).Layout(layout.W(95), layout.Shrink(0))
-		})
+		ui.Input(c, s.recordingMinutesSignal()).A11yLabel(minutesLabel).Layout(layout.W(95), layout.Shrink(0)).Changed()
 	})
 	if runtime.GOOS == "linux" {
 		shortcutLabel := i18n.T("capture.stopShortcut")
 		s.settingRow(c, shortcutLabel, "", func() {
-			bindField(c, &s.recordingShortcut, func(signal *ui.Signal[string]) *ui.InputW {
-				// TODO(signals-field)
-				return ui.Input(c, signal).A11yLabel(shortcutLabel).Layout(layout.W(145), layout.Shrink(0))
-			})
+			ui.Input(c, s.recordingShortcutSignal()).A11yLabel(shortcutLabel).Layout(layout.W(145), layout.Shrink(0)).Changed()
 		})
 	}
 	saved := false
@@ -231,7 +225,7 @@ func (s *Shell) drawScreenRecordingSettings(c *ui.Context) {
 		saved = ui.Button(c, i18n.T("capture.saveSettings")).AutoInsertSpace(false).Primary().Clicked()
 	}, layout.PadVH(14, 0))
 	if saved {
-		minutes, err := strconv.Atoi(strings.TrimSpace(s.recordingMinutes))
+		minutes, err := strconv.Atoi(strings.TrimSpace(s.recordingMinutesSignal().Peek()))
 		if err != nil || minutes < 1 || minutes > store.MaxScreenRecordingMinutes {
 			widget.Toast(i18n.T("capture.invalidLimit", "max", store.MaxScreenRecordingMinutes))
 			return
@@ -239,13 +233,13 @@ func (s *Shell) drawScreenRecordingSettings(c *ui.Context) {
 		v := s.st.Settings()
 		v.ScreenRecordingMinutes = minutes
 		if runtime.GOOS == "linux" {
-			shortcut := strings.TrimSpace(s.recordingShortcut)
+			shortcut := strings.TrimSpace(s.recordingShortcutSignal().Peek())
 			if shortcut != "" && hotkey.Validate(shortcut) != nil {
 				widget.Toast(i18n.T("capture.invalidShortcut"))
 				return
 			}
 			v.ScreenRecordingShortcut = shortcut
-			s.recordingShortcut = v.ScreenStopShortcut()
+			s.recordingShortcutSignal().Set(v.ScreenStopShortcut())
 		}
 		if err := s.st.SaveSettings(v); err != nil {
 			widget.Toast(i18n.T("settings.saveError", "error", err))

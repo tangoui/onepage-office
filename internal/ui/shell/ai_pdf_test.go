@@ -180,7 +180,7 @@ func TestAIPDFDisabled(t *testing.T) {
 		}
 	}
 	for _, query := range []string{"ai:assistant", "ai:summarize", "ai:question", "ai:translate", "ai:markdown"} {
-		s.paletteQuery = query
+		s.paletteQuerySignal().Set(query)
 		if results := s.paletteItems(); len(results) != 0 {
 			t.Fatalf("palette shows %s while disabled: %v", query, results)
 		}

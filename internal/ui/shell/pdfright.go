@@ -80,11 +80,11 @@ func (s *Shell) drawPDFAnnotProperties(c *ui.Context, v *pdfDocument, a pdfAnnot
 					}, layout.Gap(6), layout.Middle())
 				}
 				opacity := a.Opacity * 100
-				s.pdfPropertySlider(c, i18n.T("pdf.right.opacity"), &opacity, 20, 100, 5, fmt.Sprintf("%.0f%%", opacity), func() { a.Opacity = opacity / 100; s.updatePDFAnnot(v, a) })
+				s.pdfPropertySlider(c, i18n.T("pdf.right.opacity"), opacity, 20, 100, 5, fmt.Sprintf("%.0f%%", opacity), func(value float64) { a.Opacity = value / 100; s.updatePDFAnnot(v, a) })
 				switch a.Type {
 				case "ink", "rect", "ellipse", "line", "arrow":
 					stroke := a.Width
-					s.pdfPropertySlider(c, i18n.T("pdf.right.thickness"), &stroke, 1, 10, 1, fmt.Sprintf(i18n.T("pdf.right.pt"), stroke), func() { a.Width = stroke; s.updatePDFAnnot(v, a) })
+					s.pdfPropertySlider(c, i18n.T("pdf.right.thickness"), stroke, 1, 10, 1, fmt.Sprintf(i18n.T("pdf.right.pt"), stroke), func(value float64) { a.Width = value; s.updatePDFAnnot(v, a) })
 				}
 				if a.Type == "rect" || a.Type == "ellipse" {
 					value := "0"
@@ -93,14 +93,14 @@ func (s *Shell) drawPDFAnnotProperties(c *ui.Context, v *pdfDocument, a pdfAnnot
 							value = strconv.Itoa(i)
 						}
 					}
-					s.pdfPropertySelect(c, i18n.T("ribbon.toolbar.fill"), &value, []ui.Option{{Value: "0", Label: i18n.T("pdf.right.noFill")}, {Value: "1", Label: i18n.T("word.appearance.lightYellow")}, {Value: "2", Label: i18n.T("word.appearance.lightBlue")}, {Value: "3", Label: i18n.T("word.watermark.lightRed")}}, func() { i, _ := strconv.Atoi(value); a.Fill = pdfFillColors[i]; s.updatePDFAnnot(v, a) })
+					s.pdfPropertySelect(c, i18n.T("ribbon.toolbar.fill"), value, []ui.Option{{Value: "0", Label: i18n.T("pdf.right.noFill")}, {Value: "1", Label: i18n.T("word.appearance.lightYellow")}, {Value: "2", Label: i18n.T("word.appearance.lightBlue")}, {Value: "3", Label: i18n.T("word.watermark.lightRed")}}, func(value string) { i, _ := strconv.Atoi(value); a.Fill = pdfFillColors[i]; s.updatePDFAnnot(v, a) })
 				}
 				if a.Type == "text" {
 					value := fmt.Sprintf("%.0f", a.FontSize)
 					if a.FontSize == 0 {
 						value = "10"
 					}
-					s.pdfPropertySelect(c, i18n.T("ribbon.toolbar.fontSize"), &value, []ui.Option{{Value: "10", Label: i18n.T("pdf.right.small")}, {Value: "12", Label: i18n.T("pdf.right.medium")}, {Value: "17", Label: i18n.T("pdf.right.large")}, {Value: "24", Label: i18n.T("pdf.right.extraLarge")}}, func() { a.FontSize, _ = strconv.ParseFloat(value, 64); s.updatePDFAnnot(v, a) })
+					s.pdfPropertySelect(c, i18n.T("ribbon.toolbar.fontSize"), value, []ui.Option{{Value: "10", Label: i18n.T("pdf.right.small")}, {Value: "12", Label: i18n.T("pdf.right.medium")}, {Value: "17", Label: i18n.T("pdf.right.large")}, {Value: "24", Label: i18n.T("pdf.right.extraLarge")}}, func(value string) { a.FontSize, _ = strconv.ParseFloat(value, 64); s.updatePDFAnnot(v, a) })
 				}
 				if a.Type == "link" && ui.Button(c, i18n.T("pdf.annot.editLink")).Clicked() {
 					s.editPDFAnnot(v, a, "link")
@@ -167,28 +167,39 @@ func (s *Shell) drawPDFAnnotProperties(c *ui.Context, v *pdfDocument, a pdfAnnot
 	})
 }
 
-func (s *Shell) pdfPropertySlider(c *ui.Context, title string, value *float64, low, high, step float64, readout string, apply func()) {
+// pdfPropertySignal keeps a control draft tied to its property row. The model
+// supplies the current value again after selection changes, undo or a failed edit.
+func pdfPropertySignal[T comparable](c *ui.Context, title string, value T) *ui.Signal[T] {
+	var signal *ui.Signal[T]
+	ui.Scope(c, "pdf-property:"+title, func() {
+		signal = ui.UseSignal(c, value)
+	})
+	if signal.Peek() != value {
+		signal.Set(value)
+	}
+	return signal
+}
+
+func (s *Shell) pdfPropertySlider(c *ui.Context, title string, value float64, low, high, step float64, readout string, apply func(float64)) {
 	p := s.palette()
 	ui.Row(c, func() {
 		label(c, title, 12, p.Ink2).Layout(layout.W(54))
-		if bindField(c, value, func(signal *ui.Signal[float64]) *ui.SliderW {
-			// TODO(signals-field)
-			return ui.Slider(c, signal, low, high).Step(step).A11yLabel(title).Layout(layout.Grow(1), layout.MinW(20))
-		}).Changed() {
-			apply()
+		signal := pdfPropertySignal(c, title, value)
+		if ui.Slider(c, signal, low, high).Step(step).A11yLabel(title).Layout(layout.Grow(1), layout.MinW(20)).Changed() {
+			apply(signal.Peek())
+			widget.Changed(c)
 		}
 		label(c, readout, 11, p.Ink3).NoWrap().Layout(layout.W(37), layout.Margin(geom.Insets{Left: 4}))
 	}, layout.Gap(5), layout.Middle())
 }
 
-func (s *Shell) pdfPropertySelect(c *ui.Context, title string, value *string, options []ui.Option, apply func()) {
+func (s *Shell) pdfPropertySelect(c *ui.Context, title string, value string, options []ui.Option, apply func(string)) {
 	ui.Row(c, func() {
 		label(c, title, 12, s.palette().Ink2).Layout(layout.W(64))
-		if bindField(c, value, func(signal *ui.Signal[string]) *ui.SelectW {
-			// TODO(signals-field)
-			return ui.Select(c, signal, options).A11yLabel(title).Layout(layout.W(110))
-		}).Changed() {
-			apply()
+		signal := pdfPropertySignal(c, title, value)
+		if ui.Select(c, signal, options).A11yLabel(title).Layout(layout.W(110)).Changed() {
+			apply(signal.Peek())
+			widget.Changed(c)
 		}
 	}, layout.Middle())
 }
@@ -221,7 +232,7 @@ func (s *Shell) drawPDFToolOptions(c *ui.Context, v *pdfDocument) {
 				if v.toolWidth == 0 {
 					v.toolWidth = 2
 				}
-				s.pdfPropertySlider(c, i18n.T("pdf.right.thickness"), &v.toolWidth, 1, 10, 1, fmt.Sprintf(i18n.T("pdf.right.pt"), v.toolWidth), func() {})
+				s.pdfPropertySlider(c, i18n.T("pdf.right.thickness"), v.toolWidth, 1, 10, 1, fmt.Sprintf(i18n.T("pdf.right.pt"), v.toolWidth), func(value float64) { v.toolWidth = value })
 			}
 		}
 		ui.Column(c, func() { label(c, hint, 12, p.Ink3) }, layout.Pad(8)).Bg(p.Panel2).Radius(6)

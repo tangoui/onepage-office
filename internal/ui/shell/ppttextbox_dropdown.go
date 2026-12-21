@@ -12,8 +12,12 @@ import (
 )
 
 type pptTextBoxDialog struct {
-	open   bool
-	preset store.PPTTextBoxPreset
+	open        bool
+	presetState *ui.Signal[store.PPTTextBoxPreset]
+}
+
+func (d *pptTextBoxDialog) presetSignal() *ui.Signal[store.PPTTextBoxPreset] {
+	return formSignal(&d.presetState)
 }
 
 func (s *Shell) pptCustomTextBoxMenu(c *ui.Context, v *pptDocument) []widget.MenuItem {
@@ -50,23 +54,20 @@ func (s *Shell) drawPPTTextBoxPreset(c *ui.Context, v *pptDocument) {
 		Title: i18n.T("slides.dropdown.textbox.add"), Width: 440,
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
-				wordTextField(c, i18n.T("slides.dropdown.textbox.name"), &d.preset.Name)
-				bindField(c, &d.preset.Text, func(signal *ui.Signal[string]) *ui.TextAreaW {
-					// TODO(signals-field)
-					return ui.TextArea(c, signal).Rows(3).A11yLabel(i18n.T("ribbon.toolbar.text"))
+				title := i18n.T("slides.dropdown.textbox.name")
+				wordField(c, title, func() {
+					ui.Input(c, ui.Field(d.presetSignal(), func(v *store.PPTTextBoxPreset) *string { return &v.Name })).A11yLabel(title).Layout(layout.Stretch()).Changed()
 				})
-				bindField(c, &d.preset.Vertical, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("word.insert.verticalTextBox"), signal)
-				})
+				ui.TextArea(c, ui.Field(d.presetSignal(), func(v *store.PPTTextBoxPreset) *string { return &v.Text })).Rows(3).A11yLabel(i18n.T("ribbon.toolbar.text")).Changed()
+				ui.Checkbox(c, i18n.T("word.insert.verticalTextBox"), ui.Field(d.presetSignal(), func(v *store.PPTTextBoxPreset) *bool { return &v.Vertical })).Changed()
 			}, layout.Pad(16), layout.Gap(7))
 		},
 		OnOK: func() bool {
-			d.preset.Name = strings.TrimSpace(d.preset.Name)
-			if d.preset.Name == "" {
+			ui.Field(d.presetSignal(), func(v *store.PPTTextBoxPreset) *string { return &v.Name }).Set(strings.TrimSpace(d.presetSignal().Peek().Name))
+			if d.presetSignal().Peek().Name == "" {
 				return false
 			}
-			if err := s.st.SavePPTTextBoxPreset(d.preset); err != nil {
+			if err := s.st.SavePPTTextBoxPreset(d.presetSignal().Peek()); err != nil {
 				widget.Toast(err.Error())
 				return false
 			}

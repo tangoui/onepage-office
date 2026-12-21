@@ -35,11 +35,8 @@ func (s *Shell) drawHome(c *ui.Context) {
 			ui.Column(c, func() {
 				ui.Row(c, func() {
 					s.symbol(c, "find", 16, p.Ink3)
-					bindField(c, &s.homeQuery, func(signal *ui.Signal[string]) *ui.InputW {
-						// TODO(signals-field)
-						return ui.Input(c, signal).Placeholder(i18n.T("home.searchRecentFiles")).Borderless().Bg(p.Panel).
-							Layout(layout.H(38), layout.Grow(1), layout.MinW(0))
-					}).Changed()
+					ui.Input(c, s.homeQuerySignal()).Placeholder(i18n.T("home.searchRecentFiles")).Borderless().Bg(p.Panel).
+						Layout(layout.H(38), layout.Grow(1), layout.MinW(0)).Changed()
 				}, layout.Size(min(560, width), 40), layout.Middle(), layout.Gap(8), layout.PadVH(0, 12)).
 					Bg(p.Panel).Border(1, p.Line).Radius(10)
 				s.homeNew(c, width)
@@ -216,7 +213,7 @@ func (s *Shell) homeCard(c *ui.Context, k kind.Kind, title string, template bool
 }
 
 func (s *Shell) homeRecents() []store.Recent {
-	query := strings.ToLower(strings.TrimSpace(s.homeQuery))
+	query := strings.ToLower(strings.TrimSpace(s.homeQuerySignal().Peek()))
 	var matches []store.Recent
 	for _, recent := range s.st.Recents(s.homeFilter) {
 		if (!s.homeStars || recent.Starred) && strings.Contains(strings.ToLower(filepath.Base(recent.Path)), query) {

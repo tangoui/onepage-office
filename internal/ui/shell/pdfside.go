@@ -441,20 +441,14 @@ func (s *Shell) drawPDFAnnots(c *ui.Context, v *pdfDocument, width float32) {
 		}
 	}
 	ui.Row(c, func() {
-		bindField(c, &v.filterType, func(signal *ui.Signal[string]) *ui.SelectW {
-			// TODO(signals-field)
-			return ui.Select(c, signal, types).A11yLabel(i18n.T("pdf.side.commentType")).Placeholder(i18n.T("pdf.side.allTypes")).Layout(layout.Grow(1), layout.MinW(0))
-		})
-		bindField(c, &v.filterAuthor, func(signal *ui.Signal[string]) *ui.SelectW {
-			// TODO(signals-field)
-			return ui.Select(c, signal, authors).A11yLabel(i18n.T("pdf.side.commentAuthor")).Placeholder(i18n.T("pdf.side.allAuthors")).Layout(layout.Grow(1), layout.MinW(0))
-		})
+		ui.Select(c, v.filterTypeSignal(), types).A11yLabel(i18n.T("pdf.side.commentType")).Placeholder(i18n.T("pdf.side.allTypes")).Layout(layout.Grow(1), layout.MinW(0)).Changed()
+		ui.Select(c, v.filterAuthorSignal(), authors).A11yLabel(i18n.T("pdf.side.commentAuthor")).Placeholder(i18n.T("pdf.side.allAuthors")).Layout(layout.Grow(1), layout.MinW(0)).Changed()
 	}, layout.Gap(6), layout.PadVH(8, 10))
 	ui.Div(c, layout.H(1)).Bg(p.Line)
 	ui.Scroll(c, func() {
 		shown := 0
 		for _, a := range v.annotations {
-			if v.filterType != "" && a.Type != v.filterType || v.filterAuthor != "" && a.Author != v.filterAuthor {
+			if v.filterTypeSignal().Peek() != "" && a.Type != v.filterTypeSignal().Peek() || v.filterAuthorSignal().Peek() != "" && a.Author != v.filterAuthorSignal().Peek() {
 				continue
 			}
 			shown++

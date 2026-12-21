@@ -361,14 +361,14 @@ func (s *Shell) editPDFAnnot(v *pdfDocument, a pdfAnnotation, mode string) {
 	}
 	v.annotDraft = &a
 	v.annotOpen = true
-	v.annotLinkType = "url"
-	v.annotEditor = a.URI
+	v.annotLinkTypeSignal().Set("url")
+	v.annotEditorSignal().Set(a.URI)
 	if a.Destination > 0 {
-		v.annotLinkType = "page"
-		v.annotEditor = strconv.Itoa(a.Destination)
+		v.annotLinkTypeSignal().Set("page")
+		v.annotEditorSignal().Set(strconv.Itoa(a.Destination))
 	}
-	if v.annotEditor == "" {
-		v.annotEditor = "https://"
+	if v.annotEditorSignal().Peek() == "" {
+		v.annotEditorSignal().Set("https://")
 	}
 }
 
@@ -434,20 +434,14 @@ func (s *Shell) drawPDFAnnotDialog(c *ui.Context, v *pdfDocument) {
 	}
 	widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("ribbon.toolbar.addLink"), Width: 420, Body: func(c *ui.Context, _ int) {
 		ui.Column(c, func() {
-			bindField(c, &v.annotLinkType, func(signal *ui.Signal[string]) *ui.SelectW {
-				// TODO(signals-field)
-				return ui.Select(c, signal, []ui.Option{{Label: i18n.T("pdf.annot.webAddress"), Value: "url"}, {Label: i18n.T("pdf.annot.pageInThisFile"), Value: "page"}}).A11yLabel(i18n.T("pdf.annot.linkTo"))
-			})
-			bindField(c, &v.annotEditor, func(signal *ui.Signal[string]) *ui.InputW {
-				// TODO(signals-field)
-				return ui.Input(c, signal).A11yLabel(i18n.T("word.insert.address")).Placeholder(i18n.T("word.insert.address"))
-			})
+			ui.Select(c, v.annotLinkTypeSignal(), []ui.Option{{Label: i18n.T("pdf.annot.webAddress"), Value: "url"}, {Label: i18n.T("pdf.annot.pageInThisFile"), Value: "page"}}).A11yLabel(i18n.T("pdf.annot.linkTo")).Changed()
+			ui.Input(c, v.annotEditorSignal()).A11yLabel(i18n.T("word.insert.address")).Placeholder(i18n.T("word.insert.address")).Changed()
 		}, layout.Pad(16), layout.Gap(8))
 	}, OnOK: func() bool {
 		a := *v.annotDraft
-		value := strings.TrimSpace(v.annotEditor)
+		value := strings.TrimSpace(v.annotEditorSignal().Peek())
 		a.Destination, a.URI = 0, ""
-		if v.annotLinkType == "page" {
+		if v.annotLinkTypeSignal().Peek() == "page" {
 			page, err := strconv.Atoi(value)
 			if err != nil || page < 1 || page > len(v.Sizes) {
 				widget.Toast(i18n.T("pdf.annot.invalidPageRange"))

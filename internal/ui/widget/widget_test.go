@@ -117,3 +117,28 @@ func TestMain(m *testing.M) {
 	i18n.SetLocale("zh-CN")
 	os.Exit(m.Run())
 }
+
+func TestModalFieldCloseSharesState(t *testing.T) {
+	type form struct {
+		open bool
+	}
+	state := ui.NewSignal(form{open: true})
+	open := ui.Field(state, func(v *form) *bool { return &v.open })
+	d := ui.NewDriver(func(c *ui.Context) {
+		BeginFrame(c, nil)
+		Modal(c, open, "设置").Body(func() { ui.Text(c, "内容") })
+	}, ui.DriverOptions{Accessibility: true})
+	defer d.Runner().Close()
+	d.Settle()
+	if _, ok := d.A11yFind(a11y.RoleDialog, "设置"); !ok {
+		t.Fatal("dialog did not open")
+	}
+	d.Key(input.KeyEscape, 0)
+	d.Settle()
+	if state.Peek().open || open.Peek() {
+		t.Fatal("Escape did not close the application form")
+	}
+	if _, ok := d.A11yFind(a11y.RoleDialog, "设置"); ok {
+		t.Fatal("dialog remained visible")
+	}
+}

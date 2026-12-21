@@ -233,7 +233,7 @@ func TestAIXLSPolicy(t *testing.T) {
 			t.Fatalf("AI command %s is enabled under DisableAI", operation)
 		}
 	}
-	s.paletteQuery = "ai:"
+	s.paletteQuerySignal().Set("ai:")
 	if len(s.aiRibbon(x.doc)) != 0 || len(s.xlsAIContextItems(x, &sheet.Ref{})) != 0 || len(s.paletteItems()) != 0 {
 		t.Fatal("AI ribbon, context items or palette survived DisableAI")
 	}

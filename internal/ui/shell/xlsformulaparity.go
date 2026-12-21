@@ -16,7 +16,7 @@ import (
 type xlsFormulaTools struct {
 	action     string
 	name       string
-	newNames   sheet.CreateNamesFromSelection
+	newNames   *ui.Signal[sheet.CreateNamesFromSelection]
 	evaluation sheet.FormulaEvaluation
 	step       int
 	errors     []sheet.Ref
@@ -82,7 +82,7 @@ func (x *xlsDocument) openFormulaTool(action string) error {
 	d := xlsFormulaTools{action: action, name: ws.Name(), openState: ui.NewSignal[bool](true)}
 	switch action {
 	case "x:create-names":
-		d.newNames = sheet.CreateNamesFromSelection{Sheet: ws.Name(), Range: view.Primary(), Top: true}
+		d.newNames = ui.NewSignal(sheet.CreateNamesFromSelection{Sheet: ws.Name(), Range: view.Primary(), Top: true})
 	case "x:evaluate-formula":
 		var err error
 		d.evaluation, err = x.book.EvaluateFormula(ws.Name(), view.Active())
@@ -103,27 +103,15 @@ func (s *Shell) drawXLSFormulaTools(c *ui.Context, x *xlsDocument) {
 	}
 	switch d.action {
 	case "x:create-names":
-		op := &d.newNames
+		op := formSignal(&d.newNames)
 		xlsAdvancedModal(c, d.openSignal(), i18n.T("sheet.parity.createNames"), 460, func() {
 			ui.Column(c, func() {
-				bindField(c, &op.Top, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("sheet.parity.topLabels"), signal)
-				})
-				bindField(c, &op.Left, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("sheet.parity.leftLabels"), signal)
-				})
-				bindField(c, &op.Bottom, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("sheet.parity.bottomLabels"), signal)
-				})
-				bindField(c, &op.Right, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("sheet.parity.rightLabels"), signal)
-				})
+				ui.Checkbox(c, i18n.T("sheet.parity.topLabels"), ui.Field(op, func(v *sheet.CreateNamesFromSelection) *bool { return &v.Top })).Changed()
+				ui.Checkbox(c, i18n.T("sheet.parity.leftLabels"), ui.Field(op, func(v *sheet.CreateNamesFromSelection) *bool { return &v.Left })).Changed()
+				ui.Checkbox(c, i18n.T("sheet.parity.bottomLabels"), ui.Field(op, func(v *sheet.CreateNamesFromSelection) *bool { return &v.Bottom })).Changed()
+				ui.Checkbox(c, i18n.T("sheet.parity.rightLabels"), ui.Field(op, func(v *sheet.CreateNamesFromSelection) *bool { return &v.Right })).Changed()
 			}, layout.Pad(16), layout.Gap(8))
-		}, func() error { return x.mutate(*op) })
+		}, func() error { return x.mutate(op.Peek()) })
 	case "x:evaluate-formula":
 		s.drawXLSEvaluation(c, d)
 	case "x:formula-errors":

@@ -28,7 +28,7 @@ func TestPDFRemoveEncryptionDropdown(t *testing.T) {
 	if !s.pdf.passwordOpen {
 		t.Fatal("the encrypted file did not request a password")
 	}
-	s.pdf.password = "fixture-owner"
+	s.pdf.passwordSignal().Set("fixture-owner")
 	d.Settle()
 	click(t, d, a11y.RoleButton, i18n.T("shell.protection.open"))
 	v := s.activePDF()

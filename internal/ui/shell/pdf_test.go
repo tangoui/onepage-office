@@ -40,12 +40,12 @@ func TestOpenEncryptedPrompts(t *testing.T) {
 	}
 	s.OpenPaths([]string{pdfFixture("encrypted")})
 	driver.Settle()
-	s.pdf.password = "incorrect"
+	s.pdf.passwordSignal().Set("incorrect")
 	click(t, driver, a11y.RoleButton, "打开")
 	if !s.pdf.passwordOpen || len(s.ws.Docs()) != 1 {
 		t.Fatal("incorrect password should leave the prompt open")
 	}
-	s.pdf.password = "1234"
+	s.pdf.passwordSignal().Set("1234")
 	click(t, driver, a11y.RoleButton, "打开")
 	if s.pdf.passwordOpen || s.activePDF() == nil || len(s.ws.Docs()) != 2 {
 		t.Fatal("valid password did not open the document")

@@ -32,12 +32,10 @@ type xlsDocument struct {
 	views               map[string]*xlsSheetView
 	aggregate           string
 	gridID              ui.ID
-	address             string
 	addressFocus        bool
 	dragTab             string
 	dragStart           geom.Point
 	renameTab           string
-	renameValue         string
 	renameFocus         bool
 	deleteTab           string
 	deleteOpen          bool
@@ -82,6 +80,16 @@ type xlsDocument struct {
 	calcWait            chan struct{}
 	afterCalc           func()
 	editorFont          string
+	renameValueState    *ui.Signal[string]
+	addressState        *ui.Signal[string]
+}
+
+func (d *xlsDocument) addressSignal() *ui.Signal[string] {
+	return formSignal(&d.addressState)
+}
+
+func (d *xlsDocument) renameValueSignal() *ui.Signal[string] {
+	return formSignal(&d.renameValueState)
 }
 
 type xlsSheetView struct {
@@ -369,18 +377,16 @@ func (s *Shell) drawXLSFormulaBar(c *ui.Context, x *xlsDocument) {
 	ws, view := x.current()
 	p := s.palette()
 	if !x.addressFocus {
-		x.address = view.Address()
+		x.addressSignal().Set(view.Address())
 	}
 	ui.Row(c, func() {
 		ui.StackBox(c, func() {
-			address := bindField(c, &x.address, func(signal *ui.Signal[string]) *ui.InputW {
-				// TODO(signals-field)
-				return ui.Input(c, signal).Width(96).Size(ui.Small).Bg(p.Panel).A11yLabel(i18n.T("sheet.nameBox")).
-					Layout(layout.H(24), layout.Shrink(0))
-			})
+			address := ui.Input(c, x.addressSignal()).Width(96).Size(ui.Small).Bg(p.Panel).A11yLabel(i18n.T("sheet.nameBox")).
+				Layout(layout.H(24), layout.Shrink(0))
+			address.Changed()
 			x.addressFocus = address.Focused()
 			if address.Submitted() {
-				if err := view.GoTo(ws, x.address); err != nil {
+				if err := view.GoTo(ws, x.addressSignal().Peek()); err != nil {
 					widget.Toast(err.Error())
 				} else {
 					view.Reveal(view.Active())
@@ -495,15 +501,13 @@ func (s *Shell) drawXLSTab(c *ui.Context, x *xlsDocument, name string, active bo
 	}
 	box := ui.Row(c, func() {
 		if x.renameTab == name {
-			in := bindField(c, &x.renameValue, func(signal *ui.Signal[string]) *ui.InputW {
-				// TODO(signals-field)
-				return ui.Input(c, signal).Width(90).Size(ui.Small).A11yLabel(i18n.T("sheet.renameWorksheet"))
-			})
+			in := ui.Input(c, x.renameValueSignal()).Width(90).Size(ui.Small).A11yLabel(i18n.T("sheet.renameWorksheet"))
+			in.Changed()
 			if x.renameFocus {
 				in.Focus().SelectAll()
 				x.renameFocus = false
 			} else if in.Submitted() || !in.Focused() {
-				xlsToast(x.renameSheet(name, x.renameValue))
+				xlsToast(x.renameSheet(name, x.renameValueSignal().Peek()))
 				x.renameTab = ""
 				widget.Changed(c)
 			}
@@ -579,7 +583,15 @@ func xlDistance(a, b geom.Point) float32 {
 }
 
 func (x *xlsDocument) startRename(name string) {
-	x.renameTab, x.renameValue, x.renameFocus = name, name, true
+	{
+		var nextRenameTab string
+		var nextRenameValue string
+		var nextRenameFocus bool
+		nextRenameTab, nextRenameValue, nextRenameFocus = name, name, true
+		x.renameTab = nextRenameTab
+		x.renameValueSignal().Set(nextRenameValue)
+		x.renameFocus = nextRenameFocus
+	}
 }
 
 func xlsTabMenu(x *xlsDocument, name string, index, count int) []widget.MenuItem {

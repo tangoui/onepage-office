@@ -196,15 +196,13 @@ func historySize(size int64) string {
 func (s *Shell) drawHistoryLimit(c *ui.Context) {
 	value := strconv.FormatInt(s.historyLimit()>>20, 10)
 	s.settingRow(c, i18n.T("shell.version_history.versionHistorySizeLimit"), i18n.T("shell.version_history.localVersionHistoryPerFile"), func() {
-		input := bindField(c, &s.historyLimitText, func(signal *ui.Signal[string]) *ui.InputW {
-			// TODO(signals-field)
-			return ui.Input(c, signal).A11yLabel(i18n.T("shell.version_history.versionHistorySizeLimit")).Layout(layout.W(72))
-		})
-		if s.historyLimitText == "" {
-			s.historyLimitText = value
+		input := ui.Input(c, s.historyLimitTextSignal()).A11yLabel(i18n.T("shell.version_history.versionHistorySizeLimit")).Layout(layout.W(72))
+		input.Changed()
+		if s.historyLimitTextSignal().Peek() == "" {
+			s.historyLimitTextSignal().Set(value)
 		}
 		apply := func() {
-			mb, err := strconv.Atoi(s.historyLimitText)
+			mb, err := strconv.Atoi(s.historyLimitTextSignal().Peek())
 			if err != nil || mb < 1 || mb > 100000 {
 				widget.Toast(i18n.T("shell.version_history.enterASizeFrom1To100000Mb"))
 				return

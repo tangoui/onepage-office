@@ -210,7 +210,7 @@ func TestAISidebarPolicyAndSelectionMenu(t *testing.T) {
 				if err := s.reg.Run("ai:summarize"); err == nil || s.aiChats != nil {
 					t.Fatal("AI command available under policy")
 				}
-				s.paletteQuery = "ai:"
+				s.paletteQuerySignal().Set("ai:")
 				if len(s.paletteItems()) != 0 {
 					t.Fatal("AI commands visible in the palette")
 				}

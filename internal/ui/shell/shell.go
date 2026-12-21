@@ -39,30 +39,29 @@ type Shell struct {
 		text   string
 		format docx.RunProps
 	}
-	frameObserve     func(string, time.Duration)
-	macros           macroShell
-	commandLocale    string
-	ofdOutput        func(string) (string, error)
-	shareFile        func(string) error
-	pptDisplays      func() []screen.Display
-	pptSave          pptSaveState
-	pptWindows       pptWindowState
-	wordWindowViews  map[*workspace.Doc]*wordDocument
-	pptLaunch        func(*pptDocument, *pptShowState)
-	pptClipboard     pptClipboardState
-	pptCPU           bool
-	reg              *command.Registry
-	ws               *workspace.Workspace
-	st               *store.Store
-	versions         *history.Store
-	backup           autoBackup
-	history          historyDrawer
-	historyLimitText string
-	templates        templateLibrary
-	protection       documentProtection
-	properties       documentProperties
-	lockedOffice     lockedOffice
-	officePasswords  map[*workspace.Doc]string
+	frameObserve    func(string, time.Duration)
+	macros          macroShell
+	commandLocale   string
+	ofdOutput       func(string) (string, error)
+	shareFile       func(string) error
+	pptDisplays     func() []screen.Display
+	pptSave         pptSaveState
+	pptWindows      pptWindowState
+	wordWindowViews map[*workspace.Doc]*wordDocument
+	pptLaunch       func(*pptDocument, *pptShowState)
+	pptClipboard    pptClipboardState
+	pptCPU          bool
+	reg             *command.Registry
+	ws              *workspace.Workspace
+	st              *store.Store
+	versions        *history.Store
+	backup          autoBackup
+	history         historyDrawer
+	templates       templateLibrary
+	protection      documentProtection
+	properties      documentProperties
+	lockedOffice    lockedOffice
+	officePasswords map[*workspace.Doc]string
 
 	chrome              keys.Platform
 	themeName           string
@@ -107,7 +106,6 @@ type Shell struct {
 	queuedZoom         []float32 // Ctrl+wheel deltas, zoomwheel.go
 	zoomWheel          float32
 	homeFilter         kind.Kind
-	homeQuery          string
 	homeStars          bool
 	settingsOpen       bool
 	settingsTab        int
@@ -122,7 +120,6 @@ type Shell struct {
 	about              aboutState
 	paletteOpen        bool
 	paletteNew         bool
-	paletteQuery       string
 	paletteIndex       int
 	paletteScroll      float64
 	paletteResetScroll bool
@@ -130,7 +127,35 @@ type Shell struct {
 	missingOpen        bool
 	legacy             legacyOpenState
 
-	recordingMinutes, recordingShortcut string
+	historyLimitTextState *ui.Signal[string]
+	paletteQueryState     *ui.Signal[string]
+	homeQueryState        *ui.Signal[string]
+	recordingForm         *ui.Signal[ShellRecordingFormValues]
+}
+
+type ShellRecordingFormValues struct {
+	recordingMinutes  string
+	recordingShortcut string
+}
+
+func (d *Shell) recordingMinutesSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.recordingForm), func(v *ShellRecordingFormValues) *string { return &v.recordingMinutes })
+}
+
+func (d *Shell) recordingShortcutSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.recordingForm), func(v *ShellRecordingFormValues) *string { return &v.recordingShortcut })
+}
+
+func (d *Shell) homeQuerySignal() *ui.Signal[string] {
+	return formSignal(&d.homeQueryState)
+}
+
+func (d *Shell) paletteQuerySignal() *ui.Signal[string] {
+	return formSignal(&d.paletteQueryState)
+}
+
+func (d *Shell) historyLimitTextSignal() *ui.Signal[string] {
+	return formSignal(&d.historyLimitTextState)
 }
 
 func New(reg *command.Registry, ws *workspace.Workspace, st *store.Store) *Shell {

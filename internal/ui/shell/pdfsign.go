@@ -257,7 +257,7 @@ func (s *Shell) pdfStampMenu(v *pdfDocument) []widget.MenuItem {
 		widget.MenuItem{Label: i18n.T("pdf.sign.dynamicStampsWithDate"), Icon: "clock", Run: func() {
 			s.armPDFStamp(v, pdfStamp{i18n.T("pdf.sign.reviewed2") + time.Now().Format("2006/1/2"), defaultPDFInk})
 		}},
-		widget.MenuItem{Label: i18n.T("pdf.sign.customStamp"), Icon: "stamp", Run: func() { v.stampName = ""; v.stampOpen = true }},
+		widget.MenuItem{Label: i18n.T("pdf.sign.customStamp"), Icon: "stamp", Run: func() { v.stampNameSignal().Set(""); v.stampOpen = true }},
 	)
 }
 
@@ -282,13 +282,10 @@ func (s *Shell) drawPDFStamp(c *ui.Context, v *pdfDocument) {
 	}
 	widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("pdf.sign.customStamp2"), Width: 420, Body: func(c *ui.Context, _ int) {
 		ui.Column(c, func() {
-			bindField(c, &v.stampName, func(signal *ui.Signal[string]) *ui.InputW {
-				// TODO(signals-field)
-				return ui.Input(c, signal).A11yLabel(i18n.T("pdf.sign.stampText")).Placeholder(i18n.T("pdf.sign.stampText")).MaxLength(36)
-			})
+			ui.Input(c, v.stampNameSignal()).A11yLabel(i18n.T("pdf.sign.stampText")).Placeholder(i18n.T("pdf.sign.stampText")).MaxLength(36).Changed()
 		}, layout.Pad(16))
 	}, OnOK: func() bool {
-		name := strings.TrimSpace(v.stampName)
+		name := strings.TrimSpace(v.stampNameSignal().Peek())
 		if name == "" {
 			widget.Toast(i18n.T("pdf.sign.enterStampText"))
 			return false

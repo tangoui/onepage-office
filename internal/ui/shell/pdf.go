@@ -156,7 +156,6 @@ type pdfShell struct {
 	opening                                      map[string]bool
 	locked                                       []string
 	passwordOpen, passwordRetry, passwordPending bool
-	password                                     string
 	loads                                        sync.WaitGroup
 	sessions                                     sync.Map
 	pickCertificate                              func() ([]string, error)
@@ -176,78 +175,116 @@ type pdfShell struct {
 	ai                                           aiView
 	markdownOutput                               func(string) (string, error)
 	exportOutput                                 func(name, ext string) (string, error)
+	passwordState                                *ui.Signal[string]
+}
+
+func (d *pdfShell) passwordSignal() *ui.Signal[string] {
+	return formSignal(&d.passwordState)
 }
 
 type pdfDocument struct {
 	fixed     *ofd.Document
 	exporting bool
 	pdfview.View
-	reader                   pdfReader
-	pageAdjust               pdfPageAdjustments
-	catalog                  pdfCatalogDialog
-	contentDialog            pdfContentDialog
-	pictureOCR               pdfPictureOCR
-	ribbonBatch              pdfRibbonBatch
-	formView                 pdfFormView
-	formEditor               pdfFormEditor
-	id                       string
-	bytes                    int64
-	renderer                 pdfRenderer
-	renderError              string
-	closed                   bool
-	thumbOffset              float32
-	thumbDrag                int
-	thumbDragging            bool
-	thumbY                   float32
-	thumbDrop                int
-	thumbs                   pdfRenderer
-	findCancel               context.CancelFunc
-	findFocus                bool
-	findResultsQuery         string
-	pageTexts                map[int]engine.PageText
-	accessibleTextPending    bool
-	accessibleTextCancel     context.CancelFunc
-	selectPage               int
-	selectStart              engine.Point
-	selecting                bool
-	annotations              []pdfAnnotation
-	annotationsRev           int
-	filterType, filterAuthor string
-	exportOpen               bool
-	annotGesture             *pdfGesture
-	annotDraft               *pdfAnnotation
-	annotEditor              string
-	inlineText               *pdfInlineText
-	annotLinkType            string
-	annotOpen                bool
-	deleteAllAnnots          bool
-	deleteLinksOpen          bool
-	toolInk                  color.NRGBA
-	toolWidth                float64
-	colorSample              func(color.NRGBA)
-	colorDialog              pdfColorDialog
-	annotationColors         map[string]color.NRGBA
-	graphic                  engine.Graphic
-	correctionInk            color.NRGBA
-	panX, panY               float32
-	panOrigin                geom.Point
-	panning                  bool
-	annotationFieldFocused   bool
-	signature                pdfSignature
-	stamp                    pdfStamp
-	stampName                string
-	stampOpen                bool
-	pagesDialog              pdfPagesDialog
-	printView                pdfPrintView
-	geometryPending          bool
-	geometryCancel           context.CancelFunc
-	exportFormat             string
-	infoOpen                 bool
-	redact                   pdfRedactView
-	advanced                 pdfAdvanced
-	appearance               pdfAppearance
-	conversion               pdfConvertView
-	ownerPassword            string
+	reader                 pdfReader
+	pageAdjust             pdfPageAdjustments
+	catalog                pdfCatalogDialog
+	contentDialog          pdfContentDialog
+	pictureOCR             pdfPictureOCR
+	ribbonBatch            pdfRibbonBatch
+	formView               pdfFormView
+	formEditor             pdfFormEditor
+	id                     string
+	bytes                  int64
+	renderer               pdfRenderer
+	renderError            string
+	closed                 bool
+	thumbOffset            float32
+	thumbDrag              int
+	thumbDragging          bool
+	thumbY                 float32
+	thumbDrop              int
+	thumbs                 pdfRenderer
+	findCancel             context.CancelFunc
+	findFocus              bool
+	findResultsQuery       string
+	pageTexts              map[int]engine.PageText
+	accessibleTextPending  bool
+	accessibleTextCancel   context.CancelFunc
+	selectPage             int
+	selectStart            engine.Point
+	selecting              bool
+	annotations            []pdfAnnotation
+	annotationsRev         int
+	exportOpen             bool
+	annotGesture           *pdfGesture
+	annotDraft             *pdfAnnotation
+	inlineText             *pdfInlineText
+	annotOpen              bool
+	deleteAllAnnots        bool
+	deleteLinksOpen        bool
+	toolInk                color.NRGBA
+	toolWidth              float64
+	colorSample            func(color.NRGBA)
+	colorDialog            pdfColorDialog
+	annotationColors       map[string]color.NRGBA
+	graphic                engine.Graphic
+	correctionInk          color.NRGBA
+	panX, panY             float32
+	panOrigin              geom.Point
+	panning                bool
+	annotationFieldFocused bool
+	signature              pdfSignature
+	stamp                  pdfStamp
+	stampOpen              bool
+	pagesDialog            pdfPagesDialog
+	printView              pdfPrintView
+	geometryPending        bool
+	geometryCancel         context.CancelFunc
+	infoOpen               bool
+	redact                 pdfRedactView
+	advanced               pdfAdvanced
+	appearance             pdfAppearance
+	conversion             pdfConvertView
+	ownerPassword          string
+	stampNameState         *ui.Signal[string]
+	exportFormatState      *ui.Signal[string]
+	filterForm             *ui.Signal[pdfDocumentFilterFormValues]
+	annotationForm         *ui.Signal[pdfDocumentAnnotationFormValues]
+}
+
+type pdfDocumentAnnotationFormValues struct {
+	annotLinkType string
+	annotEditor   string
+}
+
+type pdfDocumentFilterFormValues struct {
+	filterType   string
+	filterAuthor string
+}
+
+func (d *pdfDocument) annotLinkTypeSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.annotationForm), func(v *pdfDocumentAnnotationFormValues) *string { return &v.annotLinkType })
+}
+
+func (d *pdfDocument) annotEditorSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.annotationForm), func(v *pdfDocumentAnnotationFormValues) *string { return &v.annotEditor })
+}
+
+func (d *pdfDocument) filterTypeSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.filterForm), func(v *pdfDocumentFilterFormValues) *string { return &v.filterType })
+}
+
+func (d *pdfDocument) filterAuthorSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.filterForm), func(v *pdfDocumentFilterFormValues) *string { return &v.filterAuthor })
+}
+
+func (d *pdfDocument) exportFormatSignal() *ui.Signal[string] {
+	return formSignal(&d.exportFormatState)
+}
+
+func (d *pdfDocument) stampNameSignal() *ui.Signal[string] {
+	return formSignal(&d.stampNameState)
 }
 
 func (s *Shell) BindRunner(runner *ui.Runner) {
@@ -295,7 +332,7 @@ func (s *Shell) tryOpenPDF(path, password string, retry bool) {
 			delete(s.pdf.opening, path)
 			if retry {
 				s.pdf.passwordPending = false
-				s.pdf.password = ""
+				s.pdf.passwordSignal().Set("")
 				if !s.pdf.passwordOpen {
 					s.finishPDFPassword()
 					if view != nil {
@@ -390,7 +427,7 @@ func (s *Shell) finishPDFPassword() {
 	s.pdf.locked = s.pdf.locked[1:]
 	s.pdf.passwordOpen = len(s.pdf.locked) != 0
 	s.pdf.passwordRetry = false
-	s.pdf.password = ""
+	s.pdf.passwordSignal().Set("")
 }
 
 func (s *Shell) drawPDFPassword(c *ui.Context) {
@@ -401,7 +438,7 @@ func (s *Shell) drawPDFPassword(c *ui.Context) {
 	submit := func() bool {
 		if !s.pdf.passwordPending {
 			s.pdf.passwordPending = true
-			s.tryOpenPDF(path, s.pdf.password, true)
+			s.tryOpenPDF(path, s.pdf.passwordSignal().Peek(), true)
 		}
 		return false
 	}
@@ -410,10 +447,8 @@ func (s *Shell) drawPDFPassword(c *ui.Context) {
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
 				label(c, filepath.Base(path), 13, s.palette().Ink2)
-				entry := bindField(c, &s.pdf.password, func(signal *ui.Signal[string]) *ui.InputW {
-					// TODO(signals-field)
-					return ui.Input(c, signal).Password().A11yLabel(i18n.T("shell.protection.passwordToOpen")).Placeholder(i18n.T("shell.protection.passwordToOpen")).Layout(layout.Self(layout.AlignStretch))
-				})
+				entry := ui.Input(c, s.pdf.passwordSignal()).Password().A11yLabel(i18n.T("shell.protection.passwordToOpen")).Placeholder(i18n.T("shell.protection.passwordToOpen")).Layout(layout.Self(layout.AlignStretch))
+				entry.Changed()
 				if entry.Submitted() {
 					submit()
 				}

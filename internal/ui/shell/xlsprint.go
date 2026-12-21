@@ -357,7 +357,7 @@ func (s *Shell) drawXLSPrint(c *ui.Context, x *xlsDocument) {
 				label(c, i18n.T("pdf.print.selectInTheSystemPrintDialog"), 13, p.Ink)
 				s.xlsField(c, i18n.T("pdf.print.copies"), &v.copies, nil)
 				pdfDeskTitle(c, i18n.T("pdf.print.layout"), p)
-				s.pdfPropertySelect(c, i18n.T("pdf.print.range"), &v.rangeMode, localizedChoices(xlsPrintSheet, xlsPrintBook, xlsPrintRange), x.refreshPrint)
+				s.pdfPropertySelect(c, i18n.T("pdf.print.range"), v.rangeMode, localizedChoices(xlsPrintSheet, xlsPrintBook, xlsPrintRange), func(value string) { v.rangeMode = value; x.refreshPrint() })
 				if ui.Checkbox(c, i18n.T("ribbon.toolbar.gridlines"), v.gridSignal()).Changed() {
 					widget.Changed(c)
 				}
@@ -365,10 +365,10 @@ func (s *Shell) drawXLSPrint(c *ui.Context, x *xlsDocument) {
 					x.refreshPrint()
 				}
 				pdfDeskTitle(c, i18n.T("word.view.paper"), p)
-				s.pdfPropertySelect(c, i18n.T("word.view.orientation"), &v.orientation, localizedChoices("word.view.portrait", "word.view.landscape"), func() { v.orientationOverride = true; x.refreshPrint() })
-				s.pdfPropertySelect(c, i18n.T("word.view.paper"), &v.paper, localizedChoices(xlsA4, "sheet.print.a329742Cm", "sheet.print.b517625Cm", "sheet.ribbon.letter"), func() { v.paperOverride = true; x.refreshPrint() })
-				s.pdfPropertySelect(c, i18n.T("ribbon.toolbar.zoom2"), &v.scaling, localizedChoices(xlsNoFit, xlsFitPage, xlsFitWidth, xlsFitHeight), func() { v.scaleOverride = true; x.refreshPrint() })
-				s.pdfPropertySelect(c, i18n.T("word.appearance.color"), &v.colour, localizedChoices("pdf.print.color", "pdf.print.blackAndWhite"), func() { widget.Changed(c) })
+				s.pdfPropertySelect(c, i18n.T("word.view.orientation"), v.orientation, localizedChoices("word.view.portrait", "word.view.landscape"), func(value string) { v.orientation = value; v.orientationOverride = true; x.refreshPrint() })
+				s.pdfPropertySelect(c, i18n.T("word.view.paper"), v.paper, localizedChoices(xlsA4, "sheet.print.a329742Cm", "sheet.print.b517625Cm", "sheet.ribbon.letter"), func(value string) { v.paper = value; v.paperOverride = true; x.refreshPrint() })
+				s.pdfPropertySelect(c, i18n.T("ribbon.toolbar.zoom2"), v.scaling, localizedChoices(xlsNoFit, xlsFitPage, xlsFitWidth, xlsFitHeight), func(value string) { v.scaling = value; v.scaleOverride = true; x.refreshPrint() })
+				s.pdfPropertySelect(c, i18n.T("word.appearance.color"), v.colour, localizedChoices("pdf.print.color", "pdf.print.blackAndWhite"), func(value string) { v.colour = value })
 				ui.Row(c, func() {
 					if s.xlsDialogButton(c, i18n.T("pdf.print.cancel"), false, false) {
 						v.open = false

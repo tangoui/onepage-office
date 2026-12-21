@@ -76,10 +76,10 @@ func (s *Shell) drawPDFExport(c *ui.Context, v *pdfDocument) {
 	if !s.aiEnabled() {
 		choices = []string{formats[0], formats[2], formats[3]}
 	}
-	if v.exportFormat == "" || !s.aiEnabled() && v.exportFormat == formats[1] {
-		v.exportFormat = formats[0]
+	if v.exportFormatSignal().Peek() == "" || !s.aiEnabled() && v.exportFormatSignal().Peek() == formats[1] {
+		v.exportFormatSignal().Set(formats[0])
 	}
-	format := v.exportFormat
+	format := v.exportFormatSignal().Peek()
 	copyText := format == formats[0] || format == formats[1]
 	ok := i18n.T("shell.commands.save")
 	if copyText {
@@ -90,10 +90,7 @@ func (s *Shell) drawPDFExport(c *ui.Context, v *pdfDocument) {
 		Body: func(c *ui.Context, _ int) {
 			ui.Row(c, func() {
 				label(c, i18n.T("ribbon.toolbar.format"), 13, s.palette().Ink2)
-				bindField(c, &v.exportFormat, func(signal *ui.Signal[string]) *ui.SelectW {
-					// TODO(signals-field)
-					return ui.Select(c, signal, ui.Opts(choices...)).A11yLabel(i18n.T("pdf.export.exportFormat"))
-				})
+				ui.Select(c, v.exportFormatSignal(), ui.Opts(choices...)).A11yLabel(i18n.T("pdf.export.exportFormat")).Changed()
 			}, layout.Gap(8), layout.Middle(), layout.PadVH(10, 16))
 			preview := pdfAnnotationSummary(v.annotations, format == formats[1])
 			if preview == "" {

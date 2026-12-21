@@ -27,13 +27,16 @@ type paletteItem struct {
 }
 
 func (s *Shell) openPalette() {
-	s.paletteOpen, s.paletteNew, s.paletteQuery, s.paletteIndex = true, true, "", 0
+	s.paletteOpen = true
+	s.paletteNew = true
+	s.paletteQuerySignal().Set("")
+	s.paletteIndex = 0
 	s.paletteScroll = 0
 }
 
 func (s *Shell) paletteItems() []paletteItem {
 	var items []paletteItem
-	query := strings.ToLower(strings.TrimSpace(s.paletteQuery))
+	query := strings.ToLower(strings.TrimSpace(s.paletteQuerySignal().Peek()))
 	openPaths := map[string]bool{}
 	for _, d := range s.ws.Docs() {
 		if d.Path != "" {
@@ -85,12 +88,10 @@ func (s *Shell) drawPalette(c *ui.Context) {
 				}
 			}
 			ui.Row(c, func() {
-				entry := bindField(c, &s.paletteQuery, func(signal *ui.Signal[string]) *ui.InputW {
-					// TODO(signals-field)
-					return ui.Input(c, signal).Borderless().Bg(p.Panel).
-						Placeholder(i18n.T("palette.findACommandOrFileTryMergeSignature")).A11yLabel(i18n.T("palette.findACommandOrFile")).
-						Layout(layout.Grow(1))
-				})
+				entry := ui.Input(c, s.paletteQuerySignal()).Borderless().Bg(p.Panel).
+					Placeholder(i18n.T("palette.findACommandOrFileTryMergeSignature")).A11yLabel(i18n.T("palette.findACommandOrFile")).
+					Layout(layout.Grow(1))
+				entry.Changed()
 				if s.paletteNew {
 					entry.Focus()
 					s.paletteNew = false
