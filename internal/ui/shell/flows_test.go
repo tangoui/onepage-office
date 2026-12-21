@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"image"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -8,6 +9,7 @@ import (
 	"github.com/tangoui/tango/sys/dialog"
 	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/ui/a11y"
+	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
 
 	"onepage-office/internal/core/kind"
@@ -192,7 +194,13 @@ func driverFor(s *Shell) *ui.Driver {
 	return d
 }
 
-func click(t *testing.T, d *ui.Driver, role a11y.Role, name string) {
+type clickDriver interface {
+	A11yFind(a11y.Role, string) (*a11y.Node, bool)
+	Click(geom.Point)
+	Settle() *image.RGBA
+}
+
+func click(t *testing.T, d clickDriver, role a11y.Role, name string) {
 	t.Helper()
 	n, ok := d.A11yFind(role, name)
 	if !ok {

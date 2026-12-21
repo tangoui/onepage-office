@@ -27,7 +27,7 @@ import (
 	"onepage-office/internal/core/store"
 )
 
-func pdfAIDriver(t *testing.T, path string, disabled bool) (*ui.Driver, *Shell) {
+func pdfAIDriver(t *testing.T, path string, disabled bool) (*aiTestDriver, *Shell) {
 	t.Helper()
 	s := newTestShell(t, kind.Home)
 	if disabled {
@@ -37,23 +37,7 @@ func pdfAIDriver(t *testing.T, path string, disabled bool) (*ui.Driver, *Shell) 
 	if s.activePDF() == nil {
 		t.Fatal("PDF did not open")
 	}
-	posted := make(chan func(), 128)
-	d := ui.NewDriver(func(c *ui.Context) {
-		for {
-			select {
-			case fn := <-posted:
-				fn()
-			default:
-				s.Draw(c)
-				return
-			}
-		}
-	}, ui.DriverOptions{Width: 1400, Height: 900, Accessibility: true})
-	s.BindRunner(d.Runner())
-	s.pdf.post = func(fn func()) {
-		posted <- fn
-		s.changed()
-	}
+	d := newAITestDriver(s, ui.DriverOptions{Width: 1400, Height: 900, Accessibility: true})
 	d.Settle()
 	return d, s
 }
@@ -227,7 +211,7 @@ func TestAIPDFCitationParsing(t *testing.T) {
 	}
 }
 
-func waitPDFAI(t *testing.T, d *ui.Driver, name string, ready func() bool) {
+func waitPDFAI(t *testing.T, d *aiTestDriver, name string, ready func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
@@ -241,7 +225,7 @@ func waitPDFAI(t *testing.T, d *ui.Driver, name string, ready func() bool) {
 	t.Fatalf("timed out waiting for %s", name)
 }
 
-func waitPDFDraft(t *testing.T, d *ui.Driver, s *Shell) *aiDraft {
+func waitPDFDraft(t *testing.T, d *aiTestDriver, s *Shell) *aiDraft {
 	t.Helper()
 	chat := s.aiChats[s.ws.Active()]
 	if chat == nil || chat.draft == nil {
@@ -255,7 +239,7 @@ func waitPDFDraft(t *testing.T, d *ui.Driver, s *Shell) *aiDraft {
 	return draft
 }
 
-func waitPDFResult(t *testing.T, d *ui.Driver, s *Shell) *aiResult {
+func waitPDFResult(t *testing.T, d *aiTestDriver, s *Shell) *aiResult {
 	t.Helper()
 	chat := s.aiChats[s.ws.Active()]
 	waitPDFAI(t, d, "model response", func() bool { return len(chat.entries) > 0 && chat.active == nil })

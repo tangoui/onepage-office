@@ -330,7 +330,7 @@ func aiSettingsDriver(t *testing.T, locked bool) (*ui.Driver, *Shell, map[string
 	return d, s, keys
 }
 
-func aiClick(t *testing.T, d *ui.Driver, key string) {
+func aiClick(t *testing.T, d clickDriver, key string) {
 	t.Helper()
 	click(t, d, a11y.RoleButton, i18n.T(key))
 }

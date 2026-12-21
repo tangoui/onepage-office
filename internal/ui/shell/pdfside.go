@@ -249,6 +249,9 @@ func (s *Shell) handlePDFThumbDrag(c *ui.Context, v *pdfDocument, targets []thum
 			}
 			widget.Changed(c)
 		case input.Release:
+			if v.thumbDrag == 0 && !v.thumbDragging {
+				continue
+			}
 			if v.thumbDragging && v.thumbDrop >= 0 && !v.PageSelection[v.thumbDrop] {
 				s.movePDFThumbs(v, v.thumbDrag-1, v.thumbDrop)
 			}

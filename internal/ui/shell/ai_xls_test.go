@@ -26,29 +26,13 @@ import (
 	"onepage-office/internal/ui/sheetview"
 )
 
-func xlsAIDriver(t *testing.T, disabled bool) (*ui.Driver, *Shell) {
+func xlsAIDriver(t *testing.T, disabled bool) (*aiTestDriver, *Shell) {
 	t.Helper()
 	s := newTestShell(t, kind.XLS)
 	if disabled {
 		s.st, _ = store.OpenWithPolicy(s.st.DataDir(), policy.Rules{DisableAI: true})
 	}
-	posted := make(chan func(), 32)
-	d := ui.NewDriver(func(c *ui.Context) {
-		for {
-			select {
-			case fn := <-posted:
-				fn()
-			default:
-				s.Draw(c)
-				return
-			}
-		}
-	}, ui.DriverOptions{Width: 1800, Height: 900, Accessibility: true})
-	s.BindRunner(d.Runner())
-	s.pdf.post = func(fn func()) {
-		posted <- fn
-		s.changed()
-	}
+	d := newAITestDriver(s, ui.DriverOptions{Width: 1800, Height: 900, Accessibility: true})
 	d.Settle()
 	doc := s.ws.Active()
 	t.Cleanup(func() {
@@ -347,7 +331,7 @@ func TestAIXLSStaleSendAndRetry(t *testing.T) {
 	}
 }
 
-func waitAIXLS(t *testing.T, d *ui.Driver, ready func() bool) {
+func waitAIXLS(t *testing.T, d *aiTestDriver, ready func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {

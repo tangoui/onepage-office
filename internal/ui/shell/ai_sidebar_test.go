@@ -27,31 +27,13 @@ import (
 	"onepage-office/internal/core/store"
 )
 
-func wordAIDriver(t *testing.T, disabled bool) (*ui.Driver, *Shell) {
+func wordAIDriver(t *testing.T, disabled bool) (*aiTestDriver, *Shell) {
 	t.Helper()
 	s := newTestShell(t, kind.DOC)
 	if disabled {
 		s.st, _ = store.OpenWithPolicy(s.st.DataDir(), policy.Rules{DisableAI: true})
 	}
-	// Driver's Runner.Post executes inline. Drain worker callbacks on the
-	// driver thread before building the frame, as the native host does.
-	posted := make(chan func(), 32)
-	d := ui.NewDriver(func(c *ui.Context) {
-		for {
-			select {
-			case fn := <-posted:
-				fn()
-			default:
-				s.Draw(c)
-				return
-			}
-		}
-	}, ui.DriverOptions{Width: 1400, Height: 900, Accessibility: true})
-	s.BindRunner(d.Runner())
-	s.pdf.post = func(fn func()) {
-		posted <- fn
-		s.changed()
-	}
+	d := newAITestDriver(s, ui.DriverOptions{Width: 1400, Height: 900, Accessibility: true})
 	d.Settle()
 	view := s.activeDocument()
 	view.editor.Type("The source text.", time.Time{})
@@ -268,7 +250,7 @@ func TestAIDOCXFixtureSegments(t *testing.T) {
 	}
 }
 
-func saveAISidebarShot(t *testing.T, d *ui.Driver, name string) {
+func saveAISidebarShot(t *testing.T, d *aiTestDriver, name string) {
 	t.Helper()
 	if dir := os.Getenv("ONEPAGE_AI_SIDEBAR_SHOTS"); dir != "" {
 		if err := d.SavePNG(filepath.Join(dir, name)); err != nil {
@@ -277,7 +259,7 @@ func saveAISidebarShot(t *testing.T, d *ui.Driver, name string) {
 	}
 }
 
-func waitAISidebarText(t *testing.T, d *ui.Driver, want string) {
+func waitAISidebarText(t *testing.T, d *aiTestDriver, want string) {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
