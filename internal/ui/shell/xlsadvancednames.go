@@ -34,13 +34,14 @@ func (x *xlsDocument) openXLSDefinedName() {
 
 func (s *Shell) drawXLSAdvancedNames(c *ui.Context, x *xlsDocument) {
 	d := &x.advanced.names
-	if x.namesOpen && !d.openSignal().Peek() && !d.deleting {
+	if x.namesOpen && !d.openSignal().Get(c) && !d.deleting {
 		widget.Dialog(c, &widget.DialogSpec{
 			Title: i18n.T("ribbon.toolbar.nameManager"), Width: 600, Centered: true, NoCancel: true, OK: i18n.T("shell.commands.close"),
 			Body: func(c *ui.Context, _ int) {
 				ui.Column(c, func() {
 					if s.xlsDialogButton(c, i18n.T("sheet.advancednames.newName"), false, false) {
 						x.openXLSDefinedName()
+						widget.Changed(c)
 					}
 					names := x.book.DefinedNames()
 					if len(names) == 0 {
@@ -57,9 +58,11 @@ func (s *Shell) drawXLSAdvancedNames(c *ui.Context, x *xlsDocument) {
 										label(c, xlsNameScope(item.Scope), 12, s.palette().Ink3).Ellipsis().Layout(layout.W(80))
 										if s.xlsDialogButton(c, i18n.T("word.review.edit"), false, false) {
 											*d = xlsNameEditor{before: &item, value: item, openState: ui.NewSignal[bool](true)}
+											widget.Changed(c)
 										}
 										if s.xlsDialogButton(c, i18n.T("ribbon.toolbar.delete"), false, false) {
 											*d = xlsNameEditor{deleting: true, before: &item}
+											widget.Changed(c)
 										}
 									}, layout.Gap(8), layout.H(32), layout.Middle())
 								})
@@ -70,7 +73,7 @@ func (s *Shell) drawXLSAdvancedNames(c *ui.Context, x *xlsDocument) {
 			},
 		}, &x.namesOpen)
 	}
-	if d.openSignal().Peek() {
+	if d.openSignal().Get(c) {
 		title := i18n.T("sheet.advancednames.newName2")
 		if d.before != nil {
 			title = i18n.T("sheet.advancednames.editName")

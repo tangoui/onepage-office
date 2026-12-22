@@ -360,9 +360,10 @@ func (s *Shell) drawWordReviewDialogs(c *ui.Context, v *wordDocument) {
 				ui.Checkbox(c, i18n.T("word.review.findWholeWordsOnly"), ui.Field(r.findSignal(), func(v *docview.FindOptions) *bool { return &v.WholeWord })).Changed()
 				ui.Checkbox(c, i18n.T("word.review.useWildcards"), ui.Field(r.findSignal(), func(v *docview.FindOptions) *bool { return &v.Wildcard })).Changed()
 			}, uilayout.Gap(8))
-			r.matches = e.Find(r.findSignal().Peek())
+			options := r.findSignal().Get(c)
+			r.matches = e.Find(options)
 			status := r.message
-			if status == "" && r.findSignal().Peek().Query != "" {
+			if status == "" && options.Query != "" {
 				status = i18n.T("word.review.noMatchesFound")
 				if len(r.matches) > 0 {
 					status = fmt.Sprintf(i18n.T("word.review.matches"), len(r.matches))
@@ -377,6 +378,7 @@ func (s *Shell) drawWordReviewDialogs(c *ui.Context, v *wordDocument) {
 						r.matches = e.Find(r.findSignal().Peek())
 						r.matchIndex--
 						s.wordChanged(v)
+						widget.Changed(c)
 					}
 					if ui.Button(c, i18n.T("word.review.replaceAll")).Clicked() {
 						n := e.ReplaceAll(r.findSignal().Peek(), r.replacement)
@@ -384,12 +386,15 @@ func (s *Shell) drawWordReviewDialogs(c *ui.Context, v *wordDocument) {
 						r.matchIndex = -1
 						r.message = fmt.Sprintf(i18n.T("word.review.replacedMatches"), n)
 						s.wordChanged(v)
+						widget.Changed(c)
 					}
 				} else if ui.Button(c, i18n.T("ribbon.toolbar.previous2")).Clicked() {
 					s.wordFindTravel(v, -1)
+					widget.Changed(c)
 				}
 				if ui.Button(c, i18n.T("word.review.findNext")).Primary().Clicked() {
 					s.wordFindTravel(v, 1)
+					widget.Changed(c)
 				}
 			}, uilayout.Middle(), uilayout.Gap(7))
 		}, uilayout.Pad(16), uilayout.Gap(10))

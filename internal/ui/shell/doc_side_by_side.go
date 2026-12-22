@@ -29,6 +29,7 @@ func (pair *wordSideBySide) follow(from *wordDocument, offset float32) {
 		target = pair.right
 	}
 	target.scrollTarget = &offset
+	formSignal(&target.viewportRevision).Notify()
 }
 
 func (s *Shell) registerWordSideBySide(add func(command.Command)) {

@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/ui/geom"
@@ -20,6 +21,7 @@ import (
 )
 
 func (s *Shell) drawRibbon(c *ui.Context, d *workspace.Doc) {
+	s.ribbonKeys.commands = s.ribbonKeys.commands[:0]
 	p := s.palette()
 	var items []ribbon.Item
 	for _, tab := range s.wordTabs(d) {
@@ -81,6 +83,10 @@ const (
 )
 
 func (s *Shell) drawRibbonItems(c *ui.Context, k kind.Kind, items []ribbon.Item) {
+	if observe := s.frameObserve; observe != nil {
+		start := time.Now()
+		defer func() { observe("ribbon_items", time.Since(start)) }()
+	}
 	p := s.palette()
 	for i, item := range items {
 		ui.Key(c, i, func() {
@@ -124,6 +130,10 @@ func (s *Shell) drawRibbonButton(c *ui.Context, k kind.Kind, it ribbon.Item) {
 }
 
 func (s *Shell) drawRibbonButtonPart(c *ui.Context, k kind.Kind, it ribbon.Item) {
+	if observe := s.frameObserve; observe != nil {
+		start := time.Now()
+		defer func() { observe("ribbon_button", time.Since(start)) }()
+	}
 	p := s.palette()
 	enabled, checked, stage := s.reg.State(it.Action)
 	xls := k == kind.XLS && s.activeXLS() != nil && s.activeXLS().book != nil

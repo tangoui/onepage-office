@@ -186,6 +186,8 @@ type pdfDocument struct {
 	fixed     *ofd.Document
 	exporting bool
 	pdfview.View
+	viewportRevision       *ui.Signal[struct{}]
+	pageRevision           *ui.Signal[struct{}]
 	reader                 pdfReader
 	pageAdjust             pdfPageAdjustments
 	catalog                pdfCatalogDialog
@@ -582,6 +584,7 @@ func (s *Shell) drawPDFReading(c *ui.Context, doc *workspace.Doc, view *pdfDocum
 }
 
 func (s *Shell) drawPDFDesk(c *ui.Context, view *pdfDocument, width, height float32, zoom int, dual bool) {
+	formSignal(&view.viewportRevision).Get(c)
 	p := s.palette()
 	s.preparePDFFormHighlight(view)
 	bg := p.Desk
@@ -638,14 +641,12 @@ func (s *Shell) drawPDFDesk(c *ui.Context, view *pdfDocument, width, height floa
 			x, y := view.JumpX(), view.JumpY()
 			scroll.ScrollTo(float64(x), float64(y))
 			view.SetScroll(x, y)
-			widget.Changed(c)
 		}
 		s.handlePDFPan(c, view, scroll)
 		view.reader.autoScroll(c, view, scroll)
 		x, y := scroll.Offset()
 		if float32(x) != view.ScrollX || float32(y) != view.ScrollY {
 			view.SetScroll(float32(x), float32(y))
-			widget.Changed(c)
 		}
 	})
 	if view.FindOpen && !view.Reading {
@@ -654,6 +655,17 @@ func (s *Shell) drawPDFDesk(c *ui.Context, view *pdfDocument, width, height floa
 	if view.renderError != "" {
 		widget.Toast(view.renderError)
 		view.renderError = ""
+	}
+}
+
+func (v *pdfDocument) SetScroll(x, y float32) {
+	oldX, oldY, oldPage := v.ScrollX, v.ScrollY, v.Current
+	v.View.SetScroll(x, y)
+	if oldX != v.ScrollX || oldY != v.ScrollY {
+		formSignal(&v.viewportRevision).Notify()
+	}
+	if oldPage != v.Current {
+		formSignal(&v.pageRevision).Notify()
 	}
 }
 

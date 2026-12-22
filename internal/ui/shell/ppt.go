@@ -67,6 +67,7 @@ type pptDocument struct {
 	fitWidth          bool    // the slide spans the stage width and scrolls
 	stageScroll       float32 // vertical scroll of a slide taller than the stage
 	stageScrollX      float32 // horizontal scroll of a slide wider than the stage
+	stageRevision     *ui.Signal[struct{}]
 	viewMode          int
 	origin            os.FileInfo
 	edit              *pptTextEdit
@@ -280,6 +281,7 @@ func (s *Shell) drawSlide(c *ui.Context, tab *workspace.Doc) {
 	if v == nil && tab.Path == "" {
 		v = newPPTDocument(pptx.New())
 		tab.Payload = v
+		widget.Changed(c)
 	}
 	if v == nil {
 		return

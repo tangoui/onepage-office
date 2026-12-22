@@ -41,6 +41,8 @@ func BeginFrame(c *ui.Context, revision *ui.Signal[struct{}]) {
 		switch k := key.(type) {
 		case weak.Pointer[bool]:
 			expired = k.Value() == nil
+		case weak.Pointer[string]:
+			expired = k.Value() == nil
 		case weak.Pointer[ui.Signal[bool]]:
 			expired = k.Value() == nil
 		}

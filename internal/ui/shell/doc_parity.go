@@ -425,8 +425,7 @@ func (s *Shell) drawWordParityDialog(c *ui.Context, v *wordDocument) {
 	if security {
 		title = i18n.T("doc.parity.macroSecurity")
 	}
-	open := true
-	widget.Dialog(c, &widget.DialogSpec{
+	widget.ModeDialog(c, &widget.DialogSpec{
 		Title: title, Width: 430, Centered: true, OK: i18n.T("shell.commands.close"), NoCancel: true,
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
@@ -447,10 +446,7 @@ func (s *Shell) drawWordParityDialog(c *ui.Context, v *wordDocument) {
 				s.drawWordAddins(c)
 			}, layout.Pad(16), layout.Gap(8))
 		},
-	}, &open)
-	if !open {
-		v.parityDialog = ""
-	}
+	}, &v.parityDialog)
 }
 
 func (s *Shell) drawWordAddins(c *ui.Context) {

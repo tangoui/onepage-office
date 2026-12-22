@@ -25,9 +25,11 @@ func (s *Shell) drawStatus(c *ui.Context, d *workspace.Doc) {
 	wordReady := word != nil && word.editor != nil
 	ppt := s.activePPT()
 	if view != nil {
+		formSignal(&view.pageRevision).Get(c)
 		left, indicators = pdfStatus(d, view)
 	}
 	if word != nil {
+		formSignal(&word.pageRevision).Get(c)
 		left, indicators = wordStatus(d, word)
 	}
 	if x != nil {
@@ -127,19 +129,18 @@ func (s *Shell) drawStatus(c *ui.Context, d *workspace.Doc) {
 				}
 			}, layout.Gap(1))
 			ui.Row(c, func() {
+				d.ObserveZoom(c)
 				s.zoomButton(c, d, i18n.T("statusbar.zoomOut"), "minus2", -workspace.ZoomStep)
 				ui.ConfigProvider(c).Components(uitheme.Components{Slider: uitheme.SliderToken{
 					RailSize: 3, RailBg: p.Line2, RailHoverBg: p.Line2, TrackBg: accent, TrackHoverBg: accent,
 					HandleSize: 12, HandleSizeHover: 12, HandleLineWidth: 1.5, HandleLineWidthHover: 1.5,
 					HandleColor: accent, HandleActiveColor: accent, HandleBg: p.Panel,
 				}}).Body(func() {
-					zoom := float64(d.Zoom)
-					if bindField(c, &zoom, func(signal *ui.Signal[float64]) *ui.SliderW {
-						// TODO(signals-field)
-						return ui.Slider(c, signal, float64(d.MinZoom()), workspace.MaxZoom).Step(workspace.ZoomStep).
-							A11yLabel(i18n.T("ribbon.toolbar.zoom2")).Layout(layout.Size(100, 20), layout.Margin(geom.VH(0, 4)))
-					}).Changed() {
-						s.ws.SetZoom(d.ID, int(zoom))
+					zoom := ui.UseSignal(c, float64(d.Zoom))
+					zoom.Set(float64(d.Zoom))
+					if ui.Slider(c, zoom, float64(d.MinZoom()), workspace.MaxZoom).Step(workspace.ZoomStep).
+						A11yLabel(i18n.T("ribbon.toolbar.zoom2")).Layout(layout.Size(100, 20), layout.Margin(geom.VH(0, 4))).Changed() {
+						s.ws.SetZoom(d.ID, int(zoom.Peek()))
 					}
 				})
 				s.zoomButton(c, d, i18n.T("statusbar.zoomIn"), "plus2", workspace.ZoomStep)
@@ -148,7 +149,6 @@ func (s *Shell) drawStatus(c *ui.Context, d *workspace.Doc) {
 					layout.H(20), layout.MinW(38), layout.End(), layout.Middle()).Radius(4)
 				if buttonHit(c, box, percent, false, p.Hover).Clicked {
 					s.ws.SetZoom(d.ID, workspace.DefaultZoom)
-					widget.Changed(c)
 				}
 			}, layout.Gap(3), layout.Middle())
 		}, layout.H(theme.StatusBarHeight-1), layout.Gap(16), layout.Middle(), layout.PadSE(0, 12, 10))
@@ -161,7 +161,6 @@ func (s *Shell) zoomButton(c *ui.Context, d *workspace.Doc, title, icon string, 
 		layout.Size(20, 20), layout.Center(), layout.Middle()).Radius(4)
 	if buttonHit(c, box, title, false, p.Hover).Clicked {
 		s.ws.SetZoom(d.ID, d.Zoom+delta)
-		widget.Changed(c)
 	}
 }
 

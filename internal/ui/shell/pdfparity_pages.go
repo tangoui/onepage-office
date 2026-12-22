@@ -209,10 +209,11 @@ func (s *Shell) drawPDFDeskew(c *ui.Context, v *pdfDocument, d *pdfPageAdjustmen
 	if p.source == nil {
 		return
 	}
-	if p.image == nil || p.angle != d.choiceSignal().Peek() {
-		p.angle = d.choiceSignal().Peek()
+	choice := d.choiceSignal().Get(c)
+	if p.image == nil || p.angle != choice {
+		p.angle = choice
 		p.image = p.source
-		if angle, valid := pdfDeskewAngle(d.choiceSignal().Peek()); valid && angle != 0 {
+		if angle, valid := pdfDeskewAngle(choice); valid && angle != 0 {
 			p.image = engine.DeskewPreview(p.source, angle)
 		}
 	}

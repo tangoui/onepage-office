@@ -104,6 +104,7 @@ type Shell struct {
 	openWindow         func(string)
 	queuedKeys         []input.KeyEvent
 	queuedZoom         []float32 // Ctrl+wheel deltas, zoomwheel.go
+	zoomInput          *ui.Signal[struct{}]
 	zoomWheel          float32
 	homeFilter         kind.Kind
 	homeStars          bool
@@ -282,10 +283,9 @@ func (s *Shell) draw(c *ui.Context) {
 		s.handleShortcut(c, key)
 	}
 	s.queuedKeys = s.queuedKeys[:0]
-	s.applyZoomWheel(c)
+	ui.Comp(c, applyZoomInput, s)
 	s.ribbonKeys.tabs = s.ribbonKeys.tabs[:0]
 	s.ribbonKeys.tabNames = s.ribbonKeys.tabNames[:0]
-	s.ribbonKeys.commands = s.ribbonKeys.commands[:0]
 	if view := s.activePDF(); view != nil && view.inlineText != nil {
 		if bounds, ok := c.RectOf(view.inlineText.field); ok && c.PointerDownOutside(bounds) {
 			s.finishPDFInlineText(view)
@@ -355,10 +355,12 @@ func (s *Shell) draw(c *ui.Context) {
 				s.measureDraw("menubar", func() { s.drawMenuBar(c, doc) })
 			}
 			if !s.collapsed {
-				s.measureDraw("ribbon", func() { s.drawRibbon(c, doc) })
+				ui.Comp(c, drawRibbonRegion, shellDocument{s, doc})
+			} else {
+				s.ribbonKeys.commands = s.ribbonKeys.commands[:0]
 			}
-			s.measureDraw("document", func() { s.drawDocument(c, doc) })
-			s.measureDraw("status", func() { s.drawStatus(c, doc) })
+			ui.Comp(c, drawDocumentRegion, shellDocument{s, doc})
+			ui.Comp(c, drawStatusRegion, shellDocument{s, doc})
 		}, layout.Grow(1), layout.Stretch()).Bg(p.App)
 		root.PaintOver(s.keyboardPointer.paint)
 		root.Focusable(input.CursorDefault)

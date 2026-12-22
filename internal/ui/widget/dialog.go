@@ -37,12 +37,27 @@ type dialogState struct {
 
 type modalFrame struct {
 	previous, current bool
+	masks             map[ui.ID]struct{}
 }
 
 // ModalOpen reports whether a mask covers the underlying document.
 func ModalOpen(c *ui.Context) bool {
 	state := windowFor(c)
-	return state != nil && (state.modal.previous || state.modal.current)
+	if state == nil {
+		return false
+	}
+	if state.modal.previous || state.modal.current {
+		return true
+	}
+	// A retained dialog's build body may not run when the root rebuilds.
+	// Its mask still owns the preceding frame's pointer input.
+	for id := range state.modal.masks {
+		if _, ok := c.RectOf(id); ok {
+			return true
+		}
+		delete(state.modal.masks, id)
+	}
+	return false
 }
 
 // Modal wraps the Tango dialog so document canvases can gate raw pointer events.
@@ -55,15 +70,26 @@ func Modal(c *ui.Context, open *ui.Signal[bool], title string) *ui.ModalW {
 
 // ModalMask creates a full-screen overlay and traps focus in it.
 func ModalMask(c *ui.Context, body func(), opts ...layout.Option) *ui.Box {
-	windowFor(c).modal.current = true
+	modal := &windowFor(c).modal
+	modal.current = true
 	mask := ui.Overlay(c, ui.OverlayOptions{Place: ui.ScreenFill}, body, opts...).
 		Bg(color.NRGBA{R: 15, G: 20, B: 30, A: 82})
 	c.TrapFocus(mask.ID())
+	if modal.masks == nil {
+		modal.masks = make(map[ui.ID]struct{})
+	}
+	modal.masks[mask.ID()] = struct{}{}
 	return mask
 }
 
 func Dialog(c *ui.Context, spec *DialogSpec, open *bool) {
 	DialogWithTab(c, spec, open, 0)
+}
+
+// ModeDialog uses a persistent mode value as the dialog's open state. Closing
+// clears that value even when the close handler runs in a retained child scope.
+func ModeDialog(c *ui.Context, spec *DialogSpec, mode *string) {
+	dialogWithOpen(c, spec, weak.Make(mode), *mode != "", func() { *mode = "" }, 0)
 }
 
 func DialogWithTab(c *ui.Context, spec *DialogSpec, open *bool, initialTab int) {

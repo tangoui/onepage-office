@@ -34,8 +34,7 @@ func (s *Shell) drawWordTableConversion(c *ui.Context, v *wordDocument) {
 	if p.convertTable == "text" {
 		title = i18n.T("doc.dropdown.tableToText")
 	}
-	open := true
-	widget.Dialog(c, &widget.DialogSpec{
+	widget.ModeDialog(c, &widget.DialogSpec{
 		Title: title, Width: 420, Centered: true,
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
@@ -52,8 +51,5 @@ func (s *Shell) drawWordTableConversion(c *ui.Context, v *wordDocument) {
 			s.wordChanged(v)
 			return true
 		},
-	}, &open)
-	if !open {
-		p.convertTable = ""
-	}
+	}, &p.convertTable)
 }

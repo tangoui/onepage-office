@@ -95,6 +95,7 @@ func (d *xlsDocument) renameValueSignal() *ui.Signal[string] {
 type xlsSheetView struct {
 	sheetview.View
 	sheetview.Selection
+	viewportRevision                     *ui.Signal[struct{}]
 	grid                                 sheetview.Grid
 	dragArea                             sheetview.Area
 	fill                                 *xlsFillDrag
@@ -111,6 +112,21 @@ type xlsSheetView struct {
 	chartID                              string
 	chartDrag                            xlsChartDrag
 	bar                                  *xlsBarDrag
+}
+
+type xlsScrollPosition struct {
+	row, col int
+	x, y     float32
+}
+
+func (v *xlsSheetView) scrollPosition() xlsScrollPosition {
+	return xlsScrollPosition{v.ScrollRow, v.ScrollCol, v.OffsetX, v.OffsetY}
+}
+
+func (v *xlsSheetView) publishScroll(before xlsScrollPosition) {
+	if before != v.scrollPosition() {
+		formSignal(&v.viewportRevision).Notify()
+	}
 }
 
 func (s *Shell) activeXLS() *xlsDocument {
@@ -314,6 +330,7 @@ func (s *Shell) drawSheet(c *ui.Context, d *workspace.Doc) {
 			x.source, _ = readXLSSource(d.Path)
 		}
 		d.Payload = x
+		widget.Changed(c)
 	}
 	if x.openError != nil {
 		ui.Row(c, func() {

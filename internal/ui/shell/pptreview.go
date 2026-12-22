@@ -21,7 +21,6 @@ import (
 )
 
 type pptReviewState struct {
-	commentOpen                               bool
 	commentScope                              string
 	showLanguage, advancedMarkup              bool
 	speech                                    pptSpeechState
@@ -143,9 +142,11 @@ func (s *Shell) drawPPTReview(c *ui.Context, v *pptDocument, tab *workspace.Doc)
 					ui.Row(c, func() {
 						if ui.Button(c, i18n.T("ribbon.toolbar.previous")).Small().Clicked() {
 							v.goToPPTComments(-1)
+							widget.Changed(c)
 						}
 						if ui.Button(c, i18n.T("ribbon.toolbar.next")).Small().Clicked() {
 							v.goToPPTComments(1)
+							widget.Changed(c)
 						}
 					}, layout.Gap(6))
 				}

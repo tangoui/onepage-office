@@ -40,6 +40,8 @@ type wordDocument struct {
 	page, dragPage    int
 	dragging          bool
 	scrollX, scrollY  float32
+	viewportRevision  *ui.Signal[struct{}]
+	pageRevision      *ui.Signal[struct{}]
 	jump              bool
 	jumpPage          int
 	jumpOffset        float32
@@ -204,6 +206,7 @@ func (v *wordDocument) pages() []layout.Page {
 }
 
 func (s *Shell) drawWordDocument(c *ui.Context, tab *workspace.Doc, view *wordDocument) {
+	tab.ObserveZoom(c)
 	p := s.palette()
 	sidebar := s.aiSidebarWidth(c, tab)
 	width := c.Size().W
@@ -362,6 +365,8 @@ func wordPagePositions(pages []layout.Page, width, zoom float32, twoPages bool) 
 }
 
 func (s *Shell) drawWordPages(c *ui.Context, tab *workspace.Doc, v *wordDocument, width, height float32) {
+	formSignal(&v.viewportRevision).Get(c)
+	tab.ObserveZoom(c)
 	p := s.palette()
 	if s.flags["ruler"] && v.mode == wordPage && v.sideBySide == nil {
 		height -= 22
@@ -391,7 +396,11 @@ func (s *Shell) drawWordPages(c *ui.Context, tab *workspace.Doc, v *wordDocument
 		return page.y+page.h >= v.scrollY
 	})
 	hi := sort.Search(len(positions), func(i int) bool { return positions[i].y > v.scrollY+height })
-	v.page = min(lo, max(0, len(positions)-1))
+	page := min(lo, max(0, len(positions)-1))
+	if page != v.page {
+		v.page = page
+		formSignal(&v.pageRevision).Notify()
+	}
 	ui.Key(c, tab.ID, func() {
 		scroll := ui.Scroll(c, func() {
 			stack := ui.StackBox(c, func() {
@@ -500,7 +509,7 @@ func (s *Shell) drawWordPages(c *ui.Context, tab *workspace.Doc, v *wordDocument
 				v.sideBySide.follow(v, float32(y))
 			}
 			v.scrollX, v.scrollY = float32(x), float32(y)
-			widget.Changed(c)
+			formSignal(&v.viewportRevision).Notify()
 		}
 	})
 }

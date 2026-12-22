@@ -100,12 +100,11 @@ func (s *Shell) drawPPTReviewDropdownDialogs(c *ui.Context, tab *workspace.Doc, 
 			}}, &d.showLanguage)
 	}
 	if d.commentScope != "" {
-		d.commentOpen = true
 		slides, key := []*pptx.Slide{v.current()}, "deleteSlide"
 		if d.commentScope == "deck" {
 			slides, key = v.p.Slides, "deleteDeck"
 		}
-		widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("slides.parity.deleteComment"), Width: 440,
+		widget.ModeDialog(c, &widget.DialogSpec{Title: i18n.T("slides.parity.deleteComment"), Width: 440,
 			Body: func(c *ui.Context, _ int) {
 				ui.Row(c, func() { label(c, i18n.T("slides.dropdown.review."+key), 13, s.palette().Ink) }, layout.Pad(16))
 			}, OnOK: func() bool {
@@ -119,10 +118,7 @@ func (s *Shell) drawPPTReviewDropdownDialogs(c *ui.Context, tab *workspace.Doc, 
 					v.changed(tab)
 				}
 				return true
-			}}, &d.commentOpen)
-		if !d.commentOpen {
-			d.commentScope = ""
-		}
+			}}, &d.commentScope)
 	}
 	s.drawPPTSpeech(c, v)
 }

@@ -37,6 +37,7 @@ func (s *Shell) drawWordPage(c *ui.Context, v *wordDocument, i int, page layout.
 	liveSpelling := v.editor != nil && !s.st.Settings().DisableLiveSpelling
 	box.Paint(func(list *paint.List, r geom.Rect) {
 		widget.Observe(c)
+		formSignal(&v.viewportRevision).Get(c)
 		s.measureDraw("word_page_paint", func() {
 			list.Clip(r, geom.Rad(0))
 			painter := wordPainter{list: list, view: v, ink: s.palette().PaperInk, scale: g.scale, showGrid: s.flags["docGrid"], liveSpelling: liveSpelling}
@@ -735,6 +736,7 @@ type wordRulerDrag struct {
 }
 
 func (s *Shell) drawWordRuler(c *ui.Context, v *wordDocument, width, zoom float32) {
+	formSignal(&v.pageRevision).Get(c)
 	p := s.palette()
 	pw := float32(640) * zoom
 	left, right := pw*.11, pw*.89

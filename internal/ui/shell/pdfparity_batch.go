@@ -63,12 +63,13 @@ func (s *Shell) drawPDFRibbonBatch(c *ui.Context, v *pdfDocument) {
 						s.pdfDialogError(err)
 					} else if len(files) != 0 {
 						d.files, d.err = files, ""
+						widget.Changed(c)
 					}
 				}
 				if isRename {
 					ui.Input(c, d.prefixSignal()).A11yLabel(i18n.T("pdf.parity.renamePrefix")).Placeholder(i18n.T("pdf.parity.renamePrefix")).Changed()
 				}
-				plan, _ := ops.PlanPDFRename(d.files, d.prefixSignal().Peek())
+				plan, _ := ops.PlanPDFRename(d.files, d.prefixSignal().Get(c))
 				ui.Scroll(c, func() {
 					for i, file := range d.files {
 						name := filepath.Base(file)
@@ -88,6 +89,7 @@ func (s *Shell) drawPDFRibbonBatch(c *ui.Context, v *pdfDocument) {
 			}
 			if !isRename {
 				s.startPDFBatchPrint(v)
+				widget.Changed(c)
 				return false
 			}
 			plan, err := ops.PlanPDFRename(d.files, d.prefixSignal().Peek())

@@ -3,7 +3,6 @@ package shell
 import (
 	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/ui/input"
-	"onepage-office/internal/ui/widget"
 
 	"onepage-office/internal/core/workspace"
 )
@@ -25,7 +24,8 @@ func zoomWheelEvent(event input.Event) (float32, bool) {
 }
 
 // applyZoomWheel turns the queued Ctrl+wheel deltas into zoom steps.
-func (s *Shell) applyZoomWheel(c *ui.Context) {
+func applyZoomInput(c *ui.Context, s *Shell) {
+	formSignal(&s.zoomInput).Get(c)
 	steps := 0
 	for _, dy := range s.queuedZoom {
 		if dy >= zoomWheelNotch || dy <= -zoomWheelNotch {
@@ -53,5 +53,4 @@ func (s *Shell) applyZoomWheel(c *ui.Context) {
 		return
 	}
 	s.ws.SetZoom(d.ID, d.Zoom+steps*workspace.ZoomStep)
-	widget.Changed(c)
 }

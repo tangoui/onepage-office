@@ -27,6 +27,8 @@ import (
 )
 
 func (s *Shell) drawXLSGrid(c *ui.Context, x *xlsDocument) {
+	_, view := x.current()
+	formSignal(&view.viewportRevision).Get(c)
 	ui.Column(c, func() {
 		ui.Row(c, func() {
 			ui.StackBox(c, func() {
@@ -45,6 +47,7 @@ func (s *Shell) drawXLSGrid(c *ui.Context, x *xlsDocument) {
 
 func (s *Shell) drawXLSGridBody(c *ui.Context, x *xlsDocument) {
 	ws, view := x.current()
+	formSignal(&view.viewportRevision).Get(c)
 	view.OutlineWidth, view.OutlineHeight = 0, 0
 	if depth := xlsOutlineDepth(ws.OutlineGroups(true)); depth > 0 {
 		view.OutlineWidth = float32(depth+1) * xlsOutlineTrack
@@ -109,9 +112,10 @@ func (s *Shell) drawXLSGridBody(c *ui.Context, x *xlsDocument) {
 		if c.PointerMods().Has(input.ModShift) && dx == 0 {
 			dx, dy = dy, 0
 		}
+		before := view.scrollPosition()
 		view.ScrollBy(ws, dx, dy)
 		grid = view.Layout(ws, r.Size(), zoom).WithFillHandle(view.Primary())
-		widget.Changed(c)
+		view.publishScroll(before)
 	}
 	view.grid = grid
 	charts := x.book.Charts(ws.Name())
@@ -143,6 +147,7 @@ func (s *Shell) drawXLSGridBody(c *ui.Context, x *xlsDocument) {
 	}
 	box.Paint(func(l *paint.List, bounds geom.Rect) {
 		widget.Observe(c)
+		formSignal(&view.viewportRevision).Get(c)
 		// Rendering uses the solved viewport. Input independently computes
 		// its grid from the last geometry at the start of each build.
 		view.grid = view.Layout(ws, bounds.Size(), zoom).WithFillHandle(view.Primary())

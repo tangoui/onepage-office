@@ -53,6 +53,7 @@ func xlsThumb(n float32, first, visible, total int) (pos, size float32) {
 
 func (s *Shell) drawXLSScrollbar(c *ui.Context, x *xlsDocument, row bool) {
 	ws, v := x.current()
+	formSignal(&v.viewportRevision).Get(c)
 	p := s.palette()
 	// Pointer-only: keyboard and assistive users scroll by moving the
 	// active cell, which the grid already exposes.
@@ -88,15 +89,17 @@ func (s *Shell) drawXLSScrollbar(c *ui.Context, x *xlsDocument, row bool) {
 		if at < pos {
 			page = -page
 		}
+		before := v.scrollPosition()
 		v.ScrollTo(row, frozen+max(0, first+page))
-		widget.Changed(c)
+		v.publishScroll(before)
 	case hit.Pressed() && v.bar != nil && v.bar.row == row:
 		if span := length - thumb; span > 0 {
 			frac := max(0, min(1, (at-v.bar.grab)/span))
 			target := frozen + int(frac*float32(total-visible)+.5)
 			if target != frozen+first {
+				before := v.scrollPosition()
 				v.ScrollTo(row, target)
-				widget.Changed(c)
+				v.publishScroll(before)
 			}
 		}
 	case !hit.Pressed() && v.bar != nil && v.bar.row == row:

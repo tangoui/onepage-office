@@ -79,6 +79,7 @@ func (v *pptDocument) stageRect(r geom.Rect, zoom int) (geom.Rect, float32) {
 }
 
 func (s *Shell) drawPPTStage(c *ui.Context, tab *workspace.Doc, v *pptDocument, left float32) {
+	formSignal(&v.stageRevision).Get(c)
 	p := s.palette()
 	h := c.Size().H - theme.TabBarHeight - theme.MenuBarHeight - theme.StatusBarHeight
 	if !s.collapsed {
@@ -105,15 +106,18 @@ func (s *Shell) drawPPTStage(c *ui.Context, tab *workspace.Doc, v *pptDocument, 
 	if v.current() == nil {
 		return
 	}
+	oldX, oldY := v.stageScrollX, v.stageScroll
 	if dx, dy, ok := c.WheelFor(box.ID()); ok {
 		if c.PointerMods().Has(input.ModShift) && dx == 0 {
 			dx, dy = dy, 0
 		}
 		v.stageScroll += dy
 		v.stageScrollX += dx
-		widget.Changed(c)
 	}
 	area, scale := v.stageRect(box.Rect(), tab.Zoom)
+	if oldX != v.stageScrollX || oldY != v.stageScroll {
+		formSignal(&v.stageRevision).Notify()
+	}
 	modal := widget.ModalOpen(c)
 	if modal && v.finishPPTDrag(tab) {
 		widget.Changed(c)
@@ -193,6 +197,7 @@ func (s *Shell) drawPPTStage(c *ui.Context, tab *workspace.Doc, v *pptDocument, 
 	}
 	box.Paint(func(l *paint.List, r geom.Rect) {
 		widget.Observe(c)
+		formSignal(&v.stageRevision).Get(c)
 		area, scale := v.stageRect(r, tab.Zoom)
 		shadows := []paint.Shadow{{Y: 2, Blur: 6, Color: color.NRGBA{A: 38}}, {Y: 16, Blur: 40, Spread: -16, Color: color.NRGBA{A: 89}}}
 		if phase >= 1 && slidepaint.HasOpaqueBackground(v.current(), v.p) {

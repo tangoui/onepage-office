@@ -12,6 +12,7 @@ import (
 	"onepage-office/internal/core/i18n"
 	"onepage-office/internal/core/kind"
 	"onepage-office/internal/core/workspace"
+	"onepage-office/internal/ui/widget"
 )
 
 func (s *Shell) drawDocument(c *ui.Context, d *workspace.Doc) {
@@ -22,6 +23,7 @@ func (s *Shell) drawDocument(c *ui.Context, d *workspace.Doc) {
 	if d.Kind == kind.DOC {
 		if d.Payload == nil && d.Path == "" {
 			d.Payload = newWordDocument()
+			widget.Changed(c)
 		}
 		if view := s.activeDocument(); view != nil {
 			s.drawWordDocument(c, d, view)

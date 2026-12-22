@@ -28,6 +28,7 @@ func (s *Shell) drawPPTWPSSpelling(c *ui.Context, v *pptDocument) {
 								v.viewMode, v.edit = 0, nil
 								v.view().Selected = []int{issue.ShapeID}
 								d.open = false
+								widget.Changed(c)
 							}
 						})
 					}

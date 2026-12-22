@@ -505,6 +505,7 @@ func (s *Shell) drawWordInsertDialogs(c *ui.Context, v *wordDocument) {
 				p.colsSignal().Set(4)
 				p.rowsSignal().Set(3)
 				p.tableHeaderSignal().Set(true)
+				widget.Changed(c)
 			}
 		}, uilayout.Gap(3), uilayout.Pad(14))
 	}}, &p.tablePicker)

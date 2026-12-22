@@ -80,6 +80,7 @@ func (s *Shell) drawPDFSide(c *ui.Context, v *pdfDocument, width float32) {
 }
 
 func (s *Shell) drawPDFThumbs(c *ui.Context, v *pdfDocument, width float32) {
+	formSignal(&v.pageRevision).Get(c)
 	p := s.palette()
 	if v.fixed == nil {
 		ui.Row(c, func() {

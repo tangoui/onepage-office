@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/tangoui/tango/ui"
+
 	"onepage-office/internal/core/i18n"
 	"onepage-office/internal/core/kind"
 )
@@ -35,9 +37,18 @@ type Doc struct {
 	PartialContent bool
 	untitledNumber int
 	views          int
+	zoomRevision   *ui.Signal[struct{}]
 }
 
 func (d *Doc) ViewCount() int { return d.views }
+
+// ObserveZoom registers a dependency on this document's zoom.
+func (d *Doc) ObserveZoom(c *ui.Context) {
+	if d.zoomRevision == nil {
+		d.zoomRevision = ui.NewSignal(struct{}{})
+	}
+	d.zoomRevision.Get(c)
+}
 
 // DisplayTitle renders generated titles in the current interface language.
 func (d *Doc) DisplayTitle() string {
@@ -262,7 +273,13 @@ func (d *Doc) MinZoom() int {
 
 func (w *Workspace) SetZoom(id string, v int) {
 	if d := w.find(id); d != nil {
-		d.Zoom = max(d.MinZoom(), min(MaxZoom, v))
+		zoom := max(d.MinZoom(), min(MaxZoom, v))
+		if zoom != d.Zoom {
+			d.Zoom = zoom
+			if d.zoomRevision != nil {
+				d.zoomRevision.Notify()
+			}
+		}
 	}
 }
 
