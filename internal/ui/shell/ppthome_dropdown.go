@@ -21,7 +21,8 @@ type pptHomeState struct {
 
 	reuseDeck                    *pptx.Presentation
 	reuseSelected                []*ui.Signal[bool]
-	mode, align, from, to        string
+	mode, align                  string
+	from, to                     *ui.Signal[string]
 	section                      int
 	intersect, sectionsCollapsed bool
 	pasteModeState               *ui.Signal[string]
@@ -65,7 +66,10 @@ func (s *Shell) pptHomeDropdown(c *ui.Context, anchor geom.Rect, v *pptDocument,
 		return []widget.MenuItem{
 			s.pptMenuCommand(c, "ribbon.toolbar.newSlide", "newslide", "p:new"),
 			s.pptMenuCommand(c, "slides.thumbs.duplicateSlide", "dup", "p:slide:duplicate"),
-			{Label: key("outline"), Run: func() { d.mode, d.from = "outline", "" }},
+			{Label: key("outline"), Run: func() {
+				d.mode = "outline"
+				formSignal(&d.from).Set("")
+			}},
 			{Label: key("reuse"), Disabled: s.opener == nil, Run: func() { s.openPPTReuseSlides(v) }},
 			{Separator: true},
 			{Label: key("layoutNew"), Run: func() { v.dialog.gallery, v.dialog.anchor = title, anchor }},
@@ -85,8 +89,14 @@ func (s *Shell) pptHomeDropdown(c *ui.Context, anchor geom.Rect, v *pptDocument,
 		}
 		has := len(sections) > 0
 		return []widget.MenuItem{
-			{Label: key("addSection"), Disabled: current == v.index, Run: func() { d.mode, d.section, d.from = "addSection", v.index, "" }},
-			{Label: key("renameSection"), Disabled: current < 0, Run: func() { d.mode, d.section, d.from = "renameSection", current, name }},
+			{Label: key("addSection"), Disabled: current == v.index, Run: func() {
+				d.mode, d.section = "addSection", v.index
+				formSignal(&d.from).Set("")
+			}},
+			{Label: key("renameSection"), Disabled: current < 0, Run: func() {
+				d.mode, d.section = "renameSection", current
+				formSignal(&d.from).Set(name)
+			}},
 			{Separator: true},
 			{Label: key("removeSection"), Disabled: current < 0, Run: func() {
 				if v.p.RemoveSection(current) {
@@ -106,7 +116,11 @@ func (s *Shell) pptHomeDropdown(c *ui.Context, anchor geom.Rect, v *pptDocument,
 		return []widget.MenuItem{
 			s.pptMenuCommand(c, "ribbon.toolbar.find", "find", "p:find"),
 			s.pptMenuCommand(c, "word.review.replace", "rotate", "p:wps:replace"),
-			{Label: key("replaceFont"), Run: func() { d.mode, d.from, d.to = "replaceFont", "", "" }},
+			{Label: key("replaceFont"), Run: func() {
+				d.mode = "replaceFont"
+				formSignal(&d.from).Set("")
+				formSignal(&d.to).Set("")
+			}},
 		}
 	case key("selection"):
 		return []widget.MenuItem{
@@ -131,7 +145,11 @@ func (s *Shell) pptHomeDropdown(c *ui.Context, anchor geom.Rect, v *pptDocument,
 	case key("settings"):
 		return []widget.MenuItem{{Label: key("settings"), Sub: func() []widget.MenuItem {
 			return []widget.MenuItem{
-				{Label: i18n.T("ribbon.toolbar.font"), Run: func() { d.mode, d.from, d.to = "font", "", "" }},
+				{Label: i18n.T("ribbon.toolbar.font"), Run: func() {
+					d.mode = "font"
+					formSignal(&d.from).Set("")
+					formSignal(&d.to).Set("")
+				}},
 				s.pptMenuCommand(c, "slides.dropdown.home.format", "crop", "p:size2"),
 			}
 		}}}
@@ -188,18 +206,18 @@ func (s *Shell) drawPPTHomeDialogs(c *ui.Context, tab *workspace.Doc, v *pptDocu
 		}
 		spec.Body = column(func() {
 			if d.mode == "replaceFont" {
-				wordTextField(c, i18n.T("ribbon.toolbar.find"), &d.from)
+				wordTextSignal(c, i18n.T("ribbon.toolbar.find"), formSignal(&d.from))
 			}
-			wordTextField(c, i18n.T("ribbon.toolbar.font"), &d.to)
+			wordTextSignal(c, i18n.T("ribbon.toolbar.font"), formSignal(&d.to))
 		})
 		spec.OnOK = func() bool {
-			font := strings.TrimSpace(d.to)
-			if font == "" || d.mode == "replaceFont" && strings.TrimSpace(d.from) == "" {
+			font := strings.TrimSpace(formSignal(&d.to).Peek())
+			if font == "" || d.mode == "replaceFont" && strings.TrimSpace(formSignal(&d.from).Peek()) == "" {
 				return false
 			}
 			restore := v.deckState()
 			if d.mode == "replaceFont" {
-				if v.p.ReplaceSlideFont(d.from, font) > 0 {
+				if v.p.ReplaceSlideFont(formSignal(&d.from).Peek(), font) > 0 {
 					v.finishPPTDeckEdit(tab, restore)
 				}
 			} else if v.format("font", font) {
@@ -208,9 +226,9 @@ func (s *Shell) drawPPTHomeDialogs(c *ui.Context, tab *workspace.Doc, v *pptDocu
 			return true
 		}
 	case "addSection", "renameSection":
-		spec.Body = column(func() { wordTextField(c, i18n.T("slides.review.sectionName"), &d.from) })
+		spec.Body = column(func() { wordTextSignal(c, i18n.T("slides.review.sectionName"), formSignal(&d.from)) })
 		spec.OnOK = func() bool {
-			if err := v.p.SetSection(d.section, d.from); err != nil {
+			if err := v.p.SetSection(d.section, formSignal(&d.from).Peek()); err != nil {
 				widget.Toast(err.Error())
 				return false
 			}
@@ -232,12 +250,9 @@ func (s *Shell) drawPPTHomeDialogs(c *ui.Context, tab *workspace.Doc, v *pptDocu
 		spec.OnOK = func() bool { s.pastePPTMode(c, v, d.pasteModeSignal().Peek()); return true }
 	case "outline":
 		spec.Body = column(func() {
-			bindField(c, &d.from, func(signal *ui.Signal[string]) *ui.TextAreaW {
-				// TODO(signals-field)
-				return ui.TextArea(c, signal).Rows(7).A11yLabel(spec.Title)
-			})
+			ui.TextArea(c, formSignal(&d.from)).Rows(7).A11yLabel(spec.Title).Changed()
 		})
-		spec.OnOK = func() bool { return v.pptSlidesFromOutline(tab, d.from) }
+		spec.OnOK = func() bool { return v.pptSlidesFromOutline(tab, formSignal(&d.from).Peek()) }
 	default:
 		return
 	}

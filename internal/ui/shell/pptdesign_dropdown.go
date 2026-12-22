@@ -39,7 +39,10 @@ func (s *Shell) pptDesignDropdown(c *ui.Context, bounds geom.Rect, v *pptDocumen
 			{Separator: true},
 			s.pptMenuCommand(c, "ribbon.toolbar.reset", "rotate", "p:reset"),
 			{Separator: true},
-			{Label: i18n.T("slides.dropdown.design.customText"), Run: func() { v.home.mode, v.home.to = "font", "" }},
+			{Label: i18n.T("slides.dropdown.design.customText"), Run: func() {
+				v.home.mode = "font"
+				formSignal(&v.home.to).Set("")
+			}},
 		}
 	case i18n.T("slides.parity.unifyFont"):
 		return []widget.MenuItem{s.pptMenuCommand(c, "slides.dropdown.design.bulkFont", "text", "p:wps:font")}

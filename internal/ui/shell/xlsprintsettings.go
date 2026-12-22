@@ -15,7 +15,7 @@ type xlsPrintSettingsDialog struct {
 	open, locked bool
 	doc          *xlsDocument
 	sheet, title string
-	first, last  string
+	first, last  *ui.Signal[string]
 }
 
 func (s *Shell) openXLSPrintSettings(x *xlsDocument, title string) {
@@ -24,10 +24,10 @@ func (s *Shell) openXLSPrintSettings(x *xlsDocument, title string) {
 	d := xlsPrintSettingsDialog{open: true, doc: x, sheet: ws.Name(), title: title, locked: x.book.StructureLocked()}
 	switch title {
 	case i18n.T("ribbon.toolbar.printTitles"):
-		d.first = settings.TitleRows.Format(true)
-		d.last = settings.TitleColumns.Format(false)
+		d.first = ui.NewSignal(settings.TitleRows.Format(true))
+		d.last = ui.NewSignal(settings.TitleColumns.Format(false))
 	case i18n.T("ribbon.toolbar.headerFooter"):
-		d.first, d.last = settings.Header, settings.Footer
+		d.first, d.last = ui.NewSignal(settings.Header), ui.NewSignal(settings.Footer)
 	}
 	s.xlsSettings = d
 }
@@ -48,17 +48,14 @@ func (s *Shell) drawXLSPrintSettings(c *ui.Context) {
 			ui.Column(c, func() {
 				switch {
 				case titles:
-					wordTextField(c, i18n.T("sheet.print.repeatRows"), &d.first)
-					wordTextField(c, i18n.T("sheet.print.repeatColumns"), &d.last)
+					wordTextSignal(c, i18n.T("sheet.print.repeatRows"), formSignal(&d.first))
+					wordTextSignal(c, i18n.T("sheet.print.repeatColumns"), formSignal(&d.last))
 				case captions:
-					wordTextField(c, i18n.T("sheet.print.header"), &d.first)
-					wordTextField(c, i18n.T("sheet.print.footer"), &d.last)
+					wordTextSignal(c, i18n.T("sheet.print.header"), formSignal(&d.first))
+					wordTextSignal(c, i18n.T("sheet.print.footer"), formSignal(&d.last))
 				default:
 					name := i18n.T("shell.protection.passwordToOpen")
-					bindField(c, &d.first, func(signal *ui.Signal[string]) *ui.InputW {
-						// TODO(signals-field)
-						return ui.Input(c, signal).Password().A11yLabel(name).Placeholder(name).Layout(layout.Self(layout.AlignStretch))
-					})
+					ui.Input(c, formSignal(&d.first)).Password().A11yLabel(name).Placeholder(name).Layout(layout.Self(layout.AlignStretch)).Changed()
 				}
 			}, layout.Pad(16), layout.Gap(8))
 		},
@@ -66,21 +63,21 @@ func (s *Shell) drawXLSPrintSettings(c *ui.Context) {
 			var op sheet.Op
 			switch {
 			case titles:
-				rows, err := sheet.ParsePrintTracks(d.first, true)
+				rows, err := sheet.ParsePrintTracks(formSignal(&d.first).Peek(), true)
 				if err != nil {
 					xlsToast(err)
 					return false
 				}
-				cols, err := sheet.ParsePrintTracks(d.last, false)
+				cols, err := sheet.ParsePrintTracks(formSignal(&d.last).Peek(), false)
 				if err != nil {
 					xlsToast(err)
 					return false
 				}
 				op = sheet.SetPrintTitles{Sheet: d.sheet, Rows: rows, Columns: cols}
 			case captions:
-				op = sheet.SetPrintHeaderFooter{Sheet: d.sheet, Header: xlsPrintCaption(d.first), Footer: xlsPrintCaption(d.last)}
+				op = sheet.SetPrintHeaderFooter{Sheet: d.sheet, Header: xlsPrintCaption(formSignal(&d.first).Peek()), Footer: xlsPrintCaption(formSignal(&d.last).Peek())}
 			default:
-				op = sheet.ProtectWorkbook{Password: d.first, Enable: !d.locked}
+				op = sheet.ProtectWorkbook{Password: formSignal(&d.first).Peek(), Enable: !d.locked}
 			}
 			if err := d.doc.mutate(op); err != nil {
 				xlsToast(err)

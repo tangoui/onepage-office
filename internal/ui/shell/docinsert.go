@@ -48,7 +48,8 @@ type wordInsertState struct {
 	cropEdge                                                                   int
 	hoverRows, hoverCols                                                       int
 	endnote                                                                    bool
-	headerText, noteText, link, linkText, textValue, textMode                  string
+	noteText, link, linkText, textMode                                         string
+	textValue                                                                  *ui.Signal[string]
 	section                                                                    int
 	image                                                                      *docx.Image
 	drag                                                                       *wordObjectDrag
@@ -67,6 +68,7 @@ type wordInsertStateTableFormValues struct {
 }
 
 type wordInsertStateHeaderFormValues struct {
+	text       string
 	footer     bool
 	firstPage  bool
 	pageNumber bool
@@ -86,6 +88,15 @@ func (d *wordInsertState) rowsSignal() *ui.Signal[float64] {
 
 func (d *wordInsertState) tableHeaderSignal() *ui.Signal[bool] {
 	return ui.Field(formSignal(&d.tableForm), func(v *wordInsertStateTableFormValues) *bool { return &v.tableHeader })
+}
+
+func (d *wordInsertState) headerTextSignal() *ui.Signal[string] {
+	return ui.Field(formSignal(&d.headerForm), func(v *wordInsertStateHeaderFormValues) *string { return &v.text })
+}
+
+func (d *wordInsertState) openTextDialog(mode string) {
+	d.textMode, d.textDialog = mode, true
+	formSignal(&d.textValue).Set("")
 }
 
 func (d *wordInsertState) footerSignal() *ui.Signal[bool] {
@@ -204,7 +215,7 @@ func (s *Shell) wordInsertCommand(key string) {
 	case "d:img":
 		s.pickWordImage(v, false)
 	case "d:tb":
-		p.textMode, p.textValue, p.textDialog = i18n.T("ribbon.toolbar.textBox"), "", true
+		p.openTextDialog(i18n.T("ribbon.toolbar.textBox"))
 	case "d:hdr":
 		s.openWordHeader(v, e.SectionIndex(), false, false)
 	case "d:num":
@@ -333,10 +344,11 @@ func (s *Shell) openWordHeader(v *wordDocument, section int, footer, pageNumber 
 			content = append(content, (layout.Para{Runs: para.Runs}).Text())
 		}
 	}
-	p.headerText = strings.Join(content, "\n")
-	if pageNumber && p.headerText == "" {
-		p.headerText = i18n.T("word.insert.page")
+	text := strings.Join(content, "\n")
+	if pageNumber && text == "" {
+		text = i18n.T("word.insert.page")
 	}
+	p.headerTextSignal().Set(text)
 }
 
 func (s *Shell) wordObjectMenu(c *ui.Context, r geom.Rect, title string) bool {
@@ -415,9 +427,9 @@ func (s *Shell) wordObjectMenu(c *ui.Context, r geom.Rect, title string) bool {
 			})
 		}
 	case i18n.T("ribbon.toolbar.textBox"):
-		add(i18n.T("word.insert.horizontalTextBox"), func() { p.textMode, p.textValue, p.textDialog = i18n.T("ribbon.toolbar.textBox"), "", true })
-		add(i18n.T("word.insert.verticalTextBox"), func() { p.textMode, p.textValue, p.textDialog = i18n.T("word.insert.verticalTextBox"), "", true })
-		add(i18n.T("doc.dropdown.multilineText"), func() { p.textMode, p.textValue, p.textDialog = i18n.T("doc.dropdown.multilineText"), "", true })
+		add(i18n.T("word.insert.horizontalTextBox"), func() { p.openTextDialog(i18n.T("ribbon.toolbar.textBox")) })
+		add(i18n.T("word.insert.verticalTextBox"), func() { p.openTextDialog(i18n.T("word.insert.verticalTextBox")) })
+		add(i18n.T("doc.dropdown.multilineText"), func() { p.openTextDialog(i18n.T("doc.dropdown.multilineText")) })
 	case i18n.T("ribbon.toolbar.equation"):
 		for _, formula := range wordEquations() {
 			add(formula.name, func() {
@@ -527,7 +539,7 @@ func (s *Shell) drawWordInsertDialogs(c *ui.Context, v *wordDocument) {
 	}}, &p.tableDialog)
 	widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("ribbon.toolbar.headerFooter"), Width: 440, Centered: true, Body: func(c *ui.Context, _ int) {
 		ui.Column(c, func() {
-			wordTextField(c, i18n.T("word.insert.content"), &p.headerText)
+			wordTextSignal(c, i18n.T("word.insert.content"), p.headerTextSignal())
 			ui.Checkbox(c, i18n.T("word.insert.editFooter"), p.footerSignal()).Changed()
 			ui.Checkbox(c, i18n.T("word.insert.differentFirstPage"), p.firstPageSignal()).Changed()
 			ui.Checkbox(c, i18n.T("word.insert.insertPageNumber"), p.pageNumberSignal()).Changed()
@@ -538,7 +550,7 @@ func (s *Shell) drawWordInsertDialogs(c *ui.Context, v *wordDocument) {
 			where = "first"
 			e.EditSections(func(sections []docx.Section) []docx.Section { sections[p.section].TitlePg = true; return sections })
 		}
-		if err := e.SetHeaderFooter(p.section, where, p.footerSignal().Peek(), p.headerText, p.pageNumberSignal().Peek()); err != nil {
+		if err := e.SetHeaderFooter(p.section, where, p.footerSignal().Peek(), p.headerTextSignal().Peek(), p.pageNumberSignal().Peek()); err != nil {
 			widget.Toast(err.Error())
 			return false
 		}
@@ -577,16 +589,13 @@ func (s *Shell) drawWordInsertDialogs(c *ui.Context, v *wordDocument) {
 	widget.Dialog(c, &widget.DialogSpec{Title: p.textMode, Width: 420, Centered: true, Body: func(c *ui.Context, _ int) {
 		ui.Column(c, func() {
 			if p.textMode == i18n.T("doc.dropdown.multilineText") {
-				bindField(c, &p.textValue, func(signal *ui.Signal[string]) *ui.TextAreaW {
-					// TODO(signals-field)
-					return ui.TextArea(c, signal).A11yLabel(i18n.T("word.insert.content")).Rows(5)
-				})
+				ui.TextArea(c, formSignal(&p.textValue)).A11yLabel(i18n.T("word.insert.content")).Rows(5).Changed()
 			} else {
-				wordTextField(c, i18n.T("word.insert.content"), &p.textValue)
+				wordTextSignal(c, i18n.T("word.insert.content"), formSignal(&p.textValue))
 			}
 		}, uilayout.Pad(16))
 	}, OnOK: func() bool {
-		r := &docx.Run{Text: p.textValue, Props: e.CurrentFont()}
+		r := &docx.Run{Text: formSignal(&p.textValue).Peek(), Props: e.CurrentFont()}
 		e.InsertInline(&docx.TextBox{
 			WidthEMU: 210 * 12700, HeightEMU: 55 * 12700, OffsetXEMU: 170 * 12700,
 			Vertical: p.textMode == i18n.T("word.insert.verticalTextBox"), Blocks: []docx.Block{&docx.Paragraph{Inlines: []docx.Inline{r}}},
@@ -711,10 +720,8 @@ func (s *Shell) drawWordInlineHeader(c *ui.Context, v *wordDocument, i int, page
 	x := g.x + float32(page.Margins.Left)*g.scale
 	width := float32(page.Size.W-page.Margins.Left-page.Margins.Right) * g.scale
 	ui.Row(c, func() {
-		field := bindField(c, &state.headerText, func(signal *ui.Signal[string]) *ui.InputW {
-			// TODO(signals-field)
-			return ui.Input(c, signal).A11yLabel(title).Layout(uilayout.Grow(1), uilayout.H(25))
-		})
+		field := ui.Input(c, state.headerTextSignal()).A11yLabel(title).Layout(uilayout.Grow(1), uilayout.H(25))
+		field.Changed()
 		if state.inlineFocus {
 			field.Focus()
 			state.inlineFocus = false
@@ -727,7 +734,7 @@ func (s *Shell) drawWordInlineHeader(c *ui.Context, v *wordDocument, i int, page
 		}
 		r, ok := c.RectOf(field.ID())
 		if field.Submitted() || ok && c.PointerDownOutside(r) {
-			if err := v.editor.SetHeaderFooter(state.section, "default", state.footerSignal().Peek(), state.headerText, state.pageNumberSignal().Peek()); err != nil {
+			if err := v.editor.SetHeaderFooter(state.section, "default", state.footerSignal().Peek(), state.headerTextSignal().Peek(), state.pageNumberSignal().Peek()); err != nil {
 				widget.Toast(err.Error())
 				return
 			}
