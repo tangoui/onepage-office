@@ -170,10 +170,10 @@ func TestWordParityStylesAndImport(t *testing.T) {
 	}
 	click(t, d, a11y.RoleButton, i18n.T("word.commands.moreStyles"))
 	click(t, d, a11y.RoleMenuItem, i18n.T("doc.parity.modifyStyle"))
-	if !v.styleDialog.open || v.styleDialog.style.ID != current {
+	if !v.styleDialog.open || v.styleDialog.style.Peek().ID != current {
 		t.Fatal("current style did not open for editing")
 	}
-	v.styleDialog.size = "24"
+	v.styleDialog.size.Set("24")
 	d.Settle()
 	click(t, d, a11y.RoleButton, i18n.T("sheet.advanced.ok"))
 	if size := v.editor.Document.Styles.ByID[current].Run.SizeHalfPt; size != 48 {

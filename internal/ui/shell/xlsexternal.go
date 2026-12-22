@@ -50,11 +50,12 @@ func (s *Shell) bindXLSExternalData(app *tango.App, surface *tango.Surface) {
 
 type xlsExternalData struct {
 	previewing                        bool
-	action, worksheet, path, target   string
+	action, worksheet, target         string
+	path                              *ui.Signal[string]
 	mode, encoding, delimiter, widths string
 	preview                           [][]sheet.Cell
 	formats                           []*ui.Signal[string]
-	connection                        sheet.QueryConnection
+	connection                        *ui.Signal[sheet.QueryConnection]
 	query                             string
 	bindings                          []sheet.QueryBinding
 	form                              *ui.Signal[xlsExternalDataFormValues]
@@ -85,7 +86,7 @@ func (s *Shell) xlsExternalMenu(x *xlsDocument) []widget.MenuItem {
 			for _, server := range [][2]string{{"MySQL", sheet.QueryMySQL}, {"PostgreSQL", sheet.QueryPostgreSQL}, {"SQLite", sheet.QuerySQLite}} {
 				entries = append(entries, widget.MenuItem{Label: server[0], Run: func() {
 					start("x:query")
-					x.advanced.external.connection.Driver = server[1]
+					ui.Field(x.advanced.external.connection, func(v *sheet.QueryConnection) *string { return &v.Driver }).Set(server[1])
 				}})
 			}
 			return entries
@@ -103,7 +104,7 @@ func (x *xlsDocument) runXLSExternalData(action string) (bool, error) {
 		return false, nil
 	}
 	ws, view := x.current()
-	d := xlsExternalData{action: action, worksheet: ws.Name(), target: sheet.FormatRef(view.Active()), mode: "delimited", encoding: "auto", delimiter: "auto", connection: sheet.QueryConnection{Driver: sheet.QuerySQLite, TLS: true}, form: ui.NewSignal(xlsExternalDataFormValues{open: true})}
+	d := xlsExternalData{action: action, worksheet: ws.Name(), target: sheet.FormatRef(view.Active()), mode: "delimited", encoding: "auto", delimiter: "auto", connection: ui.NewSignal(sheet.QueryConnection{Driver: sheet.QuerySQLite, TLS: true}), form: ui.NewSignal(xlsExternalDataFormValues{open: true})}
 	if action == "x:query-refresh" || action == "x:data-manager" {
 		if action == "x:data-manager" {
 			d.bindings = x.book.Queries("")
@@ -156,26 +157,23 @@ func (s *Shell) drawXLSExternalData(c *ui.Context, x *xlsDocument) {
 	}, func() error { return s.applyXLSExternalData(x, d) })
 }
 
-func (s *Shell) xlsImportFile(c *ui.Context, value *string, title, label string) {
+func (s *Shell) xlsImportFile(c *ui.Context, value *ui.Signal[string], title, label string) {
 	ui.Row(c, func() {
-		bindField(c, value, func(signal *ui.Signal[string]) *ui.InputW {
-			// TODO(signals-field)
-			return ui.Input(c, signal).A11yLabel(label).Placeholder(label).Layout(layout.Grow(1), layout.MinW(0))
-		})
+		ui.Input(c, value).A11yLabel(label).Placeholder(label).Layout(layout.Grow(1), layout.MinW(0)).Changed()
 		if s.xlsExternal.pick != nil && s.xlsDialogButton(c, i18n.T("sheet.m6.browse"), false, false) {
 			filename, err := s.xlsExternal.pick(title)
 			if err != nil && !errors.Is(err, dialog.ErrCanceled) {
 				xlsToast(err)
 			}
 			if filename != "" {
-				*value = filename
+				value.Set(filename)
 			}
 		}
 	}, layout.Gap(7), layout.Middle())
 }
 
 func (s *Shell) drawXLSTextImport(c *ui.Context, x *xlsDocument, d *xlsExternalData, title string) {
-	s.xlsImportFile(c, &d.path, title, i18n.T("sheet.m6.textFile"))
+	s.xlsImportFile(c, formSignal(&d.path), title, i18n.T("sheet.m6.textFile"))
 	s.xlsAdvancedField(c, i18n.T("sheet.m6.importMode"), &d.mode, xlsOptions(
 		[]string{i18n.T("sheet.m6.delimited"), i18n.T("sheet.m6.fixedWidth")}, []string{"delimited", "fixed"}))
 	s.xlsAdvancedField(c, i18n.T("sheet.m6.encoding"), &d.encoding, append(
@@ -190,7 +188,7 @@ func (s *Shell) drawXLSTextImport(c *ui.Context, x *xlsDocument, d *xlsExternalD
 			[]string{"auto", ",", ";", "\t", "|", " "}))
 	}
 	s.xlsAdvancedField(c, i18n.T("sheet.advanced.startingCell"), &d.target, nil)
-	if s.xlsDialogButton(c, i18n.T("sheet.m6.preview"), false, d.previewing || strings.TrimSpace(d.path) == "") {
+	if s.xlsDialogButton(c, i18n.T("sheet.m6.preview"), false, d.previewing || strings.TrimSpace(formSignal(&d.path).Peek()) == "") {
 		xlsToast(s.previewXLSText(x, d))
 	}
 	if len(d.preview) > 0 {
@@ -260,13 +258,13 @@ func (s *Shell) previewXLSText(x *xlsDocument, d *xlsExternalData) error {
 		return err
 	}
 	options.Columns = nil
-	filename := d.path
+	filename := formSignal(&d.path).Peek()
 	d.previewing = true
 	run := func() {
 		rows, err := xlsReadText(context.Background(), filename, options, 6)
 		finish := func() {
 			d.previewing = false
-			if x.book == nil || !d.openSignal().Peek() || d.action != "x:text-import" || d.path != filename {
+			if x.book == nil || !d.openSignal().Peek() || d.action != "x:text-import" || formSignal(&d.path).Peek() != filename {
 				return
 			}
 			if err != nil {
@@ -300,27 +298,21 @@ func (s *Shell) previewXLSText(x *xlsDocument, d *xlsExternalData) error {
 }
 
 func (s *Shell) drawXLSQuery(c *ui.Context, d *xlsExternalData, title string) {
-	conn := &d.connection
-	s.xlsAdvancedField(c, i18n.T("sheet.m6.databaseType"), &conn.Driver, xlsOptions(
+	conn := d.connection
+	s.xlsSignalField(c, i18n.T("sheet.m6.databaseType"), ui.Field(conn, func(v *sheet.QueryConnection) *string { return &v.Driver }), xlsOptions(
 		[]string{"SQLite", "MySQL", "PostgreSQL"}, []string{sheet.QuerySQLite, sheet.QueryMySQL, sheet.QueryPostgreSQL}))
-	if conn.Driver == sheet.QuerySQLite {
-		s.xlsImportFile(c, &conn.Database, title, i18n.T("sheet.m6.databaseFile"))
+	if conn.Peek().Driver == sheet.QuerySQLite {
+		s.xlsImportFile(c, ui.Field(conn, func(v *sheet.QueryConnection) *string { return &v.Database }), title, i18n.T("sheet.m6.databaseFile"))
 	} else {
-		s.xlsAdvancedField(c, i18n.T("sheet.m6.server"), &conn.Server, nil)
-		s.xlsAdvancedField(c, i18n.T("sheet.m6.port"), &conn.Port, nil)
-		s.xlsAdvancedField(c, i18n.T("sheet.m6.database"), &conn.Database, nil)
-		s.xlsAdvancedField(c, i18n.T("sheet.m6.user"), &conn.User, nil)
+		s.xlsSignalField(c, i18n.T("sheet.m6.server"), ui.Field(conn, func(v *sheet.QueryConnection) *string { return &v.Server }), nil)
+		s.xlsSignalField(c, i18n.T("sheet.m6.port"), ui.Field(conn, func(v *sheet.QueryConnection) *string { return &v.Port }), nil)
+		s.xlsSignalField(c, i18n.T("sheet.m6.database"), ui.Field(conn, func(v *sheet.QueryConnection) *string { return &v.Database }), nil)
+		s.xlsSignalField(c, i18n.T("sheet.m6.user"), ui.Field(conn, func(v *sheet.QueryConnection) *string { return &v.User }), nil)
 		ui.Input(c, d.passwordSignal()).Password().Placeholder(i18n.T("sheet.m6.password")).A11yLabel(i18n.T("sheet.m6.password")).Changed()
-		bindField(c, &conn.TLS, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-			// TODO(signals-field)
-			return ui.Checkbox(c, i18n.T("sheet.m6.tls"), signal)
-		})
+		ui.Checkbox(c, i18n.T("sheet.m6.tls"), ui.Field(conn, func(v *sheet.QueryConnection) *bool { return &v.TLS })).Changed()
 	}
 	sql := i18n.T("sheet.m6.sql")
-	bindField(c, &conn.Statement, func(signal *ui.Signal[string]) *ui.TextAreaW {
-		// TODO(signals-field)
-		return ui.TextArea(c, signal).Placeholder(sql).A11yLabel(sql).Layout(layout.H(86))
-	})
+	ui.TextArea(c, ui.Field(conn, func(v *sheet.QueryConnection) *string { return &v.Statement })).Placeholder(sql).A11yLabel(sql).Layout(layout.H(86)).Changed()
 	s.xlsAdvancedField(c, i18n.T("sheet.advanced.startingCell"), &d.target, nil)
 }
 
@@ -352,7 +344,7 @@ func (s *Shell) applyXLSExternalData(x *xlsDocument, d *xlsExternalData) error {
 		if !valid {
 			return i18n.Error("sheet.m6.invalidRange")
 		}
-		filename, target := d.path, ws.Name()
+		filename, target := formSignal(&d.path).Peek(), ws.Name()
 		return x.runXLSSheetWork(func(ctx context.Context) ([]sheet.Op, error) {
 			rows, err := xlsReadText(ctx, filename, opts, 0)
 			if err != nil || len(rows) == 0 {
@@ -374,7 +366,7 @@ func (s *Shell) applyXLSExternalData(x *xlsDocument, d *xlsExternalData) error {
 			return ops, nil
 		})
 	}
-	conn, password, workbook := d.connection, d.passwordSignal().Peek(), ws.Name()
+	conn, password, workbook := d.connection.Peek(), d.passwordSignal().Peek(), ws.Name()
 	d.passwordSignal().Set("")
 	storeDir := s.st.DataDir()
 	if !valid {

@@ -18,8 +18,8 @@ import (
 
 type wordStyleDialog struct {
 	open, create bool
-	style        docx.Style
-	name, size   string
+	style        *ui.Signal[docx.Style]
+	size         *ui.Signal[string]
 }
 
 func (s *Shell) wordStyleMenu(c *ui.Context, v *wordDocument) []widget.MenuItem {
@@ -97,7 +97,7 @@ func (s *Shell) openWordStyle(v *wordDocument, create bool) {
 	if size == 0 {
 		size = max(22, font.SizeHalfPt)
 	}
-	v.styleDialog = wordStyleDialog{open: true, create: create, style: style, name: style.Name, size: wordSizeDisplayNumber(size)}
+	v.styleDialog = wordStyleDialog{open: true, create: create, style: ui.NewSignal(style), size: ui.NewSignal(wordSizeDisplayNumber(size))}
 }
 
 func (s *Shell) drawWordStyleDialog(c *ui.Context, v *wordDocument) {
@@ -113,29 +113,24 @@ func (s *Shell) drawWordStyleDialog(c *ui.Context, v *wordDocument) {
 		Title: title, Width: 420, Centered: true,
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
-				wordTextField(c, i18n.T("doc.parity.styleName"), &d.name)
-				wordTextField(c, i18n.T("ribbon.toolbar.fontSize"), &d.size)
-				bindField(c, &d.style.Run.Bold, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("ribbon.toolbar.bold"), signal)
-				})
-				bindField(c, &d.style.Run.Italic, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T("ribbon.toolbar.italic"), signal)
-				})
+				wordTextSignal(c, i18n.T("doc.parity.styleName"), ui.Field(d.style, func(v *docx.Style) *string { return &v.Name }))
+				wordTextSignal(c, i18n.T("ribbon.toolbar.fontSize"), d.size)
+				ui.Checkbox(c, i18n.T("ribbon.toolbar.bold"), ui.Field(d.style, func(v *docx.Style) *bool { return &v.Run.Bold })).Changed()
+				ui.Checkbox(c, i18n.T("ribbon.toolbar.italic"), ui.Field(d.style, func(v *docx.Style) *bool { return &v.Run.Italic })).Changed()
 			}, layout.Pad(16), layout.Gap(8))
 		},
 		OnOK: func() bool {
-			size, err := strconv.ParseFloat(strings.TrimSpace(d.size), 64)
-			name := strings.TrimSpace(d.name)
+			size, err := strconv.ParseFloat(strings.TrimSpace(d.size.Peek()), 64)
+			style := d.style.Peek()
+			name := strings.TrimSpace(style.Name)
 			if name == "" || err != nil || !(size >= 1 && size <= 1638) {
 				widget.Toast(i18n.T("m6d.invalidTypeValue"))
 				return false
 			}
-			d.style.Name = name
-			d.style.Run.SizeHalfPt = int(size*2 + .5)
-			d.style.Run.BoldOff, d.style.Run.ItalicOff = !d.style.Run.Bold, !d.style.Run.Italic
-			v.editor.EditParagraphStyle(d.style)
+			style.Name = name
+			style.Run.SizeHalfPt = int(size*2 + .5)
+			style.Run.BoldOff, style.Run.ItalicOff = !style.Run.Bold, !style.Run.Italic
+			v.editor.EditParagraphStyle(style)
 			s.wordChanged(v)
 			return true
 		},
