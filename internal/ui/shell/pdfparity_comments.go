@@ -87,12 +87,12 @@ func (s *Shell) openPDFAnnotationManagement(c *ui.Context, r geom.Rect, title st
 
 type pdfColorDialog struct {
 	open  bool
-	value string
+	value *ui.Signal[string]
 	apply func(color.NRGBA)
 }
 
 func openPDFColorDialog(v *pdfDocument, col color.NRGBA, apply func(color.NRGBA)) {
-	v.colorDialog = pdfColorDialog{open: true, value: fmt.Sprintf("#%02X%02X%02X", col.R, col.G, col.B), apply: apply}
+	v.colorDialog = pdfColorDialog{open: true, value: ui.NewSignal(fmt.Sprintf("#%02X%02X%02X", col.R, col.G, col.B)), apply: apply}
 }
 
 func (s *Shell) drawPDFColorDialog(c *ui.Context, v *pdfDocument) {
@@ -100,10 +100,10 @@ func (s *Shell) drawPDFColorDialog(c *ui.Context, v *pdfDocument) {
 	widget.Dialog(c, &widget.DialogSpec{
 		Title: i18n.T("pdf.dropdown.moreColors"), Width: 390, Centered: true,
 		Body: func(c *ui.Context, _ int) {
-			ui.Column(c, func() { s.drawPDFFieldColor(c, i18n.T("word.appearance.color"), &d.value) }, layout.Pad(16))
+			ui.Column(c, func() { s.drawPDFFieldColor(c, i18n.T("word.appearance.color"), d.value) }, layout.Pad(16))
 		},
 		OnOK: func() bool {
-			col, valid := pdfHexColor(d.value)
+			col, valid := pdfHexColor(d.value.Peek())
 			if valid {
 				d.apply(col)
 			}

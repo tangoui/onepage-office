@@ -60,10 +60,10 @@ func (s *Shell) drawWordWatermark(c *ui.Context, v *wordDocument) {
 	widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("word.watermark.customWatermark2"), Width: 420, Centered: true,
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
-				wordTextField(c, i18n.T("word.watermark.text"), &w.text)
-				wordSelectField(c, i18n.T("word.appearance.color"), &w.color, wordOptions([]string{"E5484D", "1F2328", "2B6CF0"}, []string{i18n.T("word.watermark.lightRed"), i18n.T("word.appearance.lightGray"), i18n.T("word.appearance.lightBlue")}))
-				wordSelectField(c, i18n.T("ribbon.toolbar.layout"), &w.orientation, wordOptions([]string{i18n.T("ribbon.toolbar.italic"), i18n.T("word.watermark.horizontal")}, nil))
-				wordSelectField(c, i18n.T("word.watermark.applyTo"), &w.scope, wordOptions([]string{i18n.T("word.watermark.entireDocument"), i18n.T("word.watermark.currentPage")}, nil))
+				wordTextValue(c, i18n.T("word.watermark.text"), func() string { return w.text }, func(next string) { w.text = next })
+				wordSelectValue(c, i18n.T("word.appearance.color"), func() string { return w.color }, func(next string) { w.color = next }, wordOptions([]string{"E5484D", "1F2328", "2B6CF0"}, []string{i18n.T("word.watermark.lightRed"), i18n.T("word.appearance.lightGray"), i18n.T("word.appearance.lightBlue")}))
+				wordSelectValue(c, i18n.T("ribbon.toolbar.layout"), func() string { return w.orientation }, func(next string) { w.orientation = next }, wordOptions([]string{i18n.T("ribbon.toolbar.italic"), i18n.T("word.watermark.horizontal")}, nil))
+				wordSelectValue(c, i18n.T("word.watermark.applyTo"), func() string { return w.scope }, func(next string) { w.scope = next }, wordOptions([]string{i18n.T("word.watermark.entireDocument"), i18n.T("word.watermark.currentPage")}, nil))
 			}, layout.Pad(16), layout.Gap(8))
 		},
 		OnOK: func() bool {

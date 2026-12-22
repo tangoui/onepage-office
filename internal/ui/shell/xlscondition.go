@@ -107,15 +107,15 @@ func (s *Shell) drawXLSConditions(c *ui.Context, x *xlsDocument) {
 							field = i18n.T("ribbon.toolbar.percentage")
 						}
 					}
-					s.xlsField(c, field, &d.first, nil)
+					s.xlsFieldValue(c, field, func() string { return d.first }, func(next string) { d.first = next }, nil)
 					if d.kind == sheet.CondBetween {
-						s.xlsField(c, i18n.T("sheet.advancedvalidation.maximum"), &d.second, nil)
+						s.xlsFieldValue(c, i18n.T("sheet.advancedvalidation.maximum"), func() string { return d.second }, func(next string) { d.second = next }, nil)
 					}
 					options := make([]string, len(xlsCondPresets()))
 					for i, preset := range xlsCondPresets() {
 						options[i] = preset.label
 					}
-					s.xlsField(c, i18n.T("sheet.condition.setTo"), &d.style, ui.Opts(options...))
+					s.xlsFieldValue(c, i18n.T("sheet.condition.setTo"), func() string { return d.style }, func(next string) { d.style = next }, ui.Opts(options...))
 				}, layout.Pad(16), layout.Gap(9))
 			},
 			OnOK: func() bool {

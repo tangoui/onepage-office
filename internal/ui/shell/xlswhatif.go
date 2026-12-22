@@ -93,13 +93,13 @@ func (s *Shell) drawXLSWhatIf(c *ui.Context, x *xlsDocument) {
 		ui.Column(c, func() {
 			switch d.action {
 			case "x:goal-seek":
-				s.xlsAdvancedField(c, i18n.T("sheet.m6.formulaCell"), &d.target, nil)
-				s.xlsAdvancedField(c, i18n.T("sheet.m6.goalValue"), &d.goal, nil)
-				s.xlsAdvancedField(c, i18n.T("sheet.m6.changingCell"), &d.input, nil)
+				s.xlsFieldValue(c, i18n.T("sheet.m6.formulaCell"), func() string { return d.target }, func(next string) { d.target = next }, nil)
+				s.xlsFieldValue(c, i18n.T("sheet.m6.goalValue"), func() string { return d.goal }, func(next string) { d.goal = next }, nil)
+				s.xlsFieldValue(c, i18n.T("sheet.m6.changingCell"), func() string { return d.input }, func(next string) { d.input = next }, nil)
 			case "x:data-table":
-				s.xlsAdvancedField(c, i18n.T("sheet.advanced.dataRange"), &d.target, nil)
-				s.xlsAdvancedField(c, i18n.T("sheet.m6.rowInput"), &d.input, nil)
-				s.xlsAdvancedField(c, i18n.T("sheet.m6.columnInput"), &d.other, nil)
+				s.xlsFieldValue(c, i18n.T("sheet.advanced.dataRange"), func() string { return d.target }, func(next string) { d.target = next }, nil)
+				s.xlsFieldValue(c, i18n.T("sheet.m6.rowInput"), func() string { return d.input }, func(next string) { d.input = next }, nil)
+				s.xlsFieldValue(c, i18n.T("sheet.m6.columnInput"), func() string { return d.other }, func(next string) { d.other = next }, nil)
 			case "x:solver":
 				s.drawXLSSolver(c, d)
 			}
@@ -108,9 +108,9 @@ func (s *Shell) drawXLSWhatIf(c *ui.Context, x *xlsDocument) {
 }
 
 func (s *Shell) drawXLSSolver(c *ui.Context, d *xlsWhatIf) {
-	s.xlsAdvancedField(c, i18n.T("sheet.m6.formulaCell"), &d.target, nil)
-	s.xlsAdvancedField(c, i18n.T("sheet.m6.variableRange"), &d.input, nil)
-	s.xlsAdvancedField(c, i18n.T("sheet.m6.solverMethod"), &d.method, xlsOptions(
+	s.xlsFieldValue(c, i18n.T("sheet.m6.formulaCell"), func() string { return d.target }, func(next string) { d.target = next }, nil)
+	s.xlsFieldValue(c, i18n.T("sheet.m6.variableRange"), func() string { return d.input }, func(next string) { d.input = next }, nil)
+	s.xlsFieldValue(c, i18n.T("sheet.m6.solverMethod"), func() string { return d.method }, func(next string) { d.method = next }, xlsOptions(
 		[]string{i18n.T("sheet.m6.linear"), i18n.T("sheet.m6.nonlinear")}, []string{"linear", "nonlinear"}))
 	ui.Checkbox(c, i18n.T("sheet.m6.maximize"), d.maximizeSignal()).Changed()
 	ui.Checkbox(c, i18n.T("sheet.m6.nonnegative"), d.nonnegativeSignal()).Changed()

@@ -21,8 +21,8 @@ type pdfFormEditor struct {
 	open               bool
 	mode               string
 	nextType           string
-	font, textColor    string
-	background, border string
+	font, textColor    *ui.Signal[string]
+	background, border *ui.Signal[string]
 	area               engine.Rect
 	page               int
 	err                string
@@ -65,12 +65,12 @@ func (d *pdfFormEditor) widthSignal() *ui.Signal[string] {
 
 func (v *pdfDocument) pdfFieldEditor() *pdfFormEditor {
 	d := &v.formEditor
-	if d.font == "" {
-		d.font = "Helvetica"
+	if formSignal(&d.font).Peek() == "" {
+		formSignal(&d.font).Set("Helvetica")
 		d.sizeSignal().Set("12")
-		d.textColor = "#20242b"
-		d.background = "#f6f8fb"
-		d.border = "#9aa9bd"
+		formSignal(&d.textColor).Set("#20242b")
+		formSignal(&d.background).Set("#f6f8fb")
+		formSignal(&d.border).Set("#9aa9bd")
 		d.widthSignal().Set("1")
 	}
 	return d
@@ -161,11 +161,11 @@ func (s *Shell) pdfFormColorMenu(v *pdfDocument, mode string) []widget.MenuItem 
 				value := fmt.Sprintf("#%02X%02X%02X", col.R, col.G, col.B)
 				switch mode {
 				case "color":
-					d.textColor = value
+					formSignal(&d.textColor).Set(value)
 				case "background":
-					d.background = value
+					formSignal(&d.background).Set(value)
 				case "border":
-					d.border = value
+					formSignal(&d.border).Set(value)
 				}
 			})
 		}},
@@ -289,20 +289,20 @@ func (s *Shell) drawPDFFormEditor(c *ui.Context, v *pdfDocument) {
 					}
 				}
 				if d.mode == "font" || d.mode == "add" && d.fieldTypeSignal().Peek() != "checkbox" {
-					s.drawPDFFormChoice(c, "field-font", i18n.T("ribbon.toolbar.font"), &d.font, []string{"Helvetica", "Times-Roman", "Courier"}, false)
+					s.drawPDFFormSelect(c, "field-font", i18n.T("ribbon.toolbar.font"), formSignal(&d.font), []string{"Helvetica", "Times-Roman", "Courier"}, false)
 					size := i18n.T("ribbon.toolbar.fontSize")
 					s.pdfFormRow(c, size, func() {
 						ui.Input(c, d.sizeSignal()).A11yLabel(size).Layout(layout.Grow(1)).Changed()
 					})
 				}
 				if d.mode == "color" || d.mode == "add" && d.fieldTypeSignal().Peek() != "checkbox" {
-					s.drawPDFFieldColor(c, i18n.T("ribbon.toolbar.fontColor"), &d.textColor)
+					s.drawPDFFieldColor(c, i18n.T("ribbon.toolbar.fontColor"), formSignal(&d.textColor))
 				}
 				if d.mode == "background" || d.mode == "add" {
-					s.drawPDFFieldColor(c, i18n.T("pdf.parity.fieldBackground"), &d.background)
+					s.drawPDFFieldColor(c, i18n.T("pdf.parity.fieldBackground"), formSignal(&d.background))
 				}
 				if d.mode == "border" || d.mode == "add" {
-					s.drawPDFFieldColor(c, i18n.T("pdf.parity.fieldBorderColor"), &d.border)
+					s.drawPDFFieldColor(c, i18n.T("pdf.parity.fieldBorderColor"), formSignal(&d.border))
 					width := i18n.T("pdf.parity.fieldBorderWidth")
 					s.pdfFormRow(c, width, func() {
 						ui.Input(c, d.widthSignal()).A11yLabel(width).Layout(layout.Grow(1)).Changed()
@@ -351,12 +351,9 @@ func (s *Shell) drawPDFFormEditor(c *ui.Context, v *pdfDocument) {
 		}}, &d.open)
 }
 
-func (s *Shell) drawPDFFieldColor(c *ui.Context, title string, value *string) {
+func (s *Shell) drawPDFFieldColor(c *ui.Context, title string, value *ui.Signal[string]) {
 	s.pdfFormRow(c, title, func() {
-		bindField(c, value, func(signal *ui.Signal[string]) *ui.InputW {
-			// TODO(signals-field)
-			return ui.Input(c, signal).A11yLabel(title).Placeholder("#RRGGBB").Layout(layout.Grow(1))
-		})
+		ui.Input(c, value).A11yLabel(title).Placeholder("#RRGGBB").Layout(layout.Grow(1)).Changed()
 	})
 }
 
@@ -367,7 +364,7 @@ func (d *pdfFormEditor) chooseField(widget engine.PDFFieldWidget) {
 		var nextFont string
 		var nextSize string
 		nextFont, nextSize = st.Font, strconv.FormatFloat(st.Size, 'f', -1, 64)
-		d.font = nextFont
+		formSignal(&d.font).Set(nextFont)
 		d.sizeSignal().Set(nextSize)
 	}
 	d.widthSignal().Set(strconv.FormatFloat(st.Width, 'f', -1, 64))
@@ -377,11 +374,13 @@ func (d *pdfFormEditor) chooseField(widget engine.PDFFieldWidget) {
 		}
 		return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B)
 	}
-	d.textColor, d.background, d.border = format(st.Text), format(st.Background), format(st.Border)
+	formSignal(&d.textColor).Set(format(st.Text))
+	formSignal(&d.background).Set(format(st.Background))
+	formSignal(&d.border).Set(format(st.Border))
 }
 
 func (d pdfFormEditor) style() (engine.PDFFieldStyle, bool) {
-	st := engine.PDFFieldStyle{Font: d.font}
+	st := engine.PDFFieldStyle{Font: formSignal(&d.font).Peek()}
 	var err1, err2 error
 	st.Size, err1 = strconv.ParseFloat(d.sizeSignal().Peek(), 64)
 	st.Width, err2 = strconv.ParseFloat(d.widthSignal().Peek(), 64)
@@ -391,7 +390,7 @@ func (d pdfFormEditor) style() (engine.PDFFieldStyle, bool) {
 	for _, field := range []struct {
 		value string
 		dest  *color.NRGBA
-	}{{d.textColor, &st.Text}, {d.background, &st.Background}, {d.border, &st.Border}} {
+	}{{formSignal(&d.textColor).Peek(), &st.Text}, {formSignal(&d.background).Peek(), &st.Background}, {formSignal(&d.border).Peek(), &st.Border}} {
 		value := strings.TrimSpace(field.value)
 		if value == "" {
 			continue

@@ -170,7 +170,9 @@ func (s *Shell) drawPPTCountdownSettings(c *ui.Context, v *pptDocument) {
 	d := &v.wps
 	widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("slides.parity.countdown"), Width: 420,
 		Body: func(c *ui.Context, _ int) {
-			ui.Column(c, func() { wordTextField(c, i18n.T("slides.parity.countdownSeconds"), &d.value) }, layout.Pad(16))
+			ui.Column(c, func() {
+				wordTextValue(c, i18n.T("slides.parity.countdownSeconds"), func() string { return d.value }, func(next string) { d.value = next })
+			}, layout.Pad(16))
 		}, OnOK: func() bool {
 			value, err := strconv.Atoi(strings.TrimSpace(d.value))
 			if err != nil || value < 0 || value > 99*60+59 {

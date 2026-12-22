@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/tangoui/tango/ui"
+
 	"onepage-office/internal/core/kind"
 	"onepage-office/internal/core/ooxml/agile"
 	"onepage-office/internal/core/ooxml/docx"
@@ -20,7 +22,7 @@ func TestOfficeProtectionThroughOpenAndSave(t *testing.T) {
 	}
 	s.OpenPaths([]string{path})
 	tab := s.ws.Active()
-	if err := s.applyDocumentProtection(&documentProtection{doc: tab, openPassword: "test password"}); err != nil {
+	if err := s.applyDocumentProtection(&documentProtection{doc: tab, openPassword: ui.NewSignal("test password")}); err != nil {
 		t.Fatal(err)
 	}
 	s.finishClose(tab)

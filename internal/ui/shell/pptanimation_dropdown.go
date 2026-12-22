@@ -118,8 +118,8 @@ func (s *Shell) drawPPTAnimationOptions(c *ui.Context, tab *workspace.Doc, v *pp
 						{Label: i18n.T("slides.parity.byWord"), Value: string(pptx.TextByWord)},
 						{Label: i18n.T("slides.parity.byLetter"), Value: string(pptx.TextByLetter)},
 					}).Changed()
-					wordTextField(c, i18n.T("slides.dropdown.animation.durationMs"), &d.duration)
-					wordTextField(c, i18n.T("slides.dropdown.animation.delayMs"), &d.delay)
+					wordTextValue(c, i18n.T("slides.dropdown.animation.durationMs"), func() string { return d.duration }, func(next string) { d.duration = next })
+					wordTextValue(c, i18n.T("slides.dropdown.animation.delayMs"), func() string { return d.delay }, func(next string) { d.delay = next })
 				}, layout.Pad(16), layout.Gap(7))
 			}, OnOK: func() bool {
 				duration, durationErr := strconv.Atoi(d.duration)

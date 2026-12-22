@@ -62,7 +62,7 @@ func (s *Shell) drawXLSWatermark(c *ui.Context, x *xlsDocument) {
 	}
 	xlsAdvancedModal(c, d.openSignal(), i18n.T("sheet.dropdown.insertWatermark"), 440, func() {
 		ui.Column(c, func() {
-			s.xlsAdvancedField(c, i18n.T("ribbon.toolbar.text"), &d.value, nil)
+			s.xlsFieldValue(c, i18n.T("ribbon.toolbar.text"), func() string { return d.value }, func(next string) { d.value = next }, nil)
 		}, layout.Pad(16), layout.Gap(8))
 	}, func() error {
 		value := strings.TrimSpace(d.value)

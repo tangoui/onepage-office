@@ -40,15 +40,15 @@ func (s *Shell) drawWordNoteSettings(c *ui.Context, v *wordDocument) {
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
 				previous := state.kind
-				wordSelectField(c, i18n.T("doc.dropdown.noteType"), &state.kind, wordOptions(
+				wordSelectValue(c, i18n.T("doc.dropdown.noteType"), func() string { return state.kind }, func(next string) { state.kind = next }, wordOptions(
 					[]string{"", "end"}, []string{i18n.T("doc.dropdown.footnote"), i18n.T("doc.dropdown.endnote")}))
 				if previous != state.kind {
 					state.load(v)
 				}
-				wordSelectField(c, i18n.T("ribbon.toolbar.format"), &state.format, wordOptions(
+				wordSelectValue(c, i18n.T("ribbon.toolbar.format"), func() string { return state.format }, func(next string) { state.format = next }, wordOptions(
 					[]string{"decimal", "lowerRoman", "upperRoman", "lowerLetter", "upperLetter"},
 					[]string{"1, 2, 3", "i, ii, iii", "I, II, III", "a, b, c", "A, B, C"}))
-				wordTextField(c, i18n.T("doc.dropdown.startNumber"), &state.start)
+				wordTextValue(c, i18n.T("doc.dropdown.startNumber"), func() string { return state.start }, func(next string) { state.start = next })
 			}, layout.Pad(16), layout.Gap(8))
 		},
 		OnOK: func() bool {

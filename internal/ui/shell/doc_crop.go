@@ -35,7 +35,7 @@ func (s *Shell) drawWordCrop(c *ui.Context, v *wordDocument) {
 			ui.Column(c, func() {
 				s.drawCropPreview(c, p)
 				for index, label := range []string{i18n.T("word.crop.left"), i18n.T("word.crop.top"), i18n.T("word.crop.right"), i18n.T("word.crop.bottom")} {
-					wordTextField(c, label, &p.cropValues[index])
+					wordTextValue(c, label, func() string { return p.cropValues[index] }, func(next string) { p.cropValues[index] = next })
 				}
 			}, layout.Pad(16), layout.Gap(8))
 		},

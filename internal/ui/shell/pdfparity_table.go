@@ -15,11 +15,12 @@ import (
 )
 
 type pdfTableEditor struct {
-	value                      engine.PDFTable
-	selected, rowSpan, colSpan string
-	dirty                      bool
-	err                        string
-	form                       *ui.Signal[pdfTableEditorFormValues]
+	value            engine.PDFTable
+	selected         string
+	rowSpan, colSpan *ui.Signal[string]
+	dirty            bool
+	err              string
+	form             *ui.Signal[pdfTableEditorFormValues]
 }
 
 type pdfTableEditorFormValues struct {
@@ -83,8 +84,8 @@ func (d *pdfTableEditor) selectCell(row, col int) {
 		ui.Field(d.cellSignal(), func(v *engine.PDFTableCell) *float64 { return &v.Size }).Set(12)
 	}
 	d.sizeSignal().Set(strconv.FormatFloat(d.cellSignal().Peek().Size, 'f', -1, 64))
-	d.rowSpan = strconv.Itoa(d.cellSignal().Peek().RowSpan)
-	d.colSpan = strconv.Itoa(d.cellSignal().Peek().ColumnSpan)
+	formSignal(&d.rowSpan).Set(strconv.Itoa(d.cellSignal().Peek().RowSpan))
+	formSignal(&d.colSpan).Set(strconv.Itoa(d.cellSignal().Peek().ColumnSpan))
 	d.dirty = false
 }
 
@@ -99,8 +100,8 @@ func (d *pdfTableEditor) applyCell() bool {
 		d.err = i18n.T("ribbon.toolbar.fontSize")
 		return false
 	}
-	cell.RowSpan, _ = strconv.Atoi(d.rowSpan)
-	cell.ColumnSpan, _ = strconv.Atoi(d.colSpan)
+	cell.RowSpan, _ = strconv.Atoi(formSignal(&d.rowSpan).Peek())
+	cell.ColumnSpan, _ = strconv.Atoi(formSignal(&d.colSpan).Peek())
 	if err := d.value.SetCell(cell); err != nil {
 		d.err = err.Error()
 		return false
@@ -170,13 +171,10 @@ func (s *Shell) drawPDFTableEditor(c *ui.Context, v *pdfDocument, content *pdfCo
 					ui.Text(c, i18n.T("ribbon.toolbar.mergeCells"))
 					for _, span := range []struct {
 						label string
-						value *string
-					}{{"pdf.parity.rows", &d.rowSpan}, {"pdf.parity.columns", &d.colSpan}} {
+						value *ui.Signal[string]
+					}{{"pdf.parity.rows", formSignal(&d.rowSpan)}, {"pdf.parity.columns", formSignal(&d.colSpan)}} {
 						ui.Text(c, i18n.T(span.label))
-						if bindField(c, span.value, func(signal *ui.Signal[string]) *ui.InputW {
-							// TODO(signals-field)
-							return ui.Input(c, signal).A11yLabel(i18n.T(span.label)).Layout(layout.W(48))
-						}).Changed() {
+						if ui.Input(c, span.value).A11yLabel(i18n.T(span.label)).Layout(layout.W(48)).Changed() {
 							d.dirty = true
 						}
 					}

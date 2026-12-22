@@ -38,7 +38,7 @@ func (s *Shell) drawWordTableConversion(c *ui.Context, v *wordDocument) {
 		Title: title, Width: 420, Centered: true,
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
-				wordSelectField(c, i18n.T("doc.dropdown.separator"), &p.tableSeparator,
+				wordSelectValue(c, i18n.T("doc.dropdown.separator"), func() string { return p.tableSeparator }, func(next string) { p.tableSeparator = next },
 					wordOptions([]string{"\t", ",", ";", "|"}, []string{i18n.T("doc.dropdown.tabs"), ",", ";", "|"}))
 			}, layout.Pad(16))
 		},

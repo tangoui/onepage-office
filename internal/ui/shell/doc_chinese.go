@@ -83,27 +83,27 @@ func (s *Shell) drawWordChinese(c *ui.Context, v *wordDocument) {
 			ui.Column(c, func() {
 				switch d.action {
 				case "convert":
-					wordSelectField(c, i18n.T("m6d.convertTo"), &d.choice, wordOptions(
+					wordSelectValue(c, i18n.T("m6d.convertTo"), func() string { return d.choice }, func(next string) { d.choice = next }, wordOptions(
 						[]string{"s2t", "s2tw", "s2hk", "t2s", "tw2s", "hk2s"},
 						[]string{i18n.T("m6d.traditional"), i18n.T("m6d.taiwanTerms"), i18n.T("m6d.hongKongTerms"),
 							i18n.T("m6d.simplified"), i18n.T("m6d.fromTaiwan"), i18n.T("m6d.fromHongKong")}))
 				case "ruby":
-					wordTextField(c, i18n.T("m6d.baseText"), &d.text)
-					wordTextField(c, i18n.T("m6d.pinyin"), &d.value)
+					wordTextValue(c, i18n.T("m6d.baseText"), func() string { return d.text }, func(next string) { d.text = next })
+					wordTextValue(c, i18n.T("m6d.pinyin"), func() string { return d.value }, func(next string) { d.value = next })
 				case "enclose":
-					wordTextField(c, i18n.T("m6d.baseText"), &d.text)
-					wordSelectField(c, i18n.T("m6d.enclosureShape"), &d.choice, wordOptions([]string{"\u25cb", "\u25a1", "\u25b3", "\u25c7"},
+					wordTextValue(c, i18n.T("m6d.baseText"), func() string { return d.text }, func(next string) { d.text = next })
+					wordSelectValue(c, i18n.T("m6d.enclosureShape"), func() string { return d.choice }, func(next string) { d.choice = next }, wordOptions([]string{"\u25cb", "\u25a1", "\u25b3", "\u25c7"},
 						[]string{i18n.T("m6d.circle"), i18n.T("ribbon.toolbar.square"), i18n.T("m6d.triangle"), i18n.T("m6d.diamond")}))
 				case "combine":
-					wordSelectField(c, i18n.T("m6d.brackets"), &d.choice, wordOptions([]string{"none", "round", "square", "angle", "curly"},
+					wordSelectValue(c, i18n.T("m6d.brackets"), func() string { return d.choice }, func(next string) { d.choice = next }, wordOptions([]string{"none", "round", "square", "angle", "curly"},
 						[]string{i18n.T("ribbon.toolbar.none"), i18n.T("m6d.roundBrackets"), i18n.T("m6d.squareBrackets"), i18n.T("m6d.angleBrackets"), i18n.T("m6d.curlyBrackets")}))
 				case "grid":
-					wordSelectField(c, i18n.T("m6d.gridStyle"), &d.choice, wordOptions([]string{"", "linesAndChars", "lines"},
+					wordSelectValue(c, i18n.T("m6d.gridStyle"), func() string { return d.choice }, func(next string) { d.choice = next }, wordOptions([]string{"", "linesAndChars", "lines"},
 						[]string{i18n.T("ribbon.toolbar.none"), i18n.T("ribbon.toolbar.grid"), i18n.T("m6d.ruled")}))
 					if d.choice != "" {
-						wordTextField(c, i18n.T("m6d.rowsPerPage"), &d.rows)
+						wordTextValue(c, i18n.T("m6d.rowsPerPage"), func() string { return d.rows }, func(next string) { d.rows = next })
 						if d.choice == "linesAndChars" {
-							wordTextField(c, i18n.T("m6d.charactersPerRow"), &d.columns)
+							wordTextValue(c, i18n.T("m6d.charactersPerRow"), func() string { return d.columns }, func(next string) { d.columns = next })
 						}
 					}
 				}

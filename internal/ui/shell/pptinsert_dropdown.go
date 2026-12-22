@@ -166,8 +166,8 @@ func (s *Shell) drawPPTInsertExtras(c *ui.Context, tab *workspace.Doc, v *pptDoc
 		spec.Title = i18n.T("word.insert.insertTable")
 		spec.Body = func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
-				wordTextField(c, i18n.T("slides.menus.rows"), &d.rows)
-				wordTextField(c, i18n.T("slides.menus.columns"), &d.cols)
+				wordTextValue(c, i18n.T("slides.menus.rows"), func() string { return d.rows }, func(next string) { d.rows = next })
+				wordTextValue(c, i18n.T("slides.menus.columns"), func() string { return d.cols }, func(next string) { d.cols = next })
 			}, layout.Pad(16), layout.Gap(7))
 		}
 		spec.OnOK = func() bool {
@@ -185,7 +185,9 @@ func (s *Shell) drawPPTInsertExtras(c *ui.Context, tab *workspace.Doc, v *pptDoc
 	case "barcode", "qrcode":
 		spec.Title = i18n.T("slides.dropdown.insert." + d.mode)
 		spec.Body = func(c *ui.Context, _ int) {
-			ui.Column(c, func() { wordTextField(c, i18n.T("ribbon.toolbar.text"), &d.symbol) }, layout.Pad(16))
+			ui.Column(c, func() {
+				wordTextValue(c, i18n.T("ribbon.toolbar.text"), func() string { return d.symbol }, func(next string) { d.symbol = next })
+			}, layout.Pad(16))
 		}
 		spec.OnOK = func() bool {
 			if strings.TrimSpace(d.symbol) == "" {
@@ -215,7 +217,7 @@ func (s *Shell) drawPPTInsertExtras(c *ui.Context, tab *workspace.Doc, v *pptDoc
 						}
 					}, layout.Gap(1))
 				}
-				wordTextField(c, i18n.T("ribbon.toolbar.symbol"), &d.symbol)
+				wordTextValue(c, i18n.T("ribbon.toolbar.symbol"), func() string { return d.symbol }, func(next string) { d.symbol = next })
 			}, layout.Pad(12), layout.Gap(4))
 		}
 		spec.Width = 580

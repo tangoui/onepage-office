@@ -294,7 +294,9 @@ func (s *Shell) drawWordReviewDialogs(c *ui.Context, v *wordDocument) {
 	}
 	widget.Dialog(c, &widget.DialogSpec{Title: title, Width: 440, Centered: true,
 		Body: func(c *ui.Context, _ int) {
-			ui.Column(c, func() { wordTextField(c, i18n.T("word.review.commentText"), &r.commentText) }, uilayout.Pad(16))
+			ui.Column(c, func() {
+				wordTextValue(c, i18n.T("word.review.commentText"), func() string { return r.commentText }, func(next string) { r.commentText = next })
+			}, uilayout.Pad(16))
 		}, OnOK: func() bool {
 			if strings.TrimSpace(r.commentText) == "" {
 				widget.Toast(i18n.T("word.review.enterAComment"))
@@ -323,7 +325,7 @@ func (s *Shell) drawWordReviewDialogs(c *ui.Context, v *wordDocument) {
 	s.drawWordFindPanel(c, v, func(tab int) {
 		ui.Column(c, func() {
 			if tab == 2 {
-				wordTextField(c, i18n.T("ribbon.toolbar.pageNumber"), &r.page)
+				wordTextValue(c, i18n.T("ribbon.toolbar.pageNumber"), func() string { return r.page }, func(next string) { r.page = next })
 				ui.Row(c, func() {
 					label(c, r.message, 12, p.Ink3)
 					ui.Div(c, uilayout.Grow(1))
@@ -353,7 +355,7 @@ func (s *Shell) drawWordReviewDialogs(c *ui.Context, v *wordDocument) {
 				}
 			})
 			if tab == 1 {
-				wordTextField(c, i18n.T("word.spelling.replaceWith"), &r.replacement)
+				wordTextValue(c, i18n.T("word.spelling.replaceWith"), func() string { return r.replacement }, func(next string) { r.replacement = next })
 			}
 			ui.Row(c, func() {
 				ui.Checkbox(c, i18n.T("word.review.matchCase"), ui.Field(r.findSignal(), func(v *docview.FindOptions) *bool { return &v.CaseSensitive })).Changed()

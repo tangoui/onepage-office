@@ -212,9 +212,9 @@ func (s *Shell) drawPPTWPSDialog(c *ui.Context, tab *workspace.Doc, v *pptDocume
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
 				if d.mode == "replace" {
-					wordTextField(c, i18n.T("ribbon.toolbar.find"), &d.query)
+					wordTextValue(c, i18n.T("ribbon.toolbar.find"), func() string { return d.query }, func(next string) { d.query = next })
 				}
-				wordTextField(c, i18n.T(value), &d.value)
+				wordTextValue(c, i18n.T(value), func() string { return d.value }, func(next string) { d.value = next })
 			}, layout.Pad(16), layout.Gap(8))
 		}, OnOK: func() bool {
 			restore := v.deckState()

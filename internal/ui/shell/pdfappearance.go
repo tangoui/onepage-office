@@ -17,13 +17,14 @@ import (
 )
 
 type pdfAppearance struct {
-	cropOpen, watermarkOpen          bool
-	cropPage                         int
-	crop                             engine.Rect
-	backgroundOpen                   bool
-	backgroundTitle, backgroundColor string
-	watermarkForm                    *ui.Signal[pdfAppearanceWatermarkFormValues]
-	cropAllState                     *ui.Signal[bool]
+	cropOpen, watermarkOpen bool
+	cropPage                int
+	crop                    engine.Rect
+	backgroundOpen          bool
+	backgroundTitle         string
+	backgroundColor         *ui.Signal[string]
+	watermarkForm           *ui.Signal[pdfAppearanceWatermarkFormValues]
+	cropAllState            *ui.Signal[bool]
 }
 
 type pdfAppearanceWatermarkFormValues struct {
@@ -108,8 +109,8 @@ func (s *Shell) openPDFAppearanceMenu(c *ui.Context, r geom.Rect, title string) 
 			items = append(items, widget.MenuItem{Label: i18n.T(key), Icon: "fill", Run: func() {
 				d := &v.appearance
 				d.backgroundTitle, d.backgroundOpen = i18n.T(key), true
-				if d.backgroundColor == "" {
-					d.backgroundColor = "#FFF7E0"
+				if formSignal(&d.backgroundColor).Peek() == "" {
+					formSignal(&d.backgroundColor).Set("#FFF7E0")
 				}
 			}})
 		}
@@ -163,10 +164,10 @@ func (s *Shell) drawPDFAppearanceDialogs(c *ui.Context, v *pdfDocument) {
 			widget.Dialog(c, &widget.DialogSpec{
 				Title: d.backgroundTitle, Width: 400, Centered: true,
 				Body: func(c *ui.Context, _ int) {
-					ui.Column(c, func() { s.drawPDFFieldColor(c, i18n.T("word.appearance.color"), &d.backgroundColor) }, layout.Pad(16))
+					ui.Column(c, func() { s.drawPDFFieldColor(c, i18n.T("word.appearance.color"), formSignal(&d.backgroundColor)) }, layout.Pad(16))
 				},
 				OnOK: func() bool {
-					col, valid := pdfHexColor(d.backgroundColor)
+					col, valid := pdfHexColor(formSignal(&d.backgroundColor).Peek())
 					if !valid {
 						return false
 					}

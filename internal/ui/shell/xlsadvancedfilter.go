@@ -97,13 +97,13 @@ func (s *Shell) drawXLSAdvancedFilter(c *ui.Context, x *xlsDocument) {
 	}
 	xlsAdvancedModal(c, d.openSignal(), title, 490, func() {
 		ui.Column(c, func() {
-			s.xlsAdvancedField(c, i18n.T("sheet.parity.source"), &d.source, nil)
-			s.xlsAdvancedField(c, i18n.T("sheet.dropdown.criteriaRange"), &d.criteria, nil)
+			s.xlsFieldValue(c, i18n.T("sheet.parity.source"), func() string { return d.source }, func(next string) { d.source = next }, nil)
+			s.xlsFieldValue(c, i18n.T("sheet.dropdown.criteriaRange"), func() string { return d.criteria }, func(next string) { d.criteria = next }, nil)
 			if !d.previewOnly {
-				s.xlsAdvancedField(c, i18n.T("sheet.dropdown.filterDestination"), &d.mode,
+				s.xlsFieldValue(c, i18n.T("sheet.dropdown.filterDestination"), func() string { return d.mode }, func(next string) { d.mode = next },
 					xlsOptions([]string{i18n.T("sheet.dropdown.filterInPlace"), i18n.T("sheet.dropdown.filterCopy")}, []string{"in-place", "copy"}))
 				if d.mode == "copy" {
-					s.xlsAdvancedField(c, i18n.T("sheet.advanced.startingCell"), &d.target, nil)
+					s.xlsFieldValue(c, i18n.T("sheet.advanced.startingCell"), func() string { return d.target }, func(next string) { d.target = next }, nil)
 				}
 			}
 			ui.Checkbox(c, i18n.T("sheet.dropdown.filterUnique"), d.uniqueSignal()).Changed()

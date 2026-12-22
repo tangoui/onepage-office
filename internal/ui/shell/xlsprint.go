@@ -355,7 +355,7 @@ func (s *Shell) drawXLSPrint(c *ui.Context, x *xlsDocument) {
 				ui.Row(c, func() { s.symbol(c, "print", 18, p.Ink); label(c, i18n.T("shell.commands.print"), 16, p.Ink).Strong() }, layout.Gap(8), layout.Middle())
 				label(c, i18n.T("pdf.print.printer"), 12, p.Ink3)
 				label(c, i18n.T("pdf.print.selectInTheSystemPrintDialog"), 13, p.Ink)
-				s.xlsField(c, i18n.T("pdf.print.copies"), &v.copies, nil)
+				s.xlsFieldValue(c, i18n.T("pdf.print.copies"), func() string { return v.copies }, func(next string) { v.copies = next }, nil)
 				pdfDeskTitle(c, i18n.T("pdf.print.layout"), p)
 				s.pdfPropertySelect(c, i18n.T("pdf.print.range"), v.rangeMode, localizedChoices(xlsPrintSheet, xlsPrintBook, xlsPrintRange), func(value string) { v.rangeMode = value; x.refreshPrint() })
 				if ui.Checkbox(c, i18n.T("ribbon.toolbar.gridlines"), v.gridSignal()).Changed() {

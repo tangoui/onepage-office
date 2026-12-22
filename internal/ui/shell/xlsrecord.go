@@ -80,8 +80,8 @@ func (s *Shell) drawXLSRecord(c *ui.Context, x *xlsDocument) {
 	}
 	xlsAdvancedModal(c, d.openSignal(), i18n.T("sheet.parity.record"), 525, func() {
 		ui.Column(c, func() {
-			s.xlsAdvancedField(c, i18n.T("sheet.parity.searchColumn"), &d.column, options)
-			s.xlsAdvancedField(c, i18n.T("sheet.parity.searchValue"), &d.find, nil)
+			s.xlsFieldValue(c, i18n.T("sheet.parity.searchColumn"), func() string { return d.column }, func(next string) { d.column = next }, options)
+			s.xlsFieldValue(c, i18n.T("sheet.parity.searchValue"), func() string { return d.find }, func(next string) { d.find = next }, nil)
 			ui.Row(c, func() {
 				if s.xlsDialogButton(c, i18n.T("sheet.parity.previousRecord"), false, top == bottom) {
 					find(-1)
@@ -96,7 +96,7 @@ func (s *Shell) drawXLSRecord(c *ui.Context, x *xlsDocument) {
 			ui.Scroll(c, func() {
 				for i, option := range options {
 					ui.Key(c, left+i, func() {
-						s.xlsAdvancedField(c, option.Label, &d.fields[i], nil)
+						s.xlsFieldValue(c, option.Label, func() string { return d.fields[i] }, func(next string) { d.fields[i] = next }, nil)
 					})
 				}
 			}, layout.H(min(280, 32*float32(len(options))+10)), layout.Gap(6))

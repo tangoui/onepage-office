@@ -27,11 +27,11 @@ type pptMasterEditor struct {
 	master     *pptx.Master
 	page       *pptx.Layout
 	action     string
-	bg         string
-	values     [4]string
-	major      string
-	minor      string
-	rgb        string
+	bg         *ui.Signal[string]
+	values     [4]*ui.Signal[string]
+	major      *ui.Signal[string]
+	minor      *ui.Signal[string]
+	rgb        *ui.Signal[string]
 	fieldForm  *ui.Signal[pptMasterEditorFieldFormValues]
 	dialogForm *ui.Signal[pptMasterEditorDialogFormValues]
 }
@@ -101,13 +101,14 @@ func (d *pptMasterEditor) content() (dml.Paint, []pptx.Shape) {
 
 func (d *pptMasterEditor) load() {
 	bg, _ := d.content()
-	d.bg = ""
+	formSignal(&d.bg).Set("")
 	if bg.Kind == "solidFill" && bg.Color.Kind == "srgbClr" {
-		d.bg = bg.Color.Value
+		formSignal(&d.bg).Set(bg.Color.Value)
 	}
 	if t := d.master.Theme; t != nil {
-		d.major, d.minor = t.MajorFont, t.MinorFont
-		d.rgb = masterRGB(t, d.colorSignal().Peek())
+		formSignal(&d.major).Set(t.MajorFont)
+		formSignal(&d.minor).Set(t.MinorFont)
+		formSignal(&d.rgb).Set(masterRGB(t, d.colorSignal().Peek()))
 	}
 }
 
@@ -319,17 +320,14 @@ func (s *Shell) drawMasterProperties(c *ui.Context, tab *workspace.Doc, v *pptDo
 		widget.Changed(c)
 	}
 
-	field := func(name string, value *string) {
+	field := func(name string, value *ui.Signal[string]) {
 		label(c, name, 12, p.Ink2)
-		bindField(c, value, func(signal *ui.Signal[string]) *ui.InputW {
-			// TODO(signals-field)
-			return ui.Input(c, signal).A11yLabel(name)
-		})
+		ui.Input(c, value).A11yLabel(name).Changed()
 	}
-	field(i18n.T("m6d.backgroundHex"), &d.bg)
+	field(i18n.T("m6d.backgroundHex"), formSignal(&d.bg))
 	ui.Row(c, func() {
 		if ui.Button(c, i18n.T("m6d.applyBackground")).Clicked() {
-			value := strings.TrimPrefix(strings.TrimSpace(d.bg), "#")
+			value := strings.TrimPrefix(strings.TrimSpace(formSignal(&d.bg).Peek()), "#")
 			if len(value) == 6 && strings.Trim(value, "0123456789abcdefABCDEF") == "" {
 				save(dml.Paint{Kind: "solidFill", Color: dml.Color{Kind: "srgbClr", Value: value}}, shapes)
 			} else {
@@ -337,7 +335,7 @@ func (s *Shell) drawMasterProperties(c *ui.Context, tab *workspace.Doc, v *pptDo
 			}
 		}
 		if ui.Button(c, i18n.T("ribbon.toolbar.reset")).Clicked() {
-			d.bg = ""
+			formSignal(&d.bg).Set("")
 			save(dml.Paint{}, shapes)
 		}
 	}, layout.Gap(5))
@@ -368,12 +366,12 @@ func (s *Shell) drawMasterProperties(c *ui.Context, tab *workspace.Doc, v *pptDo
 			d.loadPosition(shapes[index].(*pptx.SpShape), v.p)
 		}
 		for i, name := range []string{i18n.T("m6d.positionX"), i18n.T("m6d.positionY"), i18n.T("m6d.positionWidth"), i18n.T("m6d.positionHeight")} {
-			field(name, &d.values[i])
+			field(name, formSignal(&d.values[i]))
 		}
 		if ui.Button(c, i18n.T("m6d.applyPosition")).Clicked() {
 			var numbers [4]float64
-			for i, value := range d.values {
-				f, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
+			for i := range d.values {
+				f, err := strconv.ParseFloat(strings.TrimSpace(formSignal(&d.values[i]).Peek()), 64)
 				if err != nil || !(f >= 0 && f <= 100) || i >= 2 && f == 0 {
 					s.reportMasterEdit(errors.New("invalid position"))
 					return
@@ -413,8 +411,8 @@ func (s *Shell) drawMasterProperties(c *ui.Context, tab *workspace.Doc, v *pptDo
 	if d.page != nil {
 		return
 	}
-	field(i18n.T("m6d.majorFont"), &d.major)
-	field(i18n.T("m6d.minorFont"), &d.minor)
+	field(i18n.T("m6d.majorFont"), formSignal(&d.major))
+	field(i18n.T("m6d.minorFont"), formSignal(&d.minor))
 	keys := []string{i18n.T("m6d.accent1"), i18n.T("m6d.accent2"), i18n.T("m6d.accent3"), i18n.T("m6d.accent4"),
 		i18n.T("m6d.accent5"), i18n.T("m6d.accent6"), i18n.T("m6d.dark1"), i18n.T("m6d.dark2"),
 		i18n.T("m6d.light1"), i18n.T("m6d.light2"), i18n.T("m6d.linkColor"), i18n.T("m6d.followedLinkColor")}
@@ -423,15 +421,15 @@ func (s *Shell) drawMasterProperties(c *ui.Context, tab *workspace.Doc, v *pptDo
 		options = append(options, ui.Option{Value: key, Label: keys[i]})
 	}
 	if ui.Select(c, d.colorSignal(), options).A11yLabel(i18n.T("m6d.themeColor")).Changed() {
-		d.rgb = masterRGB(d.master.Theme, d.colorSignal().Peek())
+		formSignal(&d.rgb).Set(masterRGB(d.master.Theme, d.colorSignal().Peek()))
 	}
-	field(i18n.T("m6d.themeColorHex"), &d.rgb)
+	field(i18n.T("m6d.themeColorHex"), formSignal(&d.rgb))
 	if ui.Button(c, i18n.T("m6d.applyTheme")).Clicked() {
 		var changed map[string]string
-		if d.rgb != masterRGB(d.master.Theme, d.colorSignal().Peek()) {
-			changed = map[string]string{d.colorSignal().Peek(): strings.TrimPrefix(strings.TrimSpace(d.rgb), "#")}
+		if formSignal(&d.rgb).Peek() != masterRGB(d.master.Theme, d.colorSignal().Peek()) {
+			changed = map[string]string{d.colorSignal().Peek(): strings.TrimPrefix(strings.TrimSpace(formSignal(&d.rgb).Peek()), "#")}
 		}
-		if s.reportMasterEdit(v.p.SetMasterTheme(d.master, d.major, d.minor, changed)) {
+		if s.reportMasterEdit(v.p.SetMasterTheme(d.master, formSignal(&d.major).Peek(), formSignal(&d.minor).Peek(), changed)) {
 			v.masterChanged(tab)
 		}
 		widget.Changed(c)
@@ -448,6 +446,6 @@ func (d *pptMasterEditor) loadPosition(s *pptx.SpShape, p *pptx.Presentation) {
 		float64(frame.ExtCX) / float64(p.SlideWEMU), float64(frame.ExtCY) / float64(p.SlideHEMU),
 	}
 	for i, value := range ratios {
-		d.values[i] = strconv.FormatFloat(value*100, 'f', 2, 64)
+		formSignal(&d.values[i]).Set(strconv.FormatFloat(value*100, 'f', 2, 64))
 	}
 }

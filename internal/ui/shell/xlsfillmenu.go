@@ -78,16 +78,16 @@ func (s *Shell) drawXLSFillMenuDialog(c *ui.Context, x *xlsDocument) {
 			label(c, xlsAdvancedRange(d.region), 12, s.palette().Ink3)
 			switch d.action {
 			case "fillBlank":
-				s.xlsAdvancedField(c, i18n.T("sheet.advanced.values"), &d.value, nil)
+				s.xlsFieldValue(c, i18n.T("sheet.advanced.values"), func() string { return d.value }, func(next string) { d.value = next }, nil)
 			case "insertCellText":
-				s.xlsAdvancedField(c, i18n.T("ribbon.toolbar.text"), &d.value, nil)
+				s.xlsFieldValue(c, i18n.T("ribbon.toolbar.text"), func() string { return d.value }, func(next string) { d.value = next }, nil)
 				if d.other == "middle" || d.position == "" {
 					d.other = "middle"
-					s.xlsAdvancedField(c, i18n.T("sheet.dropdown.textPosition"), &d.position, nil)
+					s.xlsFieldValue(c, i18n.T("sheet.dropdown.textPosition"), func() string { return d.position }, func(next string) { d.position = next }, nil)
 				}
 			case "fillDate":
-				s.xlsAdvancedField(c, i18n.T("sheet.dropdown.startDate"), &d.value, nil)
-				s.xlsAdvancedField(c, i18n.T("sheet.fill.stepValue"), &d.position, nil)
+				s.xlsFieldValue(c, i18n.T("sheet.dropdown.startDate"), func() string { return d.value }, func(next string) { d.value = next }, nil)
+				s.xlsFieldValue(c, i18n.T("sheet.fill.stepValue"), func() string { return d.position }, func(next string) { d.position = next }, nil)
 				ui.Checkbox(c, i18n.T("slides.menus.rows"), d.byRowSignal()).Changed()
 			case "fillAcrossSheets":
 				var options []ui.Option
@@ -99,7 +99,7 @@ func (s *Shell) drawXLSFillMenuDialog(c *ui.Context, x *xlsDocument) {
 				if len(options) > 0 && d.other == "" {
 					d.other = options[0].Value
 				}
-				s.xlsAdvancedField(c, i18n.T("sheet.dropdown.fillTargetSheet"), &d.other, options)
+				s.xlsFieldValue(c, i18n.T("sheet.dropdown.fillTargetSheet"), func() string { return d.other }, func(next string) { d.other = next }, options)
 			}
 		}, layout.Pad(16), layout.Gap(8))
 	}, func() error {

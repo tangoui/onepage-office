@@ -111,7 +111,9 @@ func (s *Shell) drawWordRevisionAuthor(c *ui.Context, v *wordDocument) {
 	widget.Dialog(c, &widget.DialogSpec{
 		Title: i18n.T("doc.dropdown.changeAuthor"), Width: 420, Centered: true,
 		Body: func(c *ui.Context, _ int) {
-			ui.Column(c, func() { wordTextField(c, i18n.T("shell.properties.author"), &r.authorName) }, layout.Pad(16))
+			ui.Column(c, func() {
+				wordTextValue(c, i18n.T("shell.properties.author"), func() string { return r.authorName }, func(next string) { r.authorName = next })
+			}, layout.Pad(16))
 		},
 		OnOK: func() bool {
 			v.editor.Document.SetRevisionAuthor(strings.TrimSpace(r.authorName))

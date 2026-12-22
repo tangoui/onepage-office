@@ -562,12 +562,14 @@ func (s *Shell) drawWordInsertDialogs(c *ui.Context, v *wordDocument) {
 		noteLabel = i18n.T("ribbon.toolbar.insertEndnote")
 	}
 	widget.Dialog(c, &widget.DialogSpec{Title: noteLabel, Width: 440, Centered: true, Body: func(c *ui.Context, _ int) {
-		ui.Column(c, func() { wordTextField(c, i18n.T("word.insert.content"), &p.noteText) }, uilayout.Pad(16))
+		ui.Column(c, func() {
+			wordTextValue(c, i18n.T("word.insert.content"), func() string { return p.noteText }, func(next string) { p.noteText = next })
+		}, uilayout.Pad(16))
 	}, OnOK: func() bool { e.InsertNote(p.endnote, p.noteText); s.wordChanged(v); return true }}, &p.noteDialog)
 	widget.Dialog(c, &widget.DialogSpec{Title: i18n.T("word.insert.insertLink"), Width: 450, Centered: true, Body: func(c *ui.Context, _ int) {
 		ui.Column(c, func() {
-			wordTextField(c, i18n.T("word.insert.textToDisplay"), &p.linkText)
-			wordTextField(c, i18n.T("word.insert.address"), &p.link)
+			wordTextValue(c, i18n.T("word.insert.textToDisplay"), func() string { return p.linkText }, func(next string) { p.linkText = next })
+			wordTextValue(c, i18n.T("word.insert.address"), func() string { return p.link }, func(next string) { p.link = next })
 		}, uilayout.Gap(9), uilayout.Pad(16))
 	}, OnOK: func() bool {
 		target := strings.TrimSpace(p.link)

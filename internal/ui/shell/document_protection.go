@@ -22,7 +22,7 @@ import (
 
 type documentProtection struct {
 	open, permissions, remove       bool
-	openPassword, confirm, previous string
+	openPassword, confirm, previous *ui.Signal[string]
 	doc                             *workspace.Doc
 	form                            *ui.Signal[documentProtectionFormValues]
 }
@@ -51,9 +51,10 @@ func (d *documentProtection) noEditSignal() *ui.Signal[bool] {
 }
 
 type lockedOffice struct {
-	open              bool
-	password, message string
-	paths             []string
+	open     bool
+	password *ui.Signal[string]
+	message  string
+	paths    []string
 }
 
 func (s *Shell) queueProtectedOffice(path string) bool {
@@ -95,7 +96,8 @@ func (s *Shell) advanceOfficePassword() {
 		delete(s.legacy.tasks, path)
 	}
 	delete(s.legacy.locked, path)
-	state.password, state.message = "", ""
+	formSignal(&state.password).Set("")
+	state.message = ""
 	state.paths = state.paths[1:]
 	state.open = len(state.paths) > 0
 }
@@ -161,7 +163,7 @@ func (s *Shell) drawLockedOffice(c *ui.Context) {
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
 				label(c, filepath.Base(path), 13, s.palette().Ink2)
-				s.protectionInput(c, i18n.T("shell.protection.passwordToOpen"), &state.password)
+				s.protectionInput(c, i18n.T("shell.protection.passwordToOpen"), formSignal(&state.password))
 				if state.message != "" {
 					label(c, state.message, 12, s.palette().Err)
 				}
@@ -169,14 +171,15 @@ func (s *Shell) drawLockedOffice(c *ui.Context) {
 		},
 		OnOK: func() bool {
 			if s.legacy.locked[path] {
-				if state.password != "" && s.legacy.tasks[path] == nil {
-					password := state.password
-					state.password, state.message = "", ""
+				if formSignal(&state.password).Peek() != "" && s.legacy.tasks[path] == nil {
+					password := formSignal(&state.password).Peek()
+					formSignal(&state.password).Set("")
+					state.message = ""
 					s.startLegacyOpen(path, password, true)
 				}
 				return false
 			}
-			err := s.openProtectedOffice(path, state.password)
+			err := s.openProtectedOffice(path, formSignal(&state.password).Peek())
 			if errors.Is(err, agile.ErrPassword) {
 				state.message = i18n.T("shell.protection.incorrectPasswordTryAgain")
 				return false
@@ -211,13 +214,10 @@ func (s *Shell) openDocumentProtection(permissions bool) {
 	}
 }
 
-func (s *Shell) protectionInput(c *ui.Context, title string, value *string) {
+func (s *Shell) protectionInput(c *ui.Context, title string, value *ui.Signal[string]) {
 	ui.Row(c, func() {
 		label(c, title, 13, s.palette().Ink2).Layout(layout.W(80), layout.Shrink(0))
-		bindField(c, value, func(signal *ui.Signal[string]) *ui.InputW {
-			// TODO(signals-field)
-			return ui.Input(c, signal).Password().A11yLabel(title).Layout(layout.H(29), layout.Grow(1), layout.MinW(0))
-		})
+		ui.Input(c, value).Password().A11yLabel(title).Layout(layout.H(29), layout.Grow(1), layout.MinW(0)).Changed()
 	}, layout.Middle(), layout.Gap(10))
 }
 
@@ -236,28 +236,28 @@ func (s *Shell) drawDocumentProtection(c *ui.Context) {
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
 				if state.permissions {
-					s.protectionInput(c, i18n.T("shell.protection.permissionsPassword"), &state.openPassword)
+					s.protectionInput(c, i18n.T("shell.protection.permissionsPassword"), formSignal(&state.openPassword))
 					label(c, i18n.T("shell.protection.withoutThePassword"), 13, s.palette().Ink2)
 					ui.Checkbox(c, i18n.T("shell.protection.blockPrinting"), state.noPrintSignal()).Changed()
 					ui.Checkbox(c, i18n.T("shell.protection.blockCopyingTextAndPictures"), state.noCopySignal()).Changed()
 					ui.Checkbox(c, i18n.T("shell.protection.blockAddingComments"), state.noAnnotateSignal()).Changed()
 					ui.Checkbox(c, i18n.T("shell.protection.blockEditingContent"), state.noEditSignal()).Changed()
 				} else {
-					s.protectionInput(c, i18n.T("shell.protection.passwordToOpen"), &state.openPassword)
-					s.protectionInput(c, i18n.T("shell.protection.confirmPassword"), &state.confirm)
+					s.protectionInput(c, i18n.T("shell.protection.passwordToOpen"), formSignal(&state.openPassword))
+					s.protectionInput(c, i18n.T("shell.protection.confirmPassword"), formSignal(&state.confirm))
 					ui.Paragraph(c, i18n.T("shell.protection.keepThisPasswordInASafePlaceYou")).Size(12).Color(s.palette().Ink3)
 				}
 				if view, ok := state.doc.Payload.(*pdfDocument); ok && view.Session.Security().Encrypted {
-					s.protectionInput(c, i18n.T("shell.protection.currentPermissionsPassword"), &state.previous)
+					s.protectionInput(c, i18n.T("shell.protection.currentPermissionsPassword"), formSignal(&state.previous))
 				}
 			}, layout.Pad(16), layout.Gap(9))
 		},
 		OnOK: func() bool {
-			if state.openPassword == "" {
+			if formSignal(&state.openPassword).Peek() == "" {
 				widget.Toast(i18n.T("shell.protection.enterAPassword"))
 				return false
 			}
-			if !state.permissions && state.openPassword != state.confirm {
+			if !state.permissions && formSignal(&state.openPassword).Peek() != formSignal(&state.confirm).Peek() {
 				widget.Toast(i18n.T("shell.protection.thePasswordsDonTMatch"))
 				return false
 			}
@@ -279,13 +279,13 @@ func (s *Shell) applyDocumentProtection(state *documentProtection) error {
 		return errors.New(i18n.T("shell.protection.switchToTheDocumentYouWantToEncrypt"))
 	}
 	if v, ok := doc.Payload.(*pdfDocument); ok {
-		user, owner := state.openPassword, state.openPassword
+		user, owner := formSignal(&state.openPassword).Peek(), formSignal(&state.openPassword).Peek()
 		permissions := ops.UnrestrictedPDF
 		if state.permissions {
 			user = v.Session.Password()
 			permissions = ops.PDFPermissions{Print: !state.noPrintSignal().Peek(), Copy: !state.noCopySignal().Peek(), Annotate: !state.noAnnotateSignal().Peek(), Edit: !state.noEditSignal().Peek()}
 		}
-		oldOwner := state.previous
+		oldOwner := formSignal(&state.previous).Peek()
 		if oldOwner == "" {
 			oldOwner = v.ownerPassword
 		}
@@ -302,7 +302,7 @@ func (s *Shell) applyDocumentProtection(state *documentProtection) error {
 		return nil
 	}
 	old := s.officePasswords[doc]
-	s.officePasswords[doc] = state.openPassword
+	s.officePasswords[doc] = formSignal(&state.openPassword).Peek()
 	if !s.saveProtectedOffice(doc) {
 		s.officePasswords[doc] = old
 		return errors.New(i18n.T("shell.protection.saveTheDocumentFirst"))
@@ -332,7 +332,7 @@ func (s *Shell) drawPDFRemoveProtection(c *ui.Context, state *documentProtection
 		Title: title, Width: 420, Centered: true, OK: title,
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
-				s.protectionInput(c, i18n.T("shell.protection.currentPermissionsPassword"), &state.previous)
+				s.protectionInput(c, i18n.T("shell.protection.currentPermissionsPassword"), formSignal(&state.previous))
 			}, layout.Pad(16))
 		},
 		OnOK: func() bool {
@@ -340,7 +340,7 @@ func (s *Shell) drawPDFRemoveProtection(c *ui.Context, state *documentProtection
 			if !ok || state.doc != s.ws.Active() {
 				return false
 			}
-			owner := state.previous
+			owner := formSignal(&state.previous).Peek()
 			if owner == "" {
 				owner = v.ownerPassword
 			}

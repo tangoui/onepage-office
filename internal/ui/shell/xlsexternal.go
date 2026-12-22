@@ -148,7 +148,7 @@ func (s *Shell) drawXLSExternalData(c *ui.Context, x *xlsDocument) {
 					options = append(options, ui.Option{Label: title, Value: strconv.Itoa(i)})
 				}
 				if len(options) > 0 {
-					s.xlsAdvancedField(c, i18n.T("sheet.m6.databaseQuery"), &d.query, options)
+					s.xlsFieldValue(c, i18n.T("sheet.m6.databaseQuery"), func() string { return d.query }, func(next string) { d.query = next }, options)
 				} else {
 					label(c, i18n.T("sheet.parity.noQueries"), 12, s.palette().Ink2)
 				}
@@ -174,20 +174,20 @@ func (s *Shell) xlsImportFile(c *ui.Context, value *ui.Signal[string], title, la
 
 func (s *Shell) drawXLSTextImport(c *ui.Context, x *xlsDocument, d *xlsExternalData, title string) {
 	s.xlsImportFile(c, formSignal(&d.path), title, i18n.T("sheet.m6.textFile"))
-	s.xlsAdvancedField(c, i18n.T("sheet.m6.importMode"), &d.mode, xlsOptions(
+	s.xlsFieldValue(c, i18n.T("sheet.m6.importMode"), func() string { return d.mode }, func(next string) { d.mode = next }, xlsOptions(
 		[]string{i18n.T("sheet.m6.delimited"), i18n.T("sheet.m6.fixedWidth")}, []string{"delimited", "fixed"}))
-	s.xlsAdvancedField(c, i18n.T("sheet.m6.encoding"), &d.encoding, append(
+	s.xlsFieldValue(c, i18n.T("sheet.m6.encoding"), func() string { return d.encoding }, func(next string) { d.encoding = next }, append(
 		[]ui.Option{{Label: i18n.T("sheet.m6.autoDetect"), Value: "auto"}},
 		ui.Opts("UTF-8", "UTF-16LE", "UTF-16BE", "GB18030", "Big5", "Shift_JIS", "EUC-KR", "Windows-1252")...))
 	if d.mode == "fixed" {
-		s.xlsAdvancedField(c, i18n.T("sheet.m6.widths"), &d.widths, nil)
+		s.xlsFieldValue(c, i18n.T("sheet.m6.widths"), func() string { return d.widths }, func(next string) { d.widths = next }, nil)
 	} else {
-		s.xlsAdvancedField(c, i18n.T("sheet.m6.delimiter"), &d.delimiter, xlsOptions(
+		s.xlsFieldValue(c, i18n.T("sheet.m6.delimiter"), func() string { return d.delimiter }, func(next string) { d.delimiter = next }, xlsOptions(
 			[]string{i18n.T("sheet.m6.autoDetect"), i18n.T("sheet.m6.comma"), i18n.T("sheet.m6.semicolon"),
 				i18n.T("sheet.m6.tab"), i18n.T("sheet.m6.pipe"), i18n.T("sheet.m6.space")},
 			[]string{"auto", ",", ";", "\t", "|", " "}))
 	}
-	s.xlsAdvancedField(c, i18n.T("sheet.advanced.startingCell"), &d.target, nil)
+	s.xlsFieldValue(c, i18n.T("sheet.advanced.startingCell"), func() string { return d.target }, func(next string) { d.target = next }, nil)
 	if s.xlsDialogButton(c, i18n.T("sheet.m6.preview"), false, d.previewing || strings.TrimSpace(formSignal(&d.path).Peek()) == "") {
 		xlsToast(s.previewXLSText(x, d))
 	}
@@ -313,7 +313,7 @@ func (s *Shell) drawXLSQuery(c *ui.Context, d *xlsExternalData, title string) {
 	}
 	sql := i18n.T("sheet.m6.sql")
 	ui.TextArea(c, ui.Field(conn, func(v *sheet.QueryConnection) *string { return &v.Statement })).Placeholder(sql).A11yLabel(sql).Layout(layout.H(86)).Changed()
-	s.xlsAdvancedField(c, i18n.T("sheet.advanced.startingCell"), &d.target, nil)
+	s.xlsFieldValue(c, i18n.T("sheet.advanced.startingCell"), func() string { return d.target }, func(next string) { d.target = next }, nil)
 }
 
 func (s *Shell) applyXLSExternalData(x *xlsDocument, d *xlsExternalData) error {

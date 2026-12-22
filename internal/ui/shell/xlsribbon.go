@@ -51,9 +51,9 @@ func (s *Shell) drawXLSTextColumns(c *ui.Context, x *xlsDocument) {
 	xlsAdvancedModal(c, d.openSignal(), i18n.T(title), 430, func() {
 		ui.Column(c, func() {
 			if d.fixed {
-				s.xlsField(c, i18n.T("sheet.m6.widths"), &d.widths, nil)
+				s.xlsFieldValue(c, i18n.T("sheet.m6.widths"), func() string { return d.widths }, func(next string) { d.widths = next }, nil)
 			} else {
-				s.xlsField(c, i18n.T("sheet.m6.delimiter"), &d.delimiter,
+				s.xlsFieldValue(c, i18n.T("sheet.m6.delimiter"), func() string { return d.delimiter }, func(next string) { d.delimiter = next },
 					localizedChoices("sheet.m6.comma", "sheet.m6.semicolon", "sheet.m6.tab", "sheet.m6.pipe", "sheet.m6.space"))
 			}
 			ui.Checkbox(c, i18n.T("sheet.ribbon.overwrite"), d.overwriteSignal()).Changed()

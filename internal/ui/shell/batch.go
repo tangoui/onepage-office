@@ -21,8 +21,9 @@ import (
 type batchView struct {
 	open, busy, finished bool
 	inputs               []string
-	operation, format    string
-	directory, err       string
+	operation, format    *ui.Signal[string]
+	directory            *ui.Signal[string]
+	err                  string
 	progress             batch.Progress
 	report               batch.Report
 	cancel               context.CancelFunc
@@ -46,7 +47,7 @@ func (s *Shell) registerBatch(add func(command.Command)) {
 	add(command.Command{ID: "batch", Label: i18n.T("batch.title"), Run: func(string) {
 		d := &s.pdf.batch
 		if !d.busy {
-			*d = batchView{operation: string(batch.Convert), format: string(convert.Word)}
+			*d = batchView{operation: ui.NewSignal(string(batch.Convert)), format: ui.NewSignal(string(convert.Word))}
 		}
 		d.open = true
 	}})
@@ -107,16 +108,16 @@ func (s *Shell) drawBatchOptions(c *ui.Context, d *batchView) {
 			}
 		}, layout.H(float32(min(90, len(d.inputs)*18)))).Bg(p.Panel2)
 	}
-	s.batchSelect(c, i18n.T("batch.operation"), &d.operation, []ui.Option{
+	s.batchSelect(c, i18n.T("batch.operation"), formSignal(&d.operation), []ui.Option{
 		{Value: string(batch.Convert), Label: i18n.T("batch.convert")},
 		{Value: string(batch.Watermark), Label: i18n.T("batch.watermark")},
 		{Value: string(batch.Compress), Label: i18n.T("home.compressPdf")},
 		{Value: string(batch.Encrypt), Label: i18n.T("shell.filemenu.encryptDocument")},
 		{Value: string(batch.Merge), Label: i18n.T("home.mergePdf")},
 	})
-	switch batch.Operation(d.operation) {
+	switch batch.Operation(formSignal(&d.operation).Peek()) {
 	case batch.Convert:
-		s.batchSelect(c, i18n.T("ribbon.toolbar.format"), &d.format, []ui.Option{
+		s.batchSelect(c, i18n.T("ribbon.toolbar.format"), formSignal(&d.format), []ui.Option{
 			{Value: string(convert.Word), Label: "DOCX"}, {Value: string(convert.Excel), Label: "XLSX"},
 			{Value: string(convert.PowerPoint), Label: "PPTX"}, {Value: string(convert.Text), Label: "TXT"},
 		})
@@ -136,21 +137,18 @@ func (s *Shell) drawBatchOptions(c *ui.Context, d *batchView) {
 			return []string{path}, err
 		}
 	}
-	s.pdfPathRow(c, i18n.T("batch.destination"), &d.directory, choose)
-	disabled := len(d.inputs) == 0 || strings.TrimSpace(d.directory) == "" ||
-		batch.Operation(d.operation) == batch.Encrypt && d.passwordSignal().Peek() == "" ||
-		batch.Operation(d.operation) == batch.Watermark && strings.TrimSpace(d.watermarkSignal().Peek()) == ""
+	s.pdfPathRow(c, i18n.T("batch.destination"), formSignal(&d.directory), choose)
+	disabled := len(d.inputs) == 0 || strings.TrimSpace(formSignal(&d.directory).Peek()) == "" ||
+		batch.Operation(formSignal(&d.operation).Peek()) == batch.Encrypt && d.passwordSignal().Peek() == "" ||
+		batch.Operation(formSignal(&d.operation).Peek()) == batch.Watermark && strings.TrimSpace(d.watermarkSignal().Peek()) == ""
 	if ui.Button(c, i18n.T("batch.start")).Primary().Disabled(disabled).Clicked() {
 		s.startBatch(d)
 	}
 }
 
-func (s *Shell) batchSelect(c *ui.Context, name string, value *string, options []ui.Option) {
+func (s *Shell) batchSelect(c *ui.Context, name string, value *ui.Signal[string], options []ui.Option) {
 	s.m6PDFFormRow(c, name, func() {
-		bindField(c, value, func(signal *ui.Signal[string]) *ui.SelectW {
-			// TODO(signals-field)
-			return ui.Select(c, signal, options).A11yLabel(name).Layout(layout.Grow(1))
-		})
+		ui.Select(c, value, options).A11yLabel(name).Layout(layout.Grow(1)).Changed()
 	})
 }
 
@@ -189,8 +187,8 @@ func (s *Shell) drawBatchProgress(c *ui.Context, d *batchView) {
 }
 
 func (s *Shell) startBatch(d *batchView) {
-	req := batch.Request{Inputs: d.inputs, OutputDir: d.directory,
-		Operation: batch.Operation(d.operation), Format: convert.Format(d.format), Watermark: d.watermarkSignal().Peek(), Password: d.passwordSignal().Peek()}
+	req := batch.Request{Inputs: d.inputs, OutputDir: formSignal(&d.directory).Peek(),
+		Operation: batch.Operation(formSignal(&d.operation).Peek()), Format: convert.Format(formSignal(&d.format).Peek()), Watermark: d.watermarkSignal().Peek(), Password: d.passwordSignal().Peek()}
 	ctx, cancel := context.WithCancel(context.Background())
 	d.busy, d.finished, d.err, d.cancel = true, false, "", cancel
 	d.passwordSignal().Set("")

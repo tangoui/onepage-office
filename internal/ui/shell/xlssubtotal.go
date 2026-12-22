@@ -87,8 +87,8 @@ func (s *Shell) drawXLSSubtotal(c *ui.Context, x *xlsDocument) {
 	}
 	xlsAdvancedModal(c, d.openSignal(), i18n.T("ribbon.toolbar.subtotal"), 525, func() {
 		ui.Column(c, func() {
-			s.xlsAdvancedField(c, i18n.T("sheet.parity.groupBy"), &d.grouping, options)
-			s.xlsAdvancedField(c, i18n.T("sheet.parity.function"), &d.function, xlsAggregateOptions())
+			s.xlsFieldValue(c, i18n.T("sheet.parity.groupBy"), func() string { return d.grouping }, func(next string) { d.grouping = next }, options)
+			s.xlsFieldValue(c, i18n.T("sheet.parity.function"), func() string { return d.function }, func(next string) { d.function = next }, xlsAggregateOptions())
 			label(c, i18n.T("sheet.parity.subtotalColumns"), 12, s.palette().Ink2)
 			ui.Scroll(c, func() {
 				for i, option := range options {

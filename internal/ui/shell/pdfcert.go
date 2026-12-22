@@ -33,7 +33,7 @@ type pdfCertView struct {
 	sealImage   []byte
 	preview     image.Image
 	fields      []engine.PDFFieldWidget
-	path        string
+	path        *ui.Signal[string]
 	identities  []engine.SigningIdentity
 	loading     bool
 	err         string
@@ -70,7 +70,7 @@ func (d *pdfCertView) chosenSignal() *ui.Signal[string] {
 
 type pdfCompareView struct {
 	open, busy  bool
-	path        string
+	path        *ui.Signal[string]
 	err         string
 	page, count int
 	result      engine.PDFPageComparison
@@ -152,7 +152,7 @@ func (s *Shell) drawPDFCertificate(c *ui.Context, v *pdfDocument) {
 				if d.sourceSignal().Peek() == "store" {
 					s.drawSystemIdentities(c, d)
 				} else {
-					s.pdfPathRow(c, i18n.T("pdf.m6.certificate"), &d.path, s.pdf.pickCertificate)
+					s.pdfPathRow(c, i18n.T("pdf.m6.certificate"), formSignal(&d.path), s.pdf.pickCertificate)
 					s.m6PDFFormRow(c, i18n.T("pdf.m6.password"), func() {
 						ui.Input(c, d.passwordSignal()).Password().A11yLabel(i18n.T("pdf.m6.password")).Layout(layout.Grow(1)).Changed()
 					})
@@ -209,11 +209,11 @@ func (d *pdfCertView) signingIdentity() (engine.SigningIdentity, error) {
 		}
 		return d.identities[index], nil
 	}
-	info, err := os.Stat(d.path)
+	info, err := os.Stat(formSignal(&d.path).Peek())
 	if err != nil || !info.Mode().IsRegular() || info.Size() > 16<<20 {
 		return engine.SigningIdentity{}, i18n.Error("pdf.m6.certificateError")
 	}
-	data, err := os.ReadFile(d.path)
+	data, err := os.ReadFile(formSignal(&d.path).Peek())
 	if err != nil {
 		return engine.SigningIdentity{}, i18n.Error("pdf.m6.certificateError")
 	}
@@ -289,18 +289,15 @@ func (s *Shell) m6PDFFormRow(c *ui.Context, title string, control func()) {
 	}, layout.Middle())
 }
 
-func (s *Shell) pdfPathRow(c *ui.Context, title string, path *string, choose func() ([]string, error)) {
+func (s *Shell) pdfPathRow(c *ui.Context, title string, path *ui.Signal[string], choose func() ([]string, error)) {
 	s.m6PDFFormRow(c, title, func() {
-		bindField(c, path, func(signal *ui.Signal[string]) *ui.InputW {
-			// TODO(signals-field)
-			return ui.Input(c, signal).A11yLabel(title).Layout(layout.Grow(1), layout.MinW(0))
-		})
+		ui.Input(c, path).A11yLabel(title).Layout(layout.Grow(1), layout.MinW(0)).Changed()
 		if choose != nil && ui.Button(c, i18n.T("word.compare.browse")).Clicked() {
 			files, err := choose()
 			if err != nil {
 				s.pdfDialogError(err)
 			} else if len(files) > 0 {
-				*path = files[0]
+				path.Set(files[0])
 			}
 		}
 	})
@@ -316,9 +313,9 @@ func (s *Shell) drawPDFCompare(c *ui.Context, v *pdfDocument) {
 				if s.opener != nil {
 					choose = func() ([]string, error) { return s.opener(kind.PDF) }
 				}
-				s.pdfPathRow(c, i18n.T("pdf.m6.otherPDF"), &d.path, choose)
+				s.pdfPathRow(c, i18n.T("pdf.m6.otherPDF"), formSignal(&d.path), choose)
 				ui.Row(c, func() {
-					if ui.Button(c, i18n.T("ribbon.toolbar.compare")).Disabled(d.busy || d.path == "").Clicked() {
+					if ui.Button(c, i18n.T("ribbon.toolbar.compare")).Disabled(d.busy || formSignal(&d.path).Peek() == "").Clicked() {
 						s.loadPDFComparison(v, 0)
 					}
 					if d.count > 0 {
@@ -347,7 +344,7 @@ func (s *Shell) drawPDFCompare(c *ui.Context, v *pdfDocument) {
 func (s *Shell) loadPDFComparison(v *pdfDocument, page int) {
 	d := &v.advanced.compare
 	d.busy, d.err = true, ""
-	path := filepath.Clean(d.path)
+	path := filepath.Clean(formSignal(&d.path).Peek())
 	work := func() {
 		ctx := context.Background()
 		var result engine.PDFPageComparison

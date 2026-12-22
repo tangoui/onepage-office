@@ -311,26 +311,26 @@ func (s *Shell) drawWordPageSettings(c *ui.Context, v *wordDocument) {
 						}
 					})
 					ui.Row(c, func() {
-						wordTextField(c, i18n.T("word.view.widthCm"), &p.width)
-						wordTextField(c, i18n.T("word.view.heightCm"), &p.height)
+						wordTextValue(c, i18n.T("word.view.widthCm"), func() string { return p.width }, func(next string) { p.width = next })
+						wordTextValue(c, i18n.T("word.view.heightCm"), func() string { return p.height }, func(next string) { p.height = next })
 					}, uilayout.Gap(12))
 				case 2:
 					ui.Checkbox(c, i18n.T("word.insert.differentFirstPage"), p.firstPageSignal()).Changed()
 					ui.Row(c, func() {
-						wordTextField(c, i18n.T("word.view.headerFromEdge"), &p.header)
-						wordTextField(c, i18n.T("word.view.footerFromEdge"), &p.footer)
+						wordTextValue(c, i18n.T("word.view.headerFromEdge"), func() string { return p.header }, func(next string) { p.header = next })
+						wordTextValue(c, i18n.T("word.view.footerFromEdge"), func() string { return p.footer }, func(next string) { p.footer = next })
 					}, uilayout.Gap(12))
 				default:
 					label(c, i18n.T("word.view.marginsCm"), 13, s.palette().Ink2)
 					ui.Row(c, func() {
-						wordTextField(c, i18n.T("word.view.top"), &p.margins[0])
-						wordTextField(c, i18n.T("word.view.bottom"), &p.margins[2])
+						wordTextValue(c, i18n.T("word.view.top"), func() string { return p.margins[0] }, func(next string) { p.margins[0] = next })
+						wordTextValue(c, i18n.T("word.view.bottom"), func() string { return p.margins[2] }, func(next string) { p.margins[2] = next })
 					}, uilayout.Gap(12))
 					ui.Row(c, func() {
-						wordTextField(c, i18n.T("word.view.left"), &p.margins[3])
-						wordTextField(c, i18n.T("word.view.right"), &p.margins[1])
+						wordTextValue(c, i18n.T("word.view.left"), func() string { return p.margins[3] }, func(next string) { p.margins[3] = next })
+						wordTextValue(c, i18n.T("word.view.right"), func() string { return p.margins[1] }, func(next string) { p.margins[1] = next })
 					}, uilayout.Gap(12))
-					wordSelectField(c, i18n.T("word.view.orientation"), &p.orientation, ui.Opts(i18n.T("word.view.portrait"), i18n.T("word.view.landscape")))
+					wordSelectValue(c, i18n.T("word.view.orientation"), func() string { return p.orientation }, func(next string) { p.orientation = next }, ui.Opts(i18n.T("word.view.portrait"), i18n.T("word.view.landscape")))
 				}
 			}, uilayout.Pad(16), uilayout.Gap(10))
 		}, OnOK: func() bool {

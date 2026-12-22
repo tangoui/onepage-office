@@ -101,7 +101,9 @@ func (s *Shell) drawPPTWPSInsert(c *ui.Context, tab *workspace.Doc, v *pptDocume
 		}
 		widget.Dialog(c, &widget.DialogSpec{Title: title, Width: 460,
 			Body: func(c *ui.Context, _ int) {
-				ui.Column(c, func() { wordTextField(c, field, &d.value) }, layout.Pad(16))
+				ui.Column(c, func() {
+					wordTextValue(c, field, func() string { return d.value }, func(next string) { d.value = next })
+				}, layout.Pad(16))
 			}, OnOK: func() bool {
 				slide, shape := d.linkSlide, d.linkShape
 				if v.current() != slide || v.view().Shape(shape.ID) != shape {

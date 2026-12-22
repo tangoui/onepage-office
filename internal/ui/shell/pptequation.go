@@ -30,7 +30,7 @@ func (s *Shell) drawPPTEquation(c *ui.Context, tab *workspace.Doc, v *pptDocumen
 		Title: title, Width: 520, Centered: true,
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
-				wordTextField(c, i18n.T("word.equation.linearInput"), &state.value)
+				wordTextValue(c, i18n.T("word.equation.linearInput"), func() string { return state.value }, func(next string) { state.value = next })
 				ui.Row(c, func() {
 					for _, option := range wordEquations()[3:] {
 						if ui.Button(c, option.name).Clicked() {

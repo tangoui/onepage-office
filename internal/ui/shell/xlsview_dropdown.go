@@ -70,7 +70,7 @@ func (s *Shell) drawXLSReadingColor(c *ui.Context, x *xlsDocument) {
 						}
 					}
 				}, layout.Gap(5))
-				s.xlsField(c, i18n.T("sheet.dropdown.readingColorHex"), &d.hex, nil)
+				s.xlsFieldValue(c, i18n.T("sheet.dropdown.readingColorHex"), func() string { return d.hex }, func(next string) { d.hex = next }, nil)
 			}, layout.Pad(16), layout.Gap(8))
 		},
 		OnOK: func() bool {

@@ -26,9 +26,9 @@ func (s *Shell) drawWordCover(c *ui.Context, v *wordDocument) {
 		OK: i18n.T("ribbon.toolbar.insert"),
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
-				wordTextField(c, i18n.T("shell.properties.title"), &d.title)
-				wordTextField(c, i18n.T("doc.parity.coverSubtitle"), &d.subtitle)
-				wordTextField(c, i18n.T("shell.properties.author"), &d.author)
+				wordTextValue(c, i18n.T("shell.properties.title"), func() string { return d.title }, func(next string) { d.title = next })
+				wordTextValue(c, i18n.T("doc.parity.coverSubtitle"), func() string { return d.subtitle }, func(next string) { d.subtitle = next })
+				wordTextValue(c, i18n.T("shell.properties.author"), func() string { return d.author }, func(next string) { d.author = next })
 			}, layout.Pad(16), layout.Gap(8))
 		},
 		OnOK: func() bool {
@@ -76,7 +76,7 @@ func (s *Shell) drawWordBookmark(c *ui.Context, v *wordDocument) {
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
 				if !readOnly {
-					wordTextField(c, i18n.T("doc.parity.bookmarkName"), &d.name)
+					wordTextValue(c, i18n.T("doc.parity.bookmarkName"), func() string { return d.name }, func(next string) { d.name = next })
 					if ui.Button(c, i18n.T("doc.parity.bookmarkAdd")).Disabled(strings.TrimSpace(d.name) == "").Clicked() {
 						if err := e.AddBookmark(strings.TrimSpace(d.name)); err != nil {
 							widget.Toast(err.Error())
@@ -87,7 +87,7 @@ func (s *Shell) drawWordBookmark(c *ui.Context, v *wordDocument) {
 					}
 				}
 				if len(options) > 0 {
-					wordSelectField(c, i18n.T("doc.parity.bookmark"), &d.selected, options)
+					wordSelectValue(c, i18n.T("doc.parity.bookmark"), func() string { return d.selected }, func(next string) { d.selected = next }, options)
 					ui.Row(c, func() {
 						if ui.Button(c, i18n.T("word.review.goTo")).Clicked() {
 							s.revealWordSelection(v, docview.Selection{Anchor: selected.Position, Focus: selected.Position})

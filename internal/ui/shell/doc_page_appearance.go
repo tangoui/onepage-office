@@ -61,9 +61,9 @@ func (s *Shell) drawWordBorder(c *ui.Context, v *wordDocument) {
 		Title: i18n.T("ribbon.toolbar.pageBorders"), Width: 420, Centered: true,
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
-				wordSelectField(c, i18n.T("word.appearance.style"), &state.style, wordOptions([]string{"none", "single", "double", "dashed"}, []string{i18n.T("ribbon.toolbar.none"), i18n.T("word.appearance.singleLine"), i18n.T("word.appearance.doubleLine"), i18n.T("word.appearance.dashedLine")}))
-				wordTextField(c, i18n.T("word.appearance.color"), &state.color)
-				wordTextField(c, i18n.T("word.appearance.widthPt"), &state.width)
+				wordSelectValue(c, i18n.T("word.appearance.style"), func() string { return state.style }, func(next string) { state.style = next }, wordOptions([]string{"none", "single", "double", "dashed"}, []string{i18n.T("ribbon.toolbar.none"), i18n.T("word.appearance.singleLine"), i18n.T("word.appearance.doubleLine"), i18n.T("word.appearance.dashedLine")}))
+				wordTextValue(c, i18n.T("word.appearance.color"), func() string { return state.color }, func(next string) { state.color = next })
+				wordTextValue(c, i18n.T("word.appearance.widthPt"), func() string { return state.width }, func(next string) { state.width = next })
 			}, layout.Pad(16), layout.Gap(8))
 		},
 		OnOK: func() bool {

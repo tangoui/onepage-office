@@ -80,13 +80,13 @@ func (s *Shell) drawXLSAdvancedNames(c *ui.Context, x *xlsDocument) {
 		}
 		xlsAdvancedModal(c, d.openSignal(), title, 440, func() {
 			ui.Column(c, func() {
-				s.xlsAdvancedField(c, i18n.T("shell.properties.name"), &d.value.Name, nil)
-				s.xlsAdvancedField(c, i18n.T("sheet.advancednames.refersTo"), &d.value.Ref, nil)
+				s.xlsFieldValue(c, i18n.T("shell.properties.name"), func() string { return d.value.Name }, func(next string) { d.value.Name = next }, nil)
+				s.xlsFieldValue(c, i18n.T("sheet.advancednames.refersTo"), func() string { return d.value.Ref }, func(next string) { d.value.Ref = next }, nil)
 				scopes := []ui.Option{{Label: i18n.T("sheet.advancednames.workbook"), Value: "Workbook"}}
 				for _, name := range x.sheetNames() {
 					scopes = append(scopes, ui.Option{Label: name, Value: name})
 				}
-				s.xlsAdvancedField(c, i18n.T("sheet.advancednames.scope"), &d.value.Scope, scopes)
+				s.xlsFieldValue(c, i18n.T("sheet.advancednames.scope"), func() string { return d.value.Scope }, func(next string) { d.value.Scope = next }, scopes)
 			}, layout.Pad(16), layout.Gap(8))
 		}, func() error {
 			err := x.mutate(sheet.EditDefinedName{Before: d.before, After: &d.value})

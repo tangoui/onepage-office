@@ -35,8 +35,8 @@ func (s *Shell) drawWordArtDialog(c *ui.Context, v *wordDocument) {
 		Title: i18n.T("doc.parity.wordArt"), Width: 440, Centered: true,
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
-				wordTextField(c, i18n.T("ribbon.toolbar.text"), &d.value)
-				wordSelectField(c, i18n.T("word.appearance.color"), &d.color, wordOptions(
+				wordTextValue(c, i18n.T("ribbon.toolbar.text"), func() string { return d.value }, func(next string) { d.value = next })
+				wordSelectValue(c, i18n.T("word.appearance.color"), func() string { return d.color }, func(next string) { d.color = next }, wordOptions(
 					[]string{"2B6CF0", "C2410C", "15803D", "253045"},
 					[]string{i18n.T("ribbon.toolbar.blue"), i18n.T("doc.parity.wordArtOrange"), i18n.T("ribbon.toolbar.green"), i18n.T("word.commands.black")},
 				))

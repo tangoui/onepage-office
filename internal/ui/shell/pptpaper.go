@@ -82,9 +82,9 @@ func (s *Shell) drawPPTPaperMaster(c *ui.Context, tab *workspace.Doc, v *pptDocu
 			})
 		ui.Column(c, func() {
 			for i, field := range pptPaperFields {
-				wordTextField(c, i18n.T(field.key), &editor.values[i])
+				wordTextValue(c, i18n.T(field.key), func() string { return editor.values[i] }, func(next string) { editor.values[i] = next })
 			}
-			wordTextField(c, i18n.T("m6d.backgroundHex"), &editor.bg)
+			wordTextValue(c, i18n.T("m6d.backgroundHex"), func() string { return editor.bg }, func(next string) { editor.bg = next })
 			ui.Row(c, func() {
 				if ui.Button(c, i18n.T("sheet.advanced.ok")).Primary().Clicked() {
 					s.applyPPTPaperMaster(tab, v)

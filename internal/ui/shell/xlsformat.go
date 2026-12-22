@@ -272,19 +272,19 @@ func (s *Shell) drawXLSNumbers(c *ui.Context, x *xlsDocument) {
 		}, layout.Grow(1), layout.MinW(0), layout.Gap(5), layout.Stretch())
 	}, layout.Gap(16))
 }
-func (s *Shell) xlsField(c *ui.Context, title string, value *string, choices []ui.Option) {
+func (s *Shell) xlsFieldValue(c *ui.Context, title string, read func() string, commit func(string), choices []ui.Option) {
 	ui.Row(c, func() {
 		label(c, title, 12.8, s.palette().Ink2).Layout(layout.W(85), layout.Shrink(0))
+		current := read()
+		value := controlDraft(c, "xls-field", current)
 		if len(choices) > 0 {
-			bindField(c, value, func(signal *ui.Signal[string]) *ui.SelectW {
-				// TODO(signals-field)
-				return ui.Select(c, signal, choices).A11yLabel(title).Layout(layout.Grow(1), layout.MinW(0))
-			})
+			ui.Select(c, value, choices).A11yLabel(title).Layout(layout.Grow(1), layout.MinW(0)).Changed()
 		} else {
-			bindField(c, value, func(signal *ui.Signal[string]) *ui.InputW {
-				// TODO(signals-field)
-				return ui.Input(c, signal).A11yLabel(title).Layout(layout.Grow(1), layout.MinW(0))
-			})
+			ui.Input(c, value).A11yLabel(title).Layout(layout.Grow(1), layout.MinW(0)).Changed()
+		}
+		if edited := value.Peek(); edited != current {
+			commit(edited)
+			widget.Changed(c)
 		}
 	}, layout.Gap(8), layout.Middle())
 }

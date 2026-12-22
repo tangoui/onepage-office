@@ -27,7 +27,7 @@ func (s *Shell) drawWordEquation(c *ui.Context, v *wordDocument) {
 		Title: i18n.T("ribbon.toolbar.equation"), Width: 520, Centered: true,
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
-				wordTextField(c, i18n.T("word.equation.linearInput"), &p.equationInput)
+				wordTextValue(c, i18n.T("word.equation.linearInput"), func() string { return p.equationInput }, func(next string) { p.equationInput = next })
 				ui.Row(c, func() {
 					for _, option := range wordEquations()[3:] {
 						if ui.Button(c, option.name).Clicked() {

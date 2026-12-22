@@ -185,17 +185,6 @@ func (s *Shell) drawPDFFormFilling(c *ui.Context, v *pdfDocument) {
 		}}, &d.open)
 }
 
-func (s *Shell) drawPDFFormChoice(c *ui.Context, key, title string, value *string, choices []string, locked bool) {
-	ui.Key(c, key, func() {
-		s.pdfFormRow(c, title, func() {
-			bindField(c, value, func(signal *ui.Signal[string]) *ui.SelectW {
-				// TODO(signals-field)
-				return ui.Select(c, signal, ui.Opts(choices...)).A11yLabel(title).Disabled(locked).Layout(layout.Grow(1))
-			})
-		})
-	})
-}
-
 func (s *Shell) drawPDFFormSelect(c *ui.Context, key, title string, value *ui.Signal[string], choices []string, locked bool) {
 	ui.Key(c, key, func() {
 		s.pdfFormRow(c, title, func() {

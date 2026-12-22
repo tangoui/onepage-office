@@ -71,15 +71,15 @@ func (s *Shell) drawXLSTableBatch(c *ui.Context, x *xlsDocument) {
 				label(c, i18n.T("sheet.dropdown.batchValues"), 13, s.palette().Ink2)
 			}
 			if d.key == "sheet.dropdown.splitWorksheet" || d.key == "sheet.dropdown.mergeRanges" {
-				s.xlsField(c, i18n.T("sheet.advanced.dataRange"), &d.region, nil)
+				s.xlsFieldValue(c, i18n.T("sheet.advanced.dataRange"), func() string { return d.region }, func(next string) { d.region = next }, nil)
 			}
 			if d.key == "sheet.dropdown.splitWorksheet" {
-				s.xlsField(c, i18n.T("sheet.dropdown.splitColumn"), &d.column, nil)
+				s.xlsFieldValue(c, i18n.T("sheet.dropdown.splitColumn"), func() string { return d.column }, func(next string) { d.column = next }, nil)
 				ui.Checkbox(c, i18n.T("sheet.data.myDataHasHeaders"), d.headerSignal()).Changed()
 				return
 			}
 			if d.key != "sheet.dropdown.splitWorkbook" {
-				s.xlsField(c, i18n.T("sheet.advanced.newWorksheet"), &d.name, nil)
+				s.xlsFieldValue(c, i18n.T("sheet.advanced.newWorksheet"), func() string { return d.name }, func(next string) { d.name = next }, nil)
 			}
 			s.xlsDialogSection(c, i18n.T("sheet.dropdown.batchSelectSheets"))
 			ui.Scroll(c, func() {

@@ -109,7 +109,7 @@ func (s *Shell) drawXLSPivot(c *ui.Context, x *xlsDocument) {
 	}
 	xlsAdvancedModal(c, d.openSignal(), i18n.T("sheet.advanced.createPivottable"), 510, func() {
 		ui.Column(c, func() {
-			s.xlsAdvancedField(c, i18n.T("sheet.advanced.dataRange"), &d.source, nil)
+			s.xlsFieldValue(c, i18n.T("sheet.advanced.dataRange"), func() string { return d.source }, func(next string) { d.source = next }, nil)
 			region, err := sheet.ParseRange(d.source)
 			headers, headerErr := x.book.PivotHeaders(d.sourceSheet, region)
 			if err == nil && headerErr == nil {
@@ -117,30 +117,31 @@ func (s *Shell) drawXLSPivot(c *ui.Context, x *xlsDocument) {
 					d.value = headers[len(headers)-1]
 				}
 				optional := append([]ui.Option{{Label: i18n.T("sheet.advanced.none")}}, ui.Opts(headers...)...)
-				s.xlsAdvancedField(c, i18n.T("slides.menus.rows"), &d.row, optional)
-				s.xlsAdvancedField(c, i18n.T("slides.menus.columns"), &d.column, optional)
-				s.xlsAdvancedField(c, i18n.T("sheet.advanced.values"), &d.value, ui.Opts(headers...))
-				s.xlsAdvancedField(c, i18n.T("sheet.advanced.summarizeBy"), &d.summary, xlsOptions(
+				s.xlsFieldValue(c, i18n.T("slides.menus.rows"), func() string { return d.row }, func(next string) { d.row = next }, optional)
+				s.xlsFieldValue(c, i18n.T("slides.menus.columns"), func() string { return d.column }, func(next string) { d.column = next }, optional)
+				s.xlsFieldValue(c, i18n.T("sheet.advanced.values"), func() string { return d.value }, func(next string) { d.value = next }, ui.Opts(headers...))
+				s.xlsFieldValue(c, i18n.T("sheet.advanced.summarizeBy"), func() string { return d.summary }, func(next string) { d.summary = next }, xlsOptions(
 					[]string{i18n.T("ribbon.toolbar.sum"), i18n.T("sheet.advanced.count"), i18n.T("sheet.advanced.average")},
 					[]string{string(sheet.PivotSum), string(sheet.PivotCount), string(sheet.PivotAverage)},
 				))
-				if s.xlsAdvancedField(c, i18n.T("ribbon.toolbar.filter"), &d.filter, optional) {
+				s.xlsFieldValue(c, i18n.T("ribbon.toolbar.filter"), func() string { return d.filter }, func(next string) {
+					d.filter = next
 					d.choice = ""
-				}
+				}, optional)
 				if d.filter != "" {
 					choices := x.xlsPivotChoices(d.sourceSheet, region, headers, d.filter)
 					options := []ui.Option{{Label: i18n.T("sheet.advanced.all")}}
 					for i, choice := range choices {
 						options = append(options, ui.Option{Label: xlsPivotChoiceLabel(choice), Value: strconv.Itoa(i)})
 					}
-					s.xlsAdvancedField(c, i18n.T("sheet.advanced.filterItems"), &d.choice, options)
+					s.xlsFieldValue(c, i18n.T("sheet.advanced.filterItems"), func() string { return d.choice }, func(next string) { d.choice = next }, options)
 				}
 			} else {
 				label(c, i18n.T("sheet.advanced.enterADataRangeWithValidColumnHeaders"), 12, s.palette().Ink3)
 			}
-			s.xlsAdvancedField(c, i18n.T("sheet.advanced.placement"), &d.destination, ui.Opts(i18n.T("sheet.advanced.newWorksheet"), i18n.T("sheet.advanced.existingWorksheet")))
+			s.xlsFieldValue(c, i18n.T("sheet.advanced.placement"), func() string { return d.destination }, func(next string) { d.destination = next }, ui.Opts(i18n.T("sheet.advanced.newWorksheet"), i18n.T("sheet.advanced.existingWorksheet")))
 			if d.destination == i18n.T("sheet.advanced.existingWorksheet") {
-				s.xlsAdvancedField(c, i18n.T("sheet.advanced.startingCell"), &d.target, nil)
+				s.xlsFieldValue(c, i18n.T("sheet.advanced.startingCell"), func() string { return d.target }, func(next string) { d.target = next }, nil)
 			}
 		}, layout.Pad(16), layout.Gap(8))
 	}, x.applyXLSPivot)
@@ -249,20 +250,4 @@ func xlsAdvancedModal(c *ui.Context, open *ui.Signal[bool], title string, width 
 			widget.Changed(c)
 		}
 	}
-}
-
-func (s *Shell) xlsAdvancedField(c *ui.Context, title string, value *string, options []ui.Option) bool {
-	if len(options) == 0 {
-		s.xlsField(c, title, value, nil)
-		return false
-	}
-	changed := false
-	ui.Row(c, func() {
-		label(c, title, 12.8, s.palette().Ink2).Layout(layout.W(85), layout.Shrink(0))
-		changed = bindField(c, value, func(signal *ui.Signal[string]) *ui.SelectW {
-			// TODO(signals-field)
-			return ui.Select(c, signal, options).A11yLabel(title).Layout(layout.Grow(1), layout.MinW(0))
-		}).Changed()
-	}, layout.Gap(8), layout.Middle())
-	return changed
 }

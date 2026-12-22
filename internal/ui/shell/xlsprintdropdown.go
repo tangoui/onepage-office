@@ -49,11 +49,13 @@ func (s *Shell) drawXLSCustomPrint(c *ui.Context, x *xlsDocument) {
 			if margins {
 				label(c, i18n.T("sheet.dropdown.marginInches"), 13, s.palette().Ink2)
 				for i, key := range []string{"word.view.left", "word.view.top", "word.view.right", "word.view.bottom"} {
-					ui.Key(c, i, func() { s.xlsAdvancedField(c, i18n.T(key), &d.margins[i], nil) })
+					ui.Key(c, i, func() {
+						s.xlsFieldValue(c, i18n.T(key), func() string { return d.margins[i] }, func(next string) { d.margins[i] = next }, nil)
+					})
 				}
 			}
 			if scale {
-				s.xlsAdvancedField(c, i18n.T("sheet.dropdown.scalePercent"), &d.scale, nil)
+				s.xlsFieldValue(c, i18n.T("sheet.dropdown.scalePercent"), func() string { return d.scale }, func(next string) { d.scale = next }, nil)
 			}
 		}, layout.Pad(16), layout.Gap(8))
 	}, func() error {

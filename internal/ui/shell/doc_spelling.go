@@ -38,7 +38,7 @@ func (s *Shell) drawWordSpelling(c *ui.Context, v *wordDocument) {
 				}
 				item := check.issues[check.index]
 				label(c, item.Word, 15, s.palette().Err)
-				wordTextField(c, i18n.T("word.spelling.replaceWith"), &check.replacement)
+				wordTextValue(c, i18n.T("word.spelling.replaceWith"), func() string { return check.replacement }, func(next string) { check.replacement = next })
 				ui.Row(c, func() {
 					if ui.Button(c, i18n.T("word.spelling.ignore")).Clicked() {
 						check.index++

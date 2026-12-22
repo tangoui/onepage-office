@@ -114,11 +114,11 @@ func (s *Shell) drawXLSOrganize(c *ui.Context, x *xlsDocument) {
 			case "x:duplicates":
 				s.drawXLSDuplicateFields(c, x, d)
 			case "x:table":
-				s.xlsAdvancedField(c, i18n.T("sheet.advanced.dataRange"), &d.source, nil)
+				s.xlsFieldValue(c, i18n.T("sheet.advanced.dataRange"), func() string { return d.source }, func(next string) { d.source = next }, nil)
 			case "x:sparkline":
-				s.xlsAdvancedField(c, i18n.T("sheet.advanced.dataRange"), &d.source, nil)
-				s.xlsAdvancedField(c, i18n.T("sheet.advanced.startingCell"), &d.target, nil)
-				s.xlsAdvancedField(c, i18n.T("sheet.m6.chartType"), &d.choice, xlsOptions(
+				s.xlsFieldValue(c, i18n.T("sheet.advanced.dataRange"), func() string { return d.source }, func(next string) { d.source = next }, nil)
+				s.xlsFieldValue(c, i18n.T("sheet.advanced.startingCell"), func() string { return d.target }, func(next string) { d.target = next }, nil)
+				s.xlsFieldValue(c, i18n.T("sheet.m6.chartType"), func() string { return d.choice }, func(next string) { d.choice = next }, xlsOptions(
 					[]string{i18n.T("sheet.m6.line"), i18n.T("sheet.m6.column"), i18n.T("sheet.m6.winLoss")},
 					[]string{string(sheet.SparklineLine), string(sheet.SparklineColumn), string(sheet.SparklineWinLoss)},
 				))
@@ -160,10 +160,8 @@ func (s *Shell) drawXLSSlicerFields(c *ui.Context, d *xlsOrganize) {
 		for i, slicer := range d.slicers {
 			options = append(options, ui.Option{Label: slicer.Caption + " · " + sheet.FormatRef(slicer.At), Value: strconv.Itoa(i)})
 		}
-		if s.xlsAdvancedField(c, i18n.T("sheet.m6.slicer"), &d.slicer, options) {
-			d.setSlicer(d.slicer)
-			index, _ = strconv.Atoi(d.slicer)
-		}
+		s.xlsFieldValue(c, i18n.T("sheet.m6.slicer"), func() string { return d.slicer }, d.setSlicer, options)
+		index, _ = strconv.Atoi(d.slicer)
 	}
 	if index >= 0 && index < len(d.slicers) {
 		ui.Input(c, d.querySignal()).Placeholder(i18n.T("sheet.data.search")).A11yLabel(i18n.T("sheet.data.search")).Changed()
@@ -195,14 +193,14 @@ func (s *Shell) drawXLSSlicerFields(c *ui.Context, d *xlsOrganize) {
 	for i, target := range d.targets {
 		options = append(options, ui.Option{Label: target.Sheet + " · " + target.Name, Value: strconv.Itoa(i)})
 	}
-	s.xlsAdvancedField(c, i18n.T("sheet.m6.slicerSourceLabel"), &d.choice, options)
+	s.xlsFieldValue(c, i18n.T("sheet.m6.slicerSourceLabel"), func() string { return d.choice }, func(next string) { d.choice = next }, options)
 	target, _ := strconv.Atoi(d.choice)
 	fields := d.targets[target].Fields
 	if !slices.Contains(fields, d.field) {
 		d.field = fields[0]
 	}
-	s.xlsAdvancedField(c, i18n.T("sheet.m6.field"), &d.field, ui.Opts(fields...))
-	s.xlsAdvancedField(c, i18n.T("sheet.advanced.startingCell"), &d.target, nil)
+	s.xlsFieldValue(c, i18n.T("sheet.m6.field"), func() string { return d.field }, func(next string) { d.field = next }, ui.Opts(fields...))
+	s.xlsFieldValue(c, i18n.T("sheet.advanced.startingCell"), func() string { return d.target }, func(next string) { d.target = next }, nil)
 }
 
 func (x *xlsDocument) applyXLSOrganize(d *xlsOrganize) error {

@@ -23,7 +23,9 @@ func (s *Shell) drawWordIndexDialog(c *ui.Context, v *wordDocument) {
 	widget.Dialog(c, &widget.DialogSpec{
 		Title: i18n.T("doc.parity.markIndex"), Width: 420, Centered: true,
 		Body: func(c *ui.Context, _ int) {
-			ui.Column(c, func() { wordTextField(c, i18n.T("doc.parity.indexTerm"), &data.term) }, layout.Pad(16))
+			ui.Column(c, func() {
+				wordTextValue(c, i18n.T("doc.parity.indexTerm"), func() string { return data.term }, func(next string) { data.term = next })
+			}, layout.Pad(16))
 		},
 		OnOK: func() bool {
 			term := strings.Join(strings.Fields(data.term), " ")

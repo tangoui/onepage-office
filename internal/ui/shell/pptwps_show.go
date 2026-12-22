@@ -40,8 +40,8 @@ func (s *Shell) drawPPTCustomShows(c *ui.Context, tab *workspace.Doc, v *pptDocu
 					}
 				}, layout.H(float32(min(120, len(shows)*35))))
 			}
-			wordTextField(c, i18n.T("slides.parity.showName"), &d.query)
-			wordTextField(c, i18n.T("slides.parity.showSlideOrder"), &d.value)
+			wordTextValue(c, i18n.T("slides.parity.showName"), func() string { return d.query }, func(next string) { d.query = next })
+			wordTextValue(c, i18n.T("slides.parity.showSlideOrder"), func() string { return d.value }, func(next string) { d.value = next })
 			at := slices.IndexFunc(shows, func(show pptx.CustomShow) bool { return show.Name == d.query })
 			ui.Row(c, func() {
 				if ui.Button(c, i18n.T("slides.parity.playCustomShow")).Disabled(at < 0).Clicked() && at >= 0 {

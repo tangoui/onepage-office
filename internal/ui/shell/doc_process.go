@@ -26,7 +26,7 @@ func (s *Shell) drawWordProcessDialog(c *ui.Context, v *wordDocument) {
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
 				for i := range d.labels {
-					wordTextField(c, fmt.Sprintf(i18n.T("doc.parity.processStep"), i+1), &d.labels[i])
+					wordTextValue(c, fmt.Sprintf(i18n.T("doc.parity.processStep"), i+1), func() string { return d.labels[i] }, func(next string) { d.labels[i] = next })
 				}
 			}, layout.Pad(16), layout.Gap(8))
 		},

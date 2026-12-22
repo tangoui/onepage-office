@@ -89,11 +89,11 @@ func (s *Shell) drawXLSDataTools(c *ui.Context, x *xlsDocument) {
 		ui.Column(c, func() {
 			switch d.action {
 			case "x:data-compare":
-				s.xlsAdvancedField(c, i18n.T("sheet.parity.source"), &d.source, nil)
-				s.xlsAdvancedField(c, i18n.T("sheet.parity.reference"), &d.reference, nil)
+				s.xlsFieldValue(c, i18n.T("sheet.parity.source"), func() string { return d.source }, func(next string) { d.source = next }, nil)
+				s.xlsFieldValue(c, i18n.T("sheet.parity.reference"), func() string { return d.reference }, func(next string) { d.reference = next }, nil)
 			case "x:consolidate":
-				s.xlsAdvancedField(c, i18n.T("sheet.parity.function"), &d.function, xlsAggregateOptions())
-				s.xlsAdvancedField(c, i18n.T("sheet.advanced.startingCell"), &d.target, nil)
+				s.xlsFieldValue(c, i18n.T("sheet.parity.function"), func() string { return d.function }, func(next string) { d.function = next }, xlsAggregateOptions())
+				s.xlsFieldValue(c, i18n.T("sheet.advanced.startingCell"), func() string { return d.target }, func(next string) { d.target = next }, nil)
 				s.drawXLSDataItems(c, d, i18n.T("sheet.parity.reference"), false)
 				ui.Checkbox(c, i18n.T("sheet.parity.topLabels"), d.topLabelsSignal()).Changed()
 				ui.Checkbox(c, i18n.T("sheet.parity.leftLabels"), d.leftLabelsSignal()).Changed()

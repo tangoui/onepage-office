@@ -347,10 +347,10 @@ func (s *Shell) drawXLSFilter(c *ui.Context, x *xlsDocument) {
 			Title: i18n.T("sheet.data.customAutofilter"), Width: 400, Centered: true,
 			Body: func(c *ui.Context, _ int) {
 				ui.Column(c, func() {
-					s.xlsField(c, i18n.T("sheet.data.criteria"), &d.numeric, ui.Opts(i18n.T("sheet.advancedvalidation.greaterThan"), i18n.T("sheet.advancedvalidation.lessThan"), i18n.T("sheet.advancedvalidation.between"), i18n.T("sheet.data.top10Items"), i18n.T("sheet.advancedcondition.aboveAverage"), i18n.T("sheet.advancedcondition.belowAverage"), i18n.T("sheet.data.contains"), i18n.T("sheet.data.beginsWith"), i18n.T("sheet.data.endsWith")))
-					s.xlsField(c, i18n.T("sheet.advanced.values"), &d.first, nil)
+					s.xlsFieldValue(c, i18n.T("sheet.data.criteria"), func() string { return d.numeric }, func(next string) { d.numeric = next }, ui.Opts(i18n.T("sheet.advancedvalidation.greaterThan"), i18n.T("sheet.advancedvalidation.lessThan"), i18n.T("sheet.advancedvalidation.between"), i18n.T("sheet.data.top10Items"), i18n.T("sheet.advancedcondition.aboveAverage"), i18n.T("sheet.advancedcondition.belowAverage"), i18n.T("sheet.data.contains"), i18n.T("sheet.data.beginsWith"), i18n.T("sheet.data.endsWith")))
+					s.xlsFieldValue(c, i18n.T("sheet.advanced.values"), func() string { return d.first }, func(next string) { d.first = next }, nil)
 					if d.numeric == i18n.T("sheet.advancedvalidation.between") {
-						s.xlsField(c, i18n.T("sheet.data.andLessThanOrEqualTo"), &d.end, nil)
+						s.xlsFieldValue(c, i18n.T("sheet.data.andLessThanOrEqualTo"), func() string { return d.end }, func(next string) { d.end = next }, nil)
 					}
 				}, layout.Pad(16), layout.Gap(8))
 			},

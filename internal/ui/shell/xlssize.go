@@ -65,7 +65,9 @@ func (s *Shell) drawXLSSize(c *ui.Context, x *xlsDocument) {
 	}
 	widget.Dialog(c, &widget.DialogSpec{Title: title, Width: 300, Centered: true,
 		Body: func(c *ui.Context, _ int) {
-			ui.Column(c, func() { s.xlsField(c, caption, &d.size, nil) }, layout.Pad(16))
+			ui.Column(c, func() {
+				s.xlsFieldValue(c, caption, func() string { return d.size }, func(next string) { d.size = next }, nil)
+			}, layout.Pad(16))
 		},
 		OnOK: func() bool {
 			n, err := strconv.ParseFloat(d.size, 64)

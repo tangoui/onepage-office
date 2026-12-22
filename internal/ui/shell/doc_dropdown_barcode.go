@@ -43,7 +43,7 @@ func (s *Shell) drawWordBarcode(c *ui.Context, v *wordDocument) {
 	widget.Dialog(c, &widget.DialogSpec{Title: i18n.T(title), Width: 440, Centered: true,
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
-				wordTextField(c, i18n.T("doc.dropdown.barcodeContent"), &state.barcodeText)
+				wordTextValue(c, i18n.T("doc.dropdown.barcodeContent"), func() string { return state.barcodeText }, func(next string) { state.barcodeText = next })
 			}, layout.Pad(16))
 		},
 		OnOK: func() bool {

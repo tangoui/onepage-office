@@ -18,11 +18,12 @@ import (
 )
 
 type documentProperties struct {
-	open              bool
-	doc               *workspace.Doc
-	summary, original opc.Properties
-	info              [][2]string
-	set               func(opc.Properties) error
+	open     bool
+	doc      *workspace.Doc
+	summary  *ui.Signal[opc.Properties]
+	original opc.Properties
+	info     [][2]string
+	set      func(opc.Properties) error
 }
 
 func (s *Shell) openDocumentProperties() {
@@ -41,19 +42,19 @@ func (s *Shell) openDocumentProperties() {
 		if v.editor == nil {
 			return
 		}
-		state.summary, err = v.editor.Document.Properties()
+		state.original, err = v.editor.Document.Properties()
 		state.set = v.editor.Document.SetProperties
 		extras = [][2]string{{i18n.T("word.commands.words"), fmt.Sprint(v.editor.WordCount().Words)}, {i18n.T("word.commands.pages"), fmt.Sprint(len(v.editor.Layout.Pages))}}
 	case *pptDocument:
-		state.summary, err = v.p.Properties()
+		state.original, err = v.p.Properties()
 		state.set = v.p.SetProperties
 	case *xlsDocument:
 		if !strings.EqualFold(filepath.Ext(doc.Path), ".csv") {
-			state.summary, err = v.book.Properties()
+			state.original, err = v.book.Properties()
 			state.set = v.book.SetProperties
 		}
 	case *pdfDocument:
-		state.summary, err = v.Session.Properties(context.Background())
+		state.original, err = v.Session.Properties(context.Background())
 		state.set = v.Session.SetProperties
 		if meta := v.Session.Doc().Metadata(); !meta.Created.IsZero() {
 			created = propertyTime(meta.Created)
@@ -65,7 +66,7 @@ func (s *Shell) openDocumentProperties() {
 		widget.Toast(i18n.T("shell.properties.couldnTReadDocumentProperties") + err.Error())
 		return
 	}
-	state.original = state.summary
+	state.summary = ui.NewSignal(state.original)
 	state.info = append([][2]string{{i18n.T("shell.properties.name"), doc.Title}, {i18n.T("word.commands.position"), location}, {i18n.T("ribbon.toolbar.size"), size}, {i18n.T("shell.properties.created"), created}, {i18n.T("shell.properties.modified"), modified}}, extras...)
 	s.properties = state
 }
@@ -91,27 +92,24 @@ func (s *Shell) drawDocumentProperties(c *ui.Context) {
 				}
 				fields := []struct {
 					name  string
-					value *string
+					value *ui.Signal[string]
 				}{
-					{i18n.T("shell.properties.title"), &state.summary.Title}, {i18n.T("shell.properties.author"), &state.summary.Author},
-					{i18n.T("shell.properties.company"), &state.summary.Company}, {i18n.T("shell.properties.keywords"), &state.summary.Keywords},
+					{i18n.T("shell.properties.title"), ui.Field(state.summary, func(v *opc.Properties) *string { return &v.Title })}, {i18n.T("shell.properties.author"), ui.Field(state.summary, func(v *opc.Properties) *string { return &v.Author })},
+					{i18n.T("shell.properties.company"), ui.Field(state.summary, func(v *opc.Properties) *string { return &v.Company })}, {i18n.T("shell.properties.keywords"), ui.Field(state.summary, func(v *opc.Properties) *string { return &v.Keywords })},
 				}
 				for _, field := range fields {
 					ui.Row(c, func() {
 						label(c, field.name, 13, p.Ink2).Layout(layout.W(80), layout.Shrink(0))
-						bindField(c, field.value, func(signal *ui.Signal[string]) *ui.InputW {
-							// TODO(signals-field)
-							return ui.Input(c, signal).A11yLabel(field.name).Disabled(state.set == nil).Layout(layout.H(29), layout.Grow(1), layout.MinW(0))
-						})
+						ui.Input(c, field.value).A11yLabel(field.name).Disabled(state.set == nil).Layout(layout.H(29), layout.Grow(1), layout.MinW(0)).Changed()
 					}, layout.Gap(10), layout.Middle())
 				}
 			}, layout.Pad(16), layout.Gap(8))
 		},
 		OnOK: func() bool {
-			if state.set == nil || state.summary == state.original {
+			if state.set == nil || state.summary.Peek() == state.original {
 				return true
 			}
-			if err := state.set(state.summary); err != nil {
+			if err := state.set(state.summary.Peek()); err != nil {
 				widget.Toast(i18n.T("shell.properties.couldnTSaveDocumentProperties") + err.Error())
 				return false
 			}

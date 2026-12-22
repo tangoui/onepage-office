@@ -177,8 +177,8 @@ func (s *Shell) drawWordTranslation(c *ui.Context, v *wordDocument) {
 			if d.hasSelection {
 				scope = append(scope, ui.Option{Value: "selection", Label: i18n.T("m6d.translateSelection")})
 			}
-			wordSelectField(c, i18n.T("m6d.translateScope"), &d.scope, scope)
-			wordSelectField(c, i18n.T("m6d.translateTo"), &d.target,
+			wordSelectValue(c, i18n.T("m6d.translateScope"), func() string { return d.scope }, func(next string) { d.scope = next }, scope)
+			wordSelectValue(c, i18n.T("m6d.translateTo"), func() string { return d.target }, func(next string) { d.target = next },
 				wordOptions([]string{"en", "zh", "ja", "ko", "de", "fr", "es"},
 					[]string{i18n.T("m6d.languageEnglish"), i18n.T("m6d.languageChinese"), i18n.T("m6d.languageJapanese"),
 						i18n.T("m6d.languageKorean"), i18n.T("m6d.languageGerman"), i18n.T("m6d.languageFrench"), i18n.T("m6d.languageSpanish")}))

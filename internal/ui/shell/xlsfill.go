@@ -112,7 +112,7 @@ func (x *xlsDocument) fillWith(src sheet.Range, dir sheet.Dir, n int, fill func(
 
 type xlsSeriesDialog struct {
 	open      bool
-	step, end string
+	step, end *ui.Signal[string]
 	form      *ui.Signal[xlsSeriesDialogFormValues]
 }
 
@@ -136,7 +136,7 @@ func (x *xlsDocument) openSeries() {
 	if right-left > bottom-top {
 		dir = i18n.T("slides.menus.rows")
 	}
-	x.series = xlsSeriesDialog{open: true, step: "1", form: ui.NewSignal(xlsSeriesDialogFormValues{direction: dir, mode: i18n.T("sheet.fill.linear")})}
+	x.series = xlsSeriesDialog{open: true, step: ui.NewSignal("1"), form: ui.NewSignal(xlsSeriesDialogFormValues{direction: dir, mode: i18n.T("sheet.fill.linear")})}
 }
 
 func (s *Shell) drawXLSSeries(c *ui.Context, x *xlsDocument) {
@@ -161,14 +161,11 @@ func (s *Shell) drawXLSSeries(c *ui.Context, x *xlsDocument) {
 				}, layout.Gap(12))
 				for _, field := range []struct {
 					label string
-					value *string
-				}{{i18n.T("sheet.fill.stepValue"), &d.step}, {i18n.T("sheet.fill.stopValue"), &d.end}} {
+					value *ui.Signal[string]
+				}{{i18n.T("sheet.fill.stepValue"), formSignal(&d.step)}, {i18n.T("sheet.fill.stopValue"), formSignal(&d.end)}} {
 					ui.Row(c, func() {
 						label(c, field.label, 12.5, p.Ink2).Layout(layout.W(65))
-						bindField(c, field.value, func(signal *ui.Signal[string]) *ui.InputW {
-							// TODO(signals-field)
-							return ui.Input(c, signal).A11yLabel(field.label).Layout(layout.Grow(1))
-						})
+						ui.Input(c, field.value).A11yLabel(field.label).Layout(layout.Grow(1)).Changed()
 					}, layout.Middle(), layout.Gap(8))
 				}
 			}, layout.Pad(16), layout.Gap(9))
@@ -183,13 +180,13 @@ func (s *Shell) drawXLSSeries(c *ui.Context, x *xlsDocument) {
 
 func (x *xlsDocument) runSeries() error {
 	d := x.series
-	step, err := strconv.ParseFloat(strings.TrimSpace(d.step), 64)
+	step, err := strconv.ParseFloat(strings.TrimSpace(formSignal(&d.step).Peek()), 64)
 	if err != nil || math.IsNaN(step) || math.IsInf(step, 0) {
 		return i18n.Error("sheet.fill.enterAValidStepValue")
 	}
-	end, bounded := 0.0, strings.TrimSpace(d.end) != ""
+	end, bounded := 0.0, strings.TrimSpace(formSignal(&d.end).Peek()) != ""
 	if bounded {
-		end, err = strconv.ParseFloat(strings.TrimSpace(d.end), 64)
+		end, err = strconv.ParseFloat(strings.TrimSpace(formSignal(&d.end).Peek()), 64)
 		if err != nil || math.IsNaN(end) || math.IsInf(end, 0) {
 			return i18n.Error("sheet.fill.enterAValidStopValue")
 		}

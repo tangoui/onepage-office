@@ -510,21 +510,23 @@ func wordField(c *ui.Context, labelText string, field func()) {
 	}, uilayout.Middle(), uilayout.Gap(8), uilayout.Grow(1), uilayout.MinW(0))
 }
 
-func wordTextField(c *ui.Context, title string, value *string) {
+func wordTextValue(c *ui.Context, title string, read func() string, commit func(string)) {
 	wordField(c, title, func() {
-		bindField(c, value, func(signal *ui.Signal[string]) *ui.InputW {
-			// TODO(signals-field)
-			return ui.Input(c, signal).A11yLabel(title).Layout(uilayout.Stretch())
-		})
+		value := controlDraft(c, "word-text", read())
+		if ui.Input(c, value).A11yLabel(title).Layout(uilayout.Stretch()).Changed() {
+			commit(value.Peek())
+			widget.Changed(c)
+		}
 	})
 }
 
-func wordSelectField(c *ui.Context, title string, value *string, options []ui.Option) {
+func wordSelectValue(c *ui.Context, title string, read func() string, commit func(string), options []ui.Option) {
 	wordField(c, title, func() {
-		bindField(c, value, func(signal *ui.Signal[string]) *ui.SelectW {
-			// TODO(signals-field)
-			return ui.Select(c, signal, options).A11yLabel(title).Layout(uilayout.Stretch())
-		})
+		value := controlDraft(c, "word-select", read())
+		if ui.Select(c, value, options).A11yLabel(title).Layout(uilayout.Stretch()).Changed() {
+			commit(value.Peek())
+			widget.Changed(c)
+		}
 	})
 }
 

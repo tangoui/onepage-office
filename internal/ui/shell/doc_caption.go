@@ -21,8 +21,8 @@ func (s *Shell) drawWordCaption(c *ui.Context, v *wordDocument) {
 		Title: i18n.T("ribbon.toolbar.caption"), Width: 420, Centered: true,
 		Body: func(c *ui.Context, _ int) {
 			ui.Column(c, func() {
-				wordSelectField(c, i18n.T("word.caption.label"), &state.label, wordOptions([]string{i18n.T("word.caption.figure"), i18n.T("word.caption.table"), i18n.T("ribbon.toolbar.equation")}, nil))
-				wordTextField(c, i18n.T("ribbon.toolbar.caption"), &state.text)
+				wordSelectValue(c, i18n.T("word.caption.label"), func() string { return state.label }, func(next string) { state.label = next }, wordOptions([]string{i18n.T("word.caption.figure"), i18n.T("word.caption.table"), i18n.T("ribbon.toolbar.equation")}, nil))
+				wordTextValue(c, i18n.T("ribbon.toolbar.caption"), func() string { return state.text }, func(next string) { state.text = next })
 			}, layout.Pad(16), layout.Gap(8))
 		},
 		OnOK: func() bool {
@@ -50,7 +50,7 @@ func (s *Shell) drawWordReference(c *ui.Context, v *wordDocument) {
 				if len(ids) == 0 {
 					ui.Text(c, i18n.T("word.caption.insertACaptionFirst"))
 				} else {
-					wordSelectField(c, i18n.T("word.caption.referenceCaption"), &state.text, wordOptions(ids, titles))
+					wordSelectValue(c, i18n.T("word.caption.referenceCaption"), func() string { return state.text }, func(next string) { state.text = next }, wordOptions(ids, titles))
 				}
 			}, layout.Pad(16))
 		},

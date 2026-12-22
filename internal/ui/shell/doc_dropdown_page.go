@@ -62,24 +62,24 @@ func (s *Shell) drawWordPageExtras(c *ui.Context, v *wordDocument) {
 			ui.Column(c, func() {
 				switch p.action {
 				case "columns":
-					wordTextField(c, i18n.T("word.insert.numberOfColumns"), &p.count)
-					wordTextField(c, i18n.T("doc.dropdown.gapCM"), &p.gap)
+					wordTextValue(c, i18n.T("word.insert.numberOfColumns"), func() string { return p.count }, func(next string) { p.count = next })
+					wordTextValue(c, i18n.T("doc.dropdown.gapCM"), func() string { return p.gap }, func(next string) { p.gap = next })
 				case "direction":
-					wordSelectField(c, i18n.T("doc.parity.textDirection"), &p.value,
+					wordSelectValue(c, i18n.T("doc.parity.textDirection"), func() string { return p.value }, func(next string) { p.value = next },
 						wordOptions([]string{"lrTb", "tbRl", "btLr"},
 							[]string{i18n.T("doc.parity.directionHorizontal"), i18n.T("doc.parity.directionVertical"),
 								i18n.T("doc.parity.directionCounterclockwise")}))
 					ui.Checkbox(c, i18n.T("doc.dropdown.applyAllSections"), p.applyAllSignal()).Changed()
 				case "lines":
-					wordTextField(c, i18n.T("doc.dropdown.startNumber"), &p.start)
-					wordTextField(c, i18n.T("doc.dropdown.numberInterval"), &p.count)
-					wordTextField(c, i18n.T("doc.dropdown.gapCM"), &p.gap)
-					wordSelectField(c, i18n.T("doc.parity.lineNumbers"), &p.mode,
+					wordTextValue(c, i18n.T("doc.dropdown.startNumber"), func() string { return p.start }, func(next string) { p.start = next })
+					wordTextValue(c, i18n.T("doc.dropdown.numberInterval"), func() string { return p.count }, func(next string) { p.count = next })
+					wordTextValue(c, i18n.T("doc.dropdown.gapCM"), func() string { return p.gap }, func(next string) { p.gap = next })
+					wordSelectValue(c, i18n.T("doc.parity.lineNumbers"), func() string { return p.mode }, func(next string) { p.mode = next },
 						wordOptions([]string{"continuous", "newPage", "newSection"}, []string{
 							i18n.T("doc.parity.linesContinuous"), i18n.T("doc.parity.linesPerPage"), i18n.T("doc.parity.linesPerSection"),
 						}))
 				case "color":
-					wordTextField(c, i18n.T("word.appearance.color"), &p.value)
+					wordTextValue(c, i18n.T("word.appearance.color"), func() string { return p.value }, func(next string) { p.value = next })
 				}
 			}, layout.Pad(16), layout.Gap(8))
 		},
