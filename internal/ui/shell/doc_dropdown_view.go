@@ -70,11 +70,9 @@ func (s *Shell) drawWordZoom(c *ui.Context, v *wordDocument) {
 	widget.Dialog(c, &widget.DialogSpec{
 		Title: i18n.T("ribbon.toolbar.zoom"), Width: 320, Centered: true,
 		Body: func(c *ui.Context, _ int) {
-			if bindField(c, &zoom, func(signal *ui.Signal[float64]) *ui.SliderW {
-				// TODO(signals-field)
-				return ui.Slider(c, signal, workspace.MinZoom, workspace.MaxZoom).Step(workspace.ZoomStep).A11yLabel(i18n.T("ribbon.toolbar.zoom"))
-			}).Changed() {
-				s.ws.SetZoom(s.ws.Active().ID, int(zoom))
+			zoomDraft := controlDraft(c, "word-zoom", zoom)
+			if ui.Slider(c, zoomDraft, workspace.MinZoom, workspace.MaxZoom).Step(workspace.ZoomStep).A11yLabel(i18n.T("ribbon.toolbar.zoom")).Changed() {
+				s.ws.SetZoom(s.ws.Active().ID, int(zoomDraft.Peek()))
 			}
 		},
 	}, &v.zoomOpen)

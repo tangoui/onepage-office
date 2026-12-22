@@ -115,18 +115,19 @@ func (s *Shell) drawPDFAnnotProperties(c *ui.Context, v *pdfDocument, a pdfAnnot
 				if a.Type == "note" {
 					comment = a.Contents
 				}
-				field := bindField(c, &comment, func(signal *ui.Signal[string]) *ui.TextAreaW {
-					// TODO(signals-field)
-					return ui.TextArea(c, signal).A11yLabel(i18n.T("pdf.export.comment")).Placeholder(i18n.T("pdf.right.writeSomething")).Rows(3)
-				})
+				commentDraft := controlDraft(c, "pdf-annotation-comment", comment)
+				field := ui.TextArea(c, commentDraft).A11yLabel(i18n.T("pdf.export.comment")).Placeholder(i18n.T("pdf.right.writeSomething")).Rows(3)
+				changed := field.Changed()
 				v.annotationFieldFocused = field.Focused()
-				if field.Changed() {
+				if changed {
+					comment := commentDraft.Peek()
 					if a.Type == "note" {
 						a.Contents = comment
 					} else {
 						a.Comment = comment
 					}
 					s.updatePDFAnnot(v, a)
+					widget.Changed(c)
 				}
 				for _, reply := range a.Replies {
 					ui.Column(c, func() {
@@ -167,24 +168,11 @@ func (s *Shell) drawPDFAnnotProperties(c *ui.Context, v *pdfDocument, a pdfAnnot
 	})
 }
 
-// pdfPropertySignal keeps a control draft tied to its property row. The model
-// supplies the current value again after selection changes, undo or a failed edit.
-func pdfPropertySignal[T comparable](c *ui.Context, title string, value T) *ui.Signal[T] {
-	var signal *ui.Signal[T]
-	ui.Scope(c, "pdf-property:"+title, func() {
-		signal = ui.UseSignal(c, value)
-	})
-	if signal.Peek() != value {
-		signal.Set(value)
-	}
-	return signal
-}
-
 func (s *Shell) pdfPropertySlider(c *ui.Context, title string, value float64, low, high, step float64, readout string, apply func(float64)) {
 	p := s.palette()
 	ui.Row(c, func() {
 		label(c, title, 12, p.Ink2).Layout(layout.W(54))
-		signal := pdfPropertySignal(c, title, value)
+		signal := controlDraft(c, title, value)
 		if ui.Slider(c, signal, low, high).Step(step).A11yLabel(title).Layout(layout.Grow(1), layout.MinW(20)).Changed() {
 			apply(signal.Peek())
 			widget.Changed(c)
@@ -196,7 +184,7 @@ func (s *Shell) pdfPropertySlider(c *ui.Context, title string, value float64, lo
 func (s *Shell) pdfPropertySelect(c *ui.Context, title string, value string, options []ui.Option, apply func(string)) {
 	ui.Row(c, func() {
 		label(c, title, 12, s.palette().Ink2).Layout(layout.W(64))
-		signal := pdfPropertySignal(c, title, value)
+		signal := controlDraft(c, title, value)
 		if ui.Select(c, signal, options).A11yLabel(title).Layout(layout.W(110)).Changed() {
 			apply(signal.Peek())
 			widget.Changed(c)

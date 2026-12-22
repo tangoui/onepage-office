@@ -297,13 +297,12 @@ func (s *Shell) drawXLSFilter(c *ui.Context, x *xlsDocument) {
 					for _, req := range choices {
 						selected = selected && d.checked[req.label]
 					}
-					if bindField(c, &selected, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-						// TODO(signals-field)
-						return ui.Checkbox(c, i18n.T("sheet.data.selectAll"), signal)
-					}).Changed() {
+					selectedDraft := controlDraft(c, "filter-select-all", selected)
+					if ui.Checkbox(c, i18n.T("sheet.data.selectAll"), selectedDraft).Changed() {
 						for _, req := range choices {
-							d.checked[req.label] = selected
+							d.checked[req.label] = selectedDraft.Peek()
 						}
+						widget.Changed(c)
 					}
 					for _, req := range choices {
 						ui.Key(c, req.label, func() {
@@ -312,11 +311,10 @@ func (s *Shell) drawXLSFilter(c *ui.Context, x *xlsDocument) {
 								title = i18n.T("sheet.advanced.blank")
 							}
 							ui.Row(c, func() {
-								if bindField(c, &checked, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-									// TODO(signals-field)
-									return ui.Checkbox(c, title, signal)
-								}).Changed() {
-									d.checked[req.label] = checked
+								checkedDraft := controlDraft(c, "filter-choice", checked)
+								if ui.Checkbox(c, title, checkedDraft).Changed() {
+									d.checked[req.label] = checkedDraft.Peek()
+									widget.Changed(c)
 								}
 								ui.Div(c, layout.Grow(1))
 								label(c, strconv.Itoa(req.count), 11, p.Ink3)

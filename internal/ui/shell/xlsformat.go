@@ -168,12 +168,10 @@ func (s *Shell) drawXLSFormat(c *ui.Context, x *xlsDocument) {
 				case 3:
 					for i, field := range []string{i18n.T("sheet.format.leftBorder"), i18n.T("sheet.format.rightBorder"), i18n.T("sheet.format.topBorder"), i18n.T("sheet.format.bottomBorder")} {
 						checked := form.Peek().style.Border[i].Style > 0
-						if bindField(c, &checked, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-							// TODO(signals-field)
-							return ui.Checkbox(c, field, signal)
-						}).Changed() {
+						checkedDraft := controlDraft(c, "cell-border:"+field, checked)
+						if ui.Checkbox(c, field, checkedDraft).Changed() {
 							border := sheet.BorderSide{}
-							if checked {
+							if checkedDraft.Peek() {
 								border = sheet.BorderSide{Style: 1, Color: "1F2328"}
 							}
 							form.Update(func(v xlsCellForm) xlsCellForm {

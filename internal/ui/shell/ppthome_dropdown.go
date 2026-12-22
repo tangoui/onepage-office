@@ -159,11 +159,10 @@ func (s *Shell) drawPPTHomeDialogs(c *ui.Context, tab *workspace.Doc, v *pptDocu
 		spec.Body = column(func() {
 			for _, entry := range []struct{ label, flag string }{{"ribbon.toolbar.gridlines", "pgrid"}, {"slides.parity.referenceGuides", "referenceGuides"}, {"ribbon.toolbar.smartGuides", "pguide"}} {
 				active := v.flags[entry.flag]
-				if bindField(c, &active, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, i18n.T(entry.label), signal)
-				}).Changed() {
-					v.flags[entry.flag] = active
+				activeDraft := controlDraft(c, "ppt-guide:"+entry.flag, active)
+				if ui.Checkbox(c, i18n.T(entry.label), activeDraft).Changed() {
+					v.flags[entry.flag] = activeDraft.Peek()
+					widget.Changed(c)
 				}
 			}
 		})
@@ -175,11 +174,10 @@ func (s *Shell) drawPPTHomeDialogs(c *ui.Context, tab *workspace.Doc, v *pptDocu
 				for _, shape := range v.view().Shapes() {
 					id := slideview.ShapeID(shape)
 					selected := slices.Contains(v.view().Selected, id)
-					if bindField(c, &selected, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-						// TODO(signals-field)
-						return ui.Checkbox(c, fmt.Sprintf("%d · %s", id, pptShapeName(shape)), signal)
-					}).Changed() {
+					selectedDraft := controlDraft(c, fmt.Sprintf("ppt-selection:%d", id), selected)
+					if ui.Checkbox(c, fmt.Sprintf("%d · %s", id, pptShapeName(shape)), selectedDraft).Changed() {
 						v.view().Toggle(id)
+						widget.Changed(c)
 					}
 				}
 			}, layout.H(220))

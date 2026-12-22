@@ -69,11 +69,9 @@ func (s *Shell) savePreference(c *ui.Context, update func(*store.Settings)) {
 
 func (s *Shell) selectPreference(c *ui.Context, name, value string, options []ui.Option, update func(*store.Settings, string)) {
 	s.settingRow(c, name, "", func() {
-		if bindField(c, &value, func(signal *ui.Signal[string]) *ui.SelectW {
-			// TODO(signals-field)
-			return ui.Select(c, signal, options).Width(180).A11yLabel(name)
-		}).Changed() {
-			s.savePreference(c, func(v *store.Settings) { update(v, value) })
+		valueDraft := controlDraft(c, "select-preference:"+name, value)
+		if ui.Select(c, valueDraft, options).Width(180).A11yLabel(name).Changed() {
+			s.savePreference(c, func(v *store.Settings) { update(v, valueDraft.Peek()) })
 		}
 	})
 }
@@ -81,11 +79,9 @@ func (s *Shell) selectPreference(c *ui.Context, name, value string, options []ui
 func (s *Shell) switchPreference(c *ui.Context, name, description string, off bool, update func(*store.Settings, bool)) {
 	value := !off
 	s.settingRow(c, name, description, func() {
-		if bindField(c, &value, func(signal *ui.Signal[bool]) *ui.SwitchW {
-			// TODO(signals-field)
-			return ui.Switch(c, signal).A11yLabel(name)
-		}).Changed() {
-			s.savePreference(c, func(v *store.Settings) { update(v, !value) })
+		valueDraft := controlDraft(c, "switch-preference:"+name, value)
+		if ui.Switch(c, valueDraft).A11yLabel(name).Changed() {
+			s.savePreference(c, func(v *store.Settings) { update(v, !valueDraft.Peek()) })
 		}
 	})
 }

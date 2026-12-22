@@ -307,11 +307,9 @@ func (s *Shell) drawMarkdownSource(c *ui.Context, a *aiView, width float32) {
 	}
 	if len(options) > 0 {
 		path := a.path
-		if bindField(c, &path, func(signal *ui.Signal[string]) *ui.SelectW {
-			// TODO(signals-field)
-			return ui.Select(c, signal, options).A11yLabel(i18n.T("shell.ai.sourceFile")).Placeholder(i18n.T("shell.ai.sourceFile")).Width(width)
-		}).Changed() {
-			s.convertAI(a, path)
+		pathDraft := controlDraft(c, "markdown-source", path)
+		if ui.Select(c, pathDraft, options).A11yLabel(i18n.T("shell.ai.sourceFile")).Placeholder(i18n.T("shell.ai.sourceFile")).Width(width).Changed() {
+			s.convertAI(a, pathDraft.Peek())
 		}
 	}
 }
@@ -335,24 +333,19 @@ func (s *Shell) drawMarkdownResultActions(c *ui.Context, a *aiView) {
 
 func (s *Shell) drawMarkdownOptions(c *ui.Context, a *aiView) {
 	tables, images := !a.optionsSignal().Peek().PlainTables, !a.optionsSignal().Peek().OmitImages
-	changed := bindField(c, &tables, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-		// TODO(signals-field)
-		return ui.Checkbox(c, i18n.T("shell.ai.keepTablesAsTables"), signal)
-	}).Changed()
-	changed = bindField(c, &images, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-		// TODO(signals-field)
-		return ui.Checkbox(c, i18n.T("shell.ai.convertChartsToText"), signal)
-	}).Changed() || changed
+	tablesDraft := controlDraft(c, "markdown-tables", tables)
+	changed := ui.Checkbox(c, i18n.T("shell.ai.keepTablesAsTables"), tablesDraft).Changed()
+	imagesDraft := controlDraft(c, "markdown-images", images)
+	changed = ui.Checkbox(c, i18n.T("shell.ai.convertChartsToText"), imagesDraft).Changed() || changed
 	changed = ui.Checkbox(c, i18n.T("shell.ai.includeComments"), ui.Field(a.optionsSignal(), func(v *markdown.Options) *bool { return &v.IncludeAnnots })).Changed() || changed
 	changed = ui.Checkbox(c, i18n.T("shell.ai.includePageNumbers"), ui.Field(a.optionsSignal(), func(v *markdown.Options) *bool { return &v.PageMarkers })).Changed() || changed
 	if changed {
-		{
-			var nextPlainTables bool
-			var nextOmitImages bool
-			nextPlainTables, nextOmitImages = !tables, !images
-			ui.Field(a.optionsSignal(), func(v *markdown.Options) *bool { return &v.PlainTables }).Set(nextPlainTables)
-			ui.Field(a.optionsSignal(), func(v *markdown.Options) *bool { return &v.OmitImages }).Set(nextOmitImages)
-		}
+		plainTables, omitImages := !tablesDraft.Peek(), !imagesDraft.Peek()
+		a.optionsSignal().Update(func(v markdown.Options) markdown.Options {
+			v.PlainTables = plainTables
+			v.OmitImages = omitImages
+			return v
+		})
 		if a.path != "" {
 			s.convertAI(a, a.path)
 		}

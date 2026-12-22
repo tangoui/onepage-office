@@ -90,12 +90,10 @@ func (s *Shell) drawAIProviderPicker(c *ui.Context, v store.AISettings) {
 				options = append(options, ui.Option{Value: p.ID, Label: title})
 			}
 			selected := d.draft.original.ID
-			if bindField(c, &selected, func(signal *ui.Signal[string]) *ui.SelectW {
-				// TODO(signals-field)
-				return ui.Select(c, signal, options).A11yLabel(i18n.T("ai.services")).Placeholder(i18n.T("ai.services")).
-					Disabled(d.active != nil).Layout(layout.Grow(1), layout.MinW(0))
-			}).Changed() {
-				if i := aiProviderIndex(&v, selected); i >= 0 {
+			selectedDraft := controlDraft(c, "ai-service", selected)
+			if ui.Select(c, selectedDraft, options).A11yLabel(i18n.T("ai.services")).Placeholder(i18n.T("ai.services")).
+				Disabled(d.active != nil).Layout(layout.Grow(1), layout.MinW(0)).Changed() {
+				if i := aiProviderIndex(&v, selectedDraft.Peek()); i >= 0 {
 					d.selectProvider(v.Providers[i])
 				}
 			}

@@ -72,16 +72,16 @@ func (s *Shell) drawPDFFind(c *ui.Context, v *pdfDocument, width float32) {
 		ui.Row(c, func() {
 			s.symbol(c, "find", 14, p.Ink3)
 			query := v.Query
-			field := bindField(c, &query, func(signal *ui.Signal[string]) *ui.InputW {
-				// TODO(signals-field)
-				return ui.Input(c, signal).A11yLabel(i18n.T("pdf.find.findInDocument")).Placeholder(i18n.T("pdf.find.findInDocument")).Borderless().Width(min(150, width/3))
-			})
+			queryDraft := controlDraft(c, "pdf-find-query", query)
+			field := ui.Input(c, queryDraft).A11yLabel(i18n.T("pdf.find.findInDocument")).Placeholder(i18n.T("pdf.find.findInDocument")).Borderless().Width(min(150, width/3))
+			changed := field.Changed()
 			if v.findFocus {
 				field.Focus().SelectAll()
 				v.findFocus = false
 			}
-			if field.Changed() {
-				s.findPDF(v, query)
+			if changed {
+				s.findPDF(v, queryDraft.Peek())
+				widget.Changed(c)
 			}
 			for _, e := range c.KeysFor(field.ID()) {
 				if e.Down && e.Key == input.KeyEnter {

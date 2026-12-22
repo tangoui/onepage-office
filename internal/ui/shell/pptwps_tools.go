@@ -24,11 +24,10 @@ func (s *Shell) drawPPTWPSTools(c *ui.Context, v *pptDocument) bool {
 						return
 					}
 					disabled := s.macros.disabled
-					if bindField(c, &disabled, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-						// TODO(signals-field)
-						return ui.Checkbox(c, i18n.T("slides.parity.blockMacros"), signal)
-					}).Changed() {
-						s.SetMacrosDisabled(disabled)
+					disabledDraft := controlDraft(c, "ppt-macros-disabled", disabled)
+					if ui.Checkbox(c, i18n.T("slides.parity.blockMacros"), disabledDraft).Changed() {
+						s.SetMacrosDisabled(disabledDraft.Peek())
+						widget.Changed(c)
 					}
 				}, layout.Pad(16))
 			}}, &d.open)

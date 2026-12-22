@@ -435,11 +435,10 @@ func (s *Shell) drawWordParityDialog(c *ui.Context, v *wordDocument) {
 						return
 					}
 					disabled := s.macros.disabled
-					if bindField(c, &disabled, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-						// TODO(signals-field)
-						return ui.Checkbox(c, i18n.T("doc.parity.disableMacros"), signal)
-					}).Changed() {
-						s.SetMacrosDisabled(disabled)
+					disabledDraft := controlDraft(c, "word-macros-disabled", disabled)
+					if ui.Checkbox(c, i18n.T("doc.parity.disableMacros"), disabledDraft).Changed() {
+						s.SetMacrosDisabled(disabledDraft.Peek())
+						widget.Changed(c)
 					}
 					return
 				}

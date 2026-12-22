@@ -605,13 +605,12 @@ func (s *Shell) drawPPTNotes(c *ui.Context, tab *workspace.Doc, v *pptDocument) 
 		value := slide.Notes
 		ui.Key(c, slide, func() {
 			ui.ConfigProvider(c).Components(uitheme.Components{Input: uitheme.InputToken{HoverBorderColor: p.Panel, ActiveBorderColor: p.Panel}}).Body(func() {
-				if bindField(c, &value, func(signal *ui.Signal[string]) *ui.TextAreaW {
-					// TODO(signals-field)
-					return ui.TextArea(c, signal).Variant("borderless").Placeholder(i18n.T("slides.stage.clickToAddNotes")).A11yLabel(i18n.T("slides.stage.slideNotes")).
-						Layout(layout.Grow(1), layout.H(v.notesHeight-8), layout.Margin(geom.Insets{Left: 8, Right: 8, Top: 4, Bottom: 4}))
-				}).Changed() &&
-					v.setNotes(value) {
+				valueDraft := controlDraft(c, "ppt-slide-notes", value)
+				if ui.TextArea(c, valueDraft).Variant("borderless").Placeholder(i18n.T("slides.stage.clickToAddNotes")).A11yLabel(i18n.T("slides.stage.slideNotes")).
+					Layout(layout.Grow(1), layout.H(v.notesHeight-8), layout.Margin(geom.Insets{Left: 8, Right: 8, Top: 4, Bottom: 4})).Changed() &&
+					v.setNotes(valueDraft.Peek()) {
 					v.changed(tab)
+					widget.Changed(c)
 				}
 			})
 		})

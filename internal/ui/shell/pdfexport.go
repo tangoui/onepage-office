@@ -96,10 +96,8 @@ func (s *Shell) drawPDFExport(c *ui.Context, v *pdfDocument) {
 			if preview == "" {
 				preview = i18n.T("pdf.export.noComments")
 			}
-			bindField(c, &preview, func(signal *ui.Signal[string]) *ui.TextAreaW {
-				// TODO(signals-field)
-				return ui.TextArea(c, signal).A11yLabel(i18n.T("pdf.export.commentPreview")).ReadOnly().Layout(layout.H(240), layout.Margin(geom.VH(12, 16)))
-			})
+			previewDraft := controlDraft(c, "pdf-comment-preview", preview)
+			ui.TextArea(c, previewDraft).A11yLabel(i18n.T("pdf.export.commentPreview")).ReadOnly().Layout(layout.H(240), layout.Margin(geom.VH(12, 16))).Changed()
 		}, OnOK: func() bool {
 			if copyText {
 				c.Window().WriteClipboard(pdfAnnotationSummary(v.annotations, format == formats[1]))

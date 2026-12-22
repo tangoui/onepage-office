@@ -171,13 +171,12 @@ func (s *Shell) drawXLSSlicerFields(c *ui.Context, d *xlsOrganize) {
 		ui.Input(c, d.querySignal()).Placeholder(i18n.T("sheet.data.search")).A11yLabel(i18n.T("sheet.data.search")).Changed()
 		ui.Scroll(c, func() {
 			all := !slices.Contains(d.selected, false)
-			if bindField(c, &all, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-				// TODO(signals-field)
-				return ui.Checkbox(c, i18n.T("sheet.data.selectAll"), signal)
-			}).Changed() {
+			allDraft := controlDraft(c, "slicer-select-all", all)
+			if ui.Checkbox(c, i18n.T("sheet.data.selectAll"), allDraft).Changed() {
 				for i := range d.selected {
-					d.selected[i] = all
+					d.selected[i] = allDraft.Peek()
 				}
+				widget.Changed(c)
 			}
 			query := strings.ToLower(d.querySignal().Peek())
 			for i, value := range d.slicers[index].Choices {

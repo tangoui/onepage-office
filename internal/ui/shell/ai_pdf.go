@@ -219,11 +219,9 @@ func (s *Shell) drawPDFAIActions(c *ui.Context, chat *aiConversation) {
 				options = append(options, ui.Option{Label: i18n.T("ai.language." + target.key), Value: target.name})
 			}
 			title := aiOperationLabel(ai.Translate)
-			if bindField(c, &language, func(signal *ui.Signal[string]) *ui.SelectW {
-				// TODO(signals-field)
-				return ui.Select(c, signal, options).A11yLabel(title).Placeholder(title).Width(150)
-			}).Changed() {
-				s.beginAI(ai.Translate, language)
+			languageDraft := controlDraft(c, "pdf-ai-language", language)
+			if ui.Select(c, languageDraft, options).A11yLabel(title).Placeholder(title).Width(150).Changed() {
+				s.beginAI(ai.Translate, languageDraft.Peek())
 				widget.Changed(c)
 			}
 		}, layout.Gap(8))

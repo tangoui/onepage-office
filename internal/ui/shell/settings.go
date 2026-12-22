@@ -48,12 +48,11 @@ func (s *Shell) drawLanguageSetting(c *ui.Context) {
 		if locked {
 			s.drawPolicyLock(c)
 		}
-		if !bindField(c, &value, func(signal *ui.Signal[string]) *ui.SelectW {
-			// TODO(signals-field)
-			return ui.Select(c, signal, options).Width(180).A11yLabel(name).Disabled(locked)
-		}).Changed() {
+		valueDraft := controlDraft(c, "settings-language", value)
+		if !ui.Select(c, valueDraft, options).Width(180).A11yLabel(name).Disabled(locked).Changed() {
 			return
 		}
+		value = valueDraft.Peek()
 		if value == "system" {
 			value = ""
 		}

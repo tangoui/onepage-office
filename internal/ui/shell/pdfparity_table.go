@@ -139,14 +139,13 @@ func (s *Shell) drawPDFTableEditor(c *ui.Context, v *pdfDocument, content *pdfCo
 				}
 				s.pdfFormRow(c, i18n.T("pdf.parity.tableCell"), func() {
 					selected := d.selected
-					if bindField(c, &selected, func(signal *ui.Signal[string]) *ui.SelectW {
-						// TODO(signals-field)
-						return ui.Select(c, signal, options).A11yLabel(i18n.T("pdf.parity.tableCell")).Layout(layout.Grow(1))
-					}).Changed() && d.applyCell() {
-						row, col, _ := strings.Cut(selected, ",")
+					selectedDraft := controlDraft(c, "pdf-table-selected-cell", selected)
+					if ui.Select(c, selectedDraft, options).A11yLabel(i18n.T("pdf.parity.tableCell")).Layout(layout.Grow(1)).Changed() && d.applyCell() {
+						row, col, _ := strings.Cut(selectedDraft.Peek(), ",")
 						r, _ := strconv.Atoi(row)
 						j, _ := strconv.Atoi(col)
 						d.selectCell(r, j)
+						widget.Changed(c)
 					}
 				})
 				if ui.TextArea(c, ui.Field(d.cellSignal(), func(v *engine.PDFTableCell) *string { return &v.Text })).Rows(3).A11yLabel(i18n.T("word.insert.content")).Changed() {

@@ -616,12 +616,10 @@ func (s *Shell) drawWordFormatDialogs(c *ui.Context, v *wordDocument) {
 					}, uilayout.Gap(12))
 					ui.Row(c, func() {
 						emphasis := fontForm.Peek().font.Emphasis != "" && fontForm.Peek().font.Emphasis != "none"
-						if bindField(c, &emphasis, func(signal *ui.Signal[bool]) *ui.CheckboxW {
-							// TODO(signals-field)
-							return ui.Checkbox(c, i18n.T("word.commands.emphasisMarks"), signal)
-						}).Changed() {
+						emphasisDraft := controlDraft(c, "word-font-emphasis", emphasis)
+						if ui.Checkbox(c, i18n.T("word.commands.emphasisMarks"), emphasisDraft).Changed() {
 							value := "none"
-							if emphasis {
+							if emphasisDraft.Peek() {
 								value = "dot"
 							}
 							ui.Field(fontForm, func(v *wordFontForm) *string { return &v.font.Emphasis }).Set(value)

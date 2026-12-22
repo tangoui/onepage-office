@@ -26,3 +26,16 @@ func formSignal[T any](state **ui.Signal[T]) *ui.Signal[T] {
 	}
 	return *state
 }
+
+// controlDraft keeps a derived control value in its own scope. The model
+// supplies the current value again after selection changes, undo or a failed edit.
+func controlDraft[T comparable](c *ui.Context, key string, value T) *ui.Signal[T] {
+	var signal *ui.Signal[T]
+	ui.Scope(c, "control-draft:"+key, func() {
+		signal = ui.UseSignal(c, value)
+	})
+	if signal.Peek() != value {
+		signal.Set(value)
+	}
+	return signal
+}
