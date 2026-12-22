@@ -17,7 +17,7 @@ import (
 type xlsTableBatchDialog struct {
 	key, sheetName, region, column, name string
 	sheets                               []string
-	selected                             []bool
+	selected                             []*ui.Signal[bool]
 	form                                 *ui.Signal[xlsTableBatchDialogFormValues]
 }
 
@@ -55,7 +55,7 @@ func (x *xlsDocument) openXLSTableBatch(key string) {
 	d := xlsTableBatchDialog{key: key, sheetName: ws.Name(), region: xlsAdvancedRange(x.dataRegion()), column: sheet.FormatRef(sheet.Ref{Col: view.Active().Col}), name: i18n.T("sheet.dropdown.batchName"), form: ui.NewSignal(xlsTableBatchDialogFormValues{open: true, header: true})}
 	for _, name := range x.sheetNames() {
 		d.sheets = append(d.sheets, name)
-		d.selected = append(d.selected, true)
+		d.selected = append(d.selected, ui.NewSignal(true))
 	}
 	x.tableBatch = d
 }
@@ -85,10 +85,7 @@ func (s *Shell) drawXLSTableBatch(c *ui.Context, x *xlsDocument) {
 			ui.Scroll(c, func() {
 				for i, name := range d.sheets {
 					ui.Key(c, name, func() {
-						bindField(c, &d.selected[i], func(signal *ui.Signal[bool]) *ui.CheckboxW {
-							// TODO(signals-field)
-							return ui.Checkbox(c, name, signal)
-						})
+						ui.Checkbox(c, name, d.selected[i]).Changed()
 					})
 				}
 			}, layout.H(min(170, 28*float32(len(d.sheets))+4)), layout.Gap(4))
@@ -102,7 +99,7 @@ func (s *Shell) applyXLSTableBatch(x *xlsDocument, d *xlsTableBatchDialog) error
 	}
 	var selected []string
 	for i, name := range d.sheets {
-		if d.selected[i] && x.book.Sheet(name) != nil {
+		if d.selected[i].Peek() && x.book.Sheet(name) != nil {
 			selected = append(selected, name)
 		}
 	}

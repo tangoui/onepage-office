@@ -259,7 +259,7 @@ type pptDialogState struct {
 	open, deck          bool
 	cropOpen, fieldOpen bool
 	gallery             string
-	params              [5]string
+	params              [5]*ui.Signal[string]
 	anchor              geom.Rect
 	footerState         *ui.Signal[string]
 }
@@ -271,8 +271,8 @@ func (d *pptDialogState) footerSignal() *ui.Signal[string] {
 func (v *pptDocument) openPPTSize(deck bool) {
 	v.dialog.deck, v.dialog.open = deck, true
 	if deck {
-		v.dialog.params[0] = fmt.Sprintf("%.2f", float64(v.p.SlideWEMU)/360000)
-		v.dialog.params[1] = fmt.Sprintf("%.2f", float64(v.p.SlideHEMU)/360000)
+		formSignal(&v.dialog.params[0]).Set(fmt.Sprintf("%.2f", float64(v.p.SlideWEMU)/360000))
+		formSignal(&v.dialog.params[1]).Set(fmt.Sprintf("%.2f", float64(v.p.SlideHEMU)/360000))
 		return
 	}
 	if len(v.view().Selected) == 0 {
@@ -280,8 +280,10 @@ func (v *pptDocument) openPPTSize(deck bool) {
 		return
 	}
 	f := v.view().Frame(v.view().Selected[0])
-	v.dialog.params = [5]string{fmt.Sprintf("%.2f", f.W/v.view().Width*100), fmt.Sprintf("%.2f", f.H/v.view().Height*100),
-		fmt.Sprintf("%.1f", f.Rotation), fmt.Sprintf("%.2f", f.X/v.view().Width*100), fmt.Sprintf("%.2f", f.Y/v.view().Height*100)}
+	for i, value := range [5]string{fmt.Sprintf("%.2f", f.W/v.view().Width*100), fmt.Sprintf("%.2f", f.H/v.view().Height*100),
+		fmt.Sprintf("%.1f", f.Rotation), fmt.Sprintf("%.2f", f.X/v.view().Width*100), fmt.Sprintf("%.2f", f.Y/v.view().Height*100)} {
+		formSignal(&v.dialog.params[i]).Set(value)
+	}
 }
 
 func (s *Shell) drawPPTDialogs(c *ui.Context, v *pptDocument, tab *workspace.Doc) {
@@ -307,16 +309,13 @@ func (s *Shell) drawPPTDialogs(c *ui.Context, v *pptDocument, tab *workspace.Doc
 		for i, name := range names {
 			ui.Row(c, func() {
 				label(c, name, 13, s.palette().Ink2).Layout(layout.W(108))
-				bindField(c, &d.params[i], func(signal *ui.Signal[string]) *ui.InputW {
-					// TODO(signals-field)
-					return ui.Input(c, signal).A11yLabel(name).Layout(layout.Grow(1))
-				})
+				ui.Input(c, formSignal(&d.params[i])).A11yLabel(name).Layout(layout.Grow(1)).Changed()
 			}, layout.H(35), layout.Middle(), layout.Gap(10))
 		}
 	}, OnOK: func() bool {
 		var n [5]float64
 		for i := range names {
-			value, err := strconv.ParseFloat(strings.TrimSpace(d.params[i]), 64)
+			value, err := strconv.ParseFloat(strings.TrimSpace(formSignal(&d.params[i]).Peek()), 64)
 			if err != nil {
 				return false
 			}
@@ -488,10 +487,7 @@ func (s *Shell) drawPPTExtraDialogs(c *ui.Context, v *pptDocument, tab *workspac
 		for i, name := range []string{i18n.T("slides.commands.left"), i18n.T("slides.commands.top"), i18n.T("slides.commands.right"), i18n.T("slides.commands.bottom")} {
 			ui.Row(c, func() {
 				label(c, name, 13, s.palette().Ink2).Layout(layout.W(100))
-				bindField(c, &d.params[i], func(signal *ui.Signal[string]) *ui.InputW {
-					// TODO(signals-field)
-					return ui.Input(c, signal).A11yLabel(name).Layout(layout.Grow(1))
-				})
+				ui.Input(c, formSignal(&d.params[i])).A11yLabel(name).Layout(layout.Grow(1)).Changed()
 			}, layout.H(36), layout.Middle())
 		}
 	}, OnOK: func() bool {

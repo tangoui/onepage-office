@@ -404,7 +404,7 @@ func (s *Shell) registerPPTContext(add func(command.Command)) {
 				l, t, r, b := img.Crop()
 				for i, value := range []string{l, t, r, b} {
 					n, _ := strconv.Atoi(value)
-					v.dialog.params[i] = fmt.Sprintf("%.2f", float64(n)/1000)
+					formSignal(&v.dialog.params[i]).Set(fmt.Sprintf("%.2f", float64(n)/1000))
 				}
 			} else if s.pdf.pickImage != nil {
 				data, err := s.pdf.pickImage()
@@ -434,7 +434,7 @@ func (v *pptDocument) applyCrop() bool {
 	}
 	var values [4]int
 	for i := range values {
-		n, err := strconv.ParseFloat(v.dialog.params[i], 64)
+		n, err := strconv.ParseFloat(formSignal(&v.dialog.params[i]).Peek(), 64)
 		if err != nil || math.IsNaN(n) || n < 0 || n >= 100 {
 			return false
 		}

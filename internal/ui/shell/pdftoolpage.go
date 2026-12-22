@@ -25,12 +25,13 @@ import (
 )
 
 type pdfToolFile struct {
-	path      string
-	pages     int
-	size      int64
-	selection string
-	password  string
-	bookmarks []int
+	path       string
+	pages      int
+	size       int64
+	selection  string
+	mergeRange *ui.Signal[string]
+	password   string
+	bookmarks  []int
 }
 type pdfToolJob struct {
 	mode           string
@@ -222,6 +223,7 @@ func (s *Shell) loadPDFToolFiles() {
 		}
 		switch t.mode {
 		case "merge":
+			f.mergeRange = ui.NewSignal(f.selection)
 			t.merge = append(t.merge, f)
 		case "split":
 			t.split = []pdfToolFile{f}
@@ -369,8 +371,14 @@ func (s *Shell) drawPDFToolCard(c *ui.Context) {
 	ui.Column(c, func() {
 		var action func()
 		for i, f := range files {
-			if run := s.drawPDFToolFile(c, i, f); run != nil {
-				action = run
+			if t.mode == "merge" {
+				ui.Key(c, fmt.Sprintf("%p", f.mergeRange), func() {
+					if run := s.drawPDFToolFile(c, i, f); run != nil {
+						action = run
+					}
+				})
+			} else {
+				s.drawPDFToolFile(c, i, f)
 			}
 		}
 		if action != nil {
@@ -413,10 +421,11 @@ func (s *Shell) drawPDFToolCard(c *ui.Context) {
 			if t.mode == "merge" && status == "" {
 				count := 0
 				for _, f := range files {
-					if f.selection == "" || f.selection == i18n.T("home.all") {
+					selection := f.mergeRange.Get(c)
+					if selection == "" || selection == i18n.T("home.all") {
 						count += f.pages
 					} else {
-						count += len(parsePDFRange(f.selection, f.pages))
+						count += len(parsePDFRange(selection, f.pages))
 					}
 				}
 				status = fmt.Sprintf(i18n.T("pdf.toolpage.filesTotalPagesAfterMerging"), len(files), count)
@@ -464,10 +473,7 @@ func (s *Shell) drawPDFToolFile(c *ui.Context, index int, f pdfToolFile) (action
 			label(c, fmt.Sprintf(i18n.T("pdf.toolpage.pages"), f.pages, formatPDFBytes(f.size)), 11, p.Ink3)
 		}, layout.Grow(1), layout.MinW(0), layout.Gap(3))
 		if t.mode == "merge" {
-			bindField(c, &t.merge[index].selection, func(signal *ui.Signal[string]) *ui.InputW {
-				// TODO(signals-field)
-				return ui.Input(c, signal).A11yLabel(i18n.T("pdf.toolpage.pageRanges")).Width(135).Disabled(t.busy)
-			})
+			ui.Input(c, f.mergeRange).A11yLabel(i18n.T("pdf.toolpage.pageRanges")).Width(135).Disabled(t.busy).Changed()
 			for i, item := range [][2]string{{i18n.T("ribbon.toolbar.moveUp"), "up"}, {i18n.T("ribbon.toolbar.moveDown"), "down"}, {i18n.T("pdf.toolpage.remove"), "x"}} {
 				box := ui.Row(c, func() { s.symbol(c, item[1], 14, p.Ink2) }, layout.Size(24, 24), layout.Center(), layout.Middle()).Radius(5)
 				if buttonHit(c, box, item[0], t.busy || i == 0 && index == 0 || i == 1 && index == len(t.merge)-1, p.Hover).Clicked {
@@ -522,6 +528,13 @@ func (s *Shell) startPDFTool() {
 		return
 	}
 	job := pdfToolJob{mode: t.mode, files: slices.Clone(files), stripBookmarks: !t.preserveBookmarksSignal().Peek(), compression: t.compression, language: t.language}
+	if t.mode == "merge" {
+		for i := range job.files {
+			file := &job.files[i]
+			file.selection = file.mergeRange.Peek()
+			file.mergeRange = nil
+		}
+	}
 	base := strings.TrimSuffix(filepath.Base(files[0].path), filepath.Ext(files[0].path))
 	name := base + i18n.T("pdf.toolpage.mergedPdf")
 	if t.mode == "split" {

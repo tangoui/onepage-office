@@ -223,7 +223,10 @@ func (s *Shell) openPPTReuseSlides(v *pptDocument) {
 		return
 	}
 	v.home.reuseDeck = deck
-	v.home.reuseSelected = make([]bool, len(deck.Slides))
+	v.home.reuseSelected = make([]*ui.Signal[bool], len(deck.Slides))
+	for i := range v.home.reuseSelected {
+		v.home.reuseSelected[i] = ui.NewSignal(false)
+	}
 	v.home.mode = "reuse"
 }
 
@@ -240,16 +243,15 @@ func (s *Shell) drawPPTReuseSlides(c *ui.Context, tab *workspace.Doc, v *pptDocu
 				for i, slide := range deck.Slides {
 					title := strings.Join(pptx.ShapeText(slide.Shapes), " ")
 					title = string([]rune(title)[:min(len([]rune(title)), 56)])
-					bindField(c, &d.reuseSelected[i], func(signal *ui.Signal[bool]) *ui.CheckboxW {
-						// TODO(signals-field)
-						return ui.Checkbox(c, fmt.Sprintf(i18n.T("slides.review.slide"), i+1, title), signal)
+					ui.Key(c, fmt.Sprintf("%p", slide), func() {
+						ui.Checkbox(c, fmt.Sprintf(i18n.T("slides.review.slide"), i+1, title), d.reuseSelected[i]).Changed()
 					})
 				}
 			})
 		}, OnOK: func() bool {
 			var selected []*pptx.Slide
 			for i, yes := range d.reuseSelected {
-				if yes {
+				if yes.Peek() {
 					selected = append(selected, deck.Slides[i])
 				}
 			}

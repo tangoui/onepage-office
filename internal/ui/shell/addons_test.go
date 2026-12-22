@@ -13,6 +13,7 @@ import (
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	pdfform "github.com/pdfcpu/pdfcpu/pkg/pdfcpu/form"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
+	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/ui/a11y"
 
 	"onepage-office/internal/core/i18n"
@@ -24,7 +25,7 @@ func TestFormDesignerWritesAcroForm(t *testing.T) {
 	s := newTestShell(t, kind.Home)
 	s.openFormDesigner()
 	s.formDesigner.titleSignal().Set("报名表")
-	s.formDesigner.fields = []formDesignField{{1, "姓名", ops.FormText}, {2, "说明", ops.FormMultiline}, {3, "同意", ops.FormCheckbox}}
+	s.formDesigner.fields = []formDesignField{{1, ui.NewSignal("姓名"), ops.FormText}, {2, ui.NewSignal("说明"), ops.FormMultiline}, {3, ui.NewSignal("同意"), ops.FormCheckbox}}
 	var out bytes.Buffer
 	if err := writeDesignedForm(t.Context(), &out, s.formDesigner); err != nil {
 		t.Fatal(err)

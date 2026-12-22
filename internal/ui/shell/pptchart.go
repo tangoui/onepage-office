@@ -97,8 +97,8 @@ type chartDataRow struct {
 }
 
 type chartDataSeries struct {
-	name string
-	rows []chartDataRow
+	name *ui.Signal[string]
+	rows []*ui.Signal[chartDataRow]
 }
 
 type chartEditor struct {
@@ -111,17 +111,21 @@ type chartEditor struct {
 func newChartEditor(model chart.Model) chartEditor {
 	editor := chartEditor{open: true, kind: model.Kind}
 	for _, series := range model.Series {
-		draft := chartDataSeries{name: series.Name, rows: make([]chartDataRow, max(len(series.Categories), len(series.Values)))}
-		for i, value := range series.Values {
-			draft.rows[i].value = strconv.FormatFloat(value, 'g', -1, 64)
-		}
-		for i, category := range series.Categories {
-			draft.rows[i].category = category
+		draft := chartDataSeries{name: ui.NewSignal(series.Name)}
+		for i := range max(len(series.Categories), len(series.Values)) {
+			var row chartDataRow
+			if i < len(series.Categories) {
+				row.category = series.Categories[i]
+			}
+			if i < len(series.Values) {
+				row.value = strconv.FormatFloat(series.Values[i], 'g', -1, 64)
+			}
+			draft.rows = append(draft.rows, ui.NewSignal(row))
 		}
 		editor.series = append(editor.series, draft)
 	}
 	if len(editor.series) == 0 {
-		editor.series = append(editor.series, chartDataSeries{rows: []chartDataRow{{}}})
+		editor.series = append(editor.series, chartDataSeries{name: ui.NewSignal(""), rows: []*ui.Signal[chartDataRow]{ui.NewSignal(chartDataRow{})}})
 	}
 	return editor
 }
@@ -130,8 +134,9 @@ func (d *chartEditor) model() (chart.Model, error) {
 	var model chart.Model
 	model.Kind = d.kind
 	for j, series := range d.series {
-		result := chart.Series{Name: series.name}
-		for i, row := range series.rows {
+		result := chart.Series{Name: series.name.Peek()}
+		for i, draft := range series.rows {
+			row := draft.Peek()
 			if row.category == "" && strings.TrimSpace(row.value) == "" {
 				continue
 			}
@@ -155,37 +160,33 @@ func (s *Shell) drawChartEditor(c *ui.Context, d *chartEditor, apply func(chart.
 				for i := range d.series {
 					series := &d.series[i]
 					field := fmt.Sprintf(i18n.T("slides.chart.series"), i+1)
-					ui.Row(c, func() {
-						label(c, field, 12, p.Ink2).Layout(layout.W(68))
-						bindField(c, &series.name, func(signal *ui.Signal[string]) *ui.InputW {
-							// TODO(signals-field)
-							return ui.Input(c, signal).A11yLabel(field).Size(ui.Small).Layout(layout.Grow(1))
-						})
-					}, layout.Gap(8), layout.Middle())
-					ui.Row(c, func() {
-						label(c, i18n.T("slides.chart.category"), 12, p.Ink2).Layout(layout.Grow(2))
-						label(c, i18n.T("ribbon.toolbar.number"), 12, p.Ink2).Layout(layout.Grow(1))
-					}, layout.Gap(8))
-					for j := range series.rows {
-						row := &series.rows[j]
+					ui.Key(c, fmt.Sprintf("%p", series.name), func() {
 						ui.Row(c, func() {
-							bindField(c, &row.category, func(signal *ui.Signal[string]) *ui.InputW {
-								// TODO(signals-field)
-								return ui.Input(c, signal).A11yLabel(fmt.Sprintf(i18n.T("slides.chart.category2"), j+1)).Size(ui.Small).Layout(layout.Grow(2))
-							})
-							bindField(c, &row.value, func(signal *ui.Signal[string]) *ui.InputW {
-								// TODO(signals-field)
-								return ui.Input(c, signal).A11yLabel(fmt.Sprintf(i18n.T("slides.chart.value"), j+1)).Size(ui.Small).Layout(layout.Grow(1))
-							})
+							label(c, field, 12, p.Ink2).Layout(layout.W(68))
+							ui.Input(c, series.name).A11yLabel(field).Size(ui.Small).Layout(layout.Grow(1)).Changed()
+						}, layout.Gap(8), layout.Middle())
+						ui.Row(c, func() {
+							label(c, i18n.T("slides.chart.category"), 12, p.Ink2).Layout(layout.Grow(2))
+							label(c, i18n.T("ribbon.toolbar.number"), 12, p.Ink2).Layout(layout.Grow(1))
 						}, layout.Gap(8))
-					}
-					if ui.Button(c, i18n.T("slides.chart.addRow")).Small().Clicked() {
-						series.rows = append(series.rows, chartDataRow{})
-					}
+						for j, row := range series.rows {
+							ui.Key(c, fmt.Sprintf("%p", row), func() {
+								ui.Row(c, func() {
+									ui.Input(c, ui.Field(row, func(v *chartDataRow) *string { return &v.category })).A11yLabel(fmt.Sprintf(i18n.T("slides.chart.category2"), j+1)).Size(ui.Small).Layout(layout.Grow(2)).Changed()
+									ui.Input(c, ui.Field(row, func(v *chartDataRow) *string { return &v.value })).A11yLabel(fmt.Sprintf(i18n.T("slides.chart.value"), j+1)).Size(ui.Small).Layout(layout.Grow(1)).Changed()
+								}, layout.Gap(8))
+							})
+						}
+						if ui.Button(c, i18n.T("slides.chart.addRow")).Small().Clicked() {
+							series.rows = append(series.rows, ui.NewSignal(chartDataRow{}))
+							widget.Changed(c)
+						}
+					})
 				}
 			}, layout.Gap(5), layout.H(300))
 			if d.kind != chart.Pie && ui.Button(c, i18n.T("slides.chart.addSeries")).Small().Clicked() {
-				d.series = append(d.series, chartDataSeries{rows: []chartDataRow{{}}})
+				d.series = append(d.series, chartDataSeries{name: ui.NewSignal(""), rows: []*ui.Signal[chartDataRow]{ui.NewSignal(chartDataRow{})}})
+				widget.Changed(c)
 			}
 			if d.err != "" {
 				label(c, d.err, 12, p.Err)

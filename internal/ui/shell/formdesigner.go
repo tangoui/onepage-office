@@ -27,7 +27,7 @@ const maxFormFields = fieldsPerFormPage * 6
 
 type formDesignField struct {
 	id    int
-	label string
+	label *ui.Signal[string]
 	kind  ops.FormFieldType
 }
 
@@ -65,7 +65,7 @@ func (s *Shell) openFormDesigner() {
 
 func (v *formDesigner) add(kind ops.FormFieldType) {
 	v.serial++
-	v.fields = append(v.fields, formDesignField{v.serial, formFieldKind(kind), kind})
+	v.fields = append(v.fields, formDesignField{v.serial, ui.NewSignal(formFieldKind(kind)), kind})
 	v.page = (len(v.fields) - 1) / fieldsPerFormPage
 }
 
@@ -80,7 +80,7 @@ func (v formDesigner) positionedFields() []ops.FormField {
 			height = 43
 		}
 		result = append(result, ops.FormField{
-			ID: fmt.Sprintf("field_%d", field.id), Label: strings.TrimSpace(field.label), Type: field.kind,
+			ID: fmt.Sprintf("field_%d", field.id), Label: strings.TrimSpace(field.label.Peek()), Type: field.kind,
 			Page: i/fieldsPerFormPage + 1, X: 54, Y: formPageHeight - 113 - float64(i%fieldsPerFormPage)*76 - height,
 			Width: width, Height: height,
 		})
@@ -179,10 +179,9 @@ func (s *Shell) drawFormFields(c *ui.Context, v *formDesigner) {
 			label(c, kindName, 11, p.Ink3)
 			ui.Row(c, func() {
 				name := i18n.T("addons.formFieldLabel", "number", i18n.FormatNumber(i+1))
-				bindField(c, &field.label, func(signal *ui.Signal[string]) *ui.InputW {
-					// TODO(signals-field)
-					return ui.Input(c, signal).A11yLabel(name).Layout(layout.Grow(1), layout.MinW(0))
-				})
+				if ui.Input(c, field.label).A11yLabel(name).Layout(layout.Grow(1), layout.MinW(0)).Changed() {
+					widget.Changed(c)
+				}
 				if ui.Button(c, i18n.T("ribbon.toolbar.delete")).Disabled(len(v.fields) == 1).Clicked() {
 					remove = i
 				}
@@ -227,7 +226,7 @@ func (s *Shell) exportDesignedForm(v formDesigner) {
 	if s.diagramOutput == nil {
 		return
 	}
-	if strings.TrimSpace(v.titleSignal().Peek()) == "" || slices.ContainsFunc(v.fields, func(f formDesignField) bool { return strings.TrimSpace(f.label) == "" }) {
+	if strings.TrimSpace(v.titleSignal().Peek()) == "" || slices.ContainsFunc(v.fields, func(f formDesignField) bool { return strings.TrimSpace(f.label.Peek()) == "" }) {
 		widget.Toast(i18n.T("addons.requiredFormLabels"))
 		return
 	}

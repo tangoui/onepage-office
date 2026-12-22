@@ -18,7 +18,7 @@ import (
 type smartArtEditor struct {
 	open     bool
 	labels   []smartart.Text
-	values   []string
+	values   []*ui.Signal[string]
 	original []string
 	ids      []int
 	nextID   int
@@ -28,17 +28,13 @@ type smartArtEditor struct {
 
 func newSmartArtEditor(diagram *smartart.Diagram) smartArtEditor {
 	labels := diagram.Text()
-	d := smartArtEditor{open: len(labels) != 0, labels: labels, values: make([]string, len(labels)), ids: make([]int, len(labels)), nextID: len(labels)}
+	d := smartArtEditor{open: len(labels) != 0, labels: labels, values: make([]*ui.Signal[string], len(labels)), original: make([]string, len(labels)), ids: make([]int, len(labels)), nextID: len(labels)}
 	for i, label := range labels {
-		d.values[i] = label.Value
+		d.values[i] = ui.NewSignal(label.Value)
+		d.original[i] = label.Value
 		d.ids[i] = i
 	}
-	d.original = slices.Clone(d.values)
 	return d
-}
-
-func (d *smartArtEditor) changed() bool {
-	return !slices.Equal(d.original, d.values)
 }
 
 func (s *Shell) drawSmartArtEditor(c *ui.Context, editor *smartArtEditor, apply func([]string) error) {
@@ -52,10 +48,7 @@ func (s *Shell) drawSmartArtEditor(c *ui.Context, editor *smartArtEditor, apply 
 						field := fmt.Sprintf(i18n.T("shell.smartart.text"), i+1)
 						ui.Row(c, func() {
 							label(c, field, 12, p.Ink2).Layout(layout.W(48))
-							bindField(c, &editor.values[i], func(signal *ui.Signal[string]) *ui.TextAreaW {
-								// TODO(signals-field)
-								return ui.TextArea(c, signal).A11yLabel(field).Layout(layout.Grow(1), layout.H(52))
-							})
+							ui.TextArea(c, editor.values[i]).A11yLabel(field).Layout(layout.Grow(1), layout.H(52)).Changed()
 							if editor.template != "" && ui.Button(c, i18n.T("ribbon.toolbar.delete")).Disabled(len(editor.values) <= 1).Clicked() {
 								remove = i
 							}
@@ -78,7 +71,7 @@ func (s *Shell) drawSmartArtEditor(c *ui.Context, editor *smartArtEditor, apply 
 					level = 1
 				}
 				editor.labels = append(editor.labels, smartart.Text{Value: node, Level: level})
-				editor.values = append(editor.values, node)
+				editor.values = append(editor.values, ui.NewSignal(node))
 				editor.ids = append(editor.ids, editor.nextID)
 				editor.nextID++
 			}
@@ -87,8 +80,12 @@ func (s *Shell) drawSmartArtEditor(c *ui.Context, editor *smartArtEditor, apply 
 			}
 		}, layout.Pad(16), layout.Gap(8))
 	}, OnOK: func() bool {
-		if editor.changed() {
-			if err := apply(editor.values); err != nil {
+		values := make([]string, len(editor.values))
+		for i, value := range editor.values {
+			values[i] = value.Peek()
+		}
+		if !slices.Equal(editor.original, values) {
+			if err := apply(values); err != nil {
 				editor.err = err.Error()
 				return false
 			}

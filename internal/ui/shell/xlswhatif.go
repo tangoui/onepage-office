@@ -2,6 +2,7 @@ package shell
 
 import (
 	"context"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -17,7 +18,7 @@ import (
 type xlsWhatIf struct {
 	action, worksheet, target  string
 	input, other, goal, method string
-	constraints                []xlsSolverConstraint
+	constraints                []*ui.Signal[xlsSolverConstraint]
 	form                       *ui.Signal[xlsWhatIfFormValues]
 }
 
@@ -116,25 +117,15 @@ func (s *Shell) drawXLSSolver(c *ui.Context, d *xlsWhatIf) {
 	label(c, i18n.T("sheet.m6.constraints"), 12.5, s.palette().Ink2)
 	if len(d.constraints) != 0 {
 		ui.Scroll(c, func() {
-			for i := range d.constraints {
-				ui.Key(c, i, func() {
-					entry := &d.constraints[i]
+			for _, entry := range d.constraints {
+				ui.Key(c, fmt.Sprintf("%p", entry), func() {
 					ui.Row(c, func() {
 						solverField := i18n.T("sheet.m6.constraintCell")
-						bindField(c, &entry.cell, func(signal *ui.Signal[string]) *ui.InputW {
-							// TODO(signals-field)
-							return ui.Input(c, signal).Placeholder(solverField).A11yLabel(solverField).Layout(layout.Grow(1), layout.MinW(0))
-						})
+						ui.Input(c, ui.Field(entry, func(v *xlsSolverConstraint) *string { return &v.cell })).Placeholder(solverField).A11yLabel(solverField).Layout(layout.Grow(1), layout.MinW(0)).Changed()
 						comparison := i18n.T("sheet.m6.constraintRelation")
-						bindField(c, &entry.relation, func(signal *ui.Signal[string]) *ui.SelectW {
-							// TODO(signals-field)
-							return ui.Select(c, signal, ui.Opts("<=", "=", ">=")).A11yLabel(comparison).Layout(layout.W(70))
-						})
+						ui.Select(c, ui.Field(entry, func(v *xlsSolverConstraint) *string { return &v.relation }), ui.Opts("<=", "=", ">=")).A11yLabel(comparison).Layout(layout.W(70)).Changed()
 						limit := i18n.T("sheet.m6.constraintLimit")
-						bindField(c, &entry.limit, func(signal *ui.Signal[string]) *ui.InputW {
-							// TODO(signals-field)
-							return ui.Input(c, signal).Placeholder(limit).A11yLabel(limit).Layout(layout.Grow(1), layout.MinW(0))
-						})
+						ui.Input(c, ui.Field(entry, func(v *xlsSolverConstraint) *string { return &v.limit })).Placeholder(limit).A11yLabel(limit).Layout(layout.Grow(1), layout.MinW(0)).Changed()
 					}, layout.Gap(7), layout.Middle())
 				})
 			}
@@ -142,10 +133,12 @@ func (s *Shell) drawXLSSolver(c *ui.Context, d *xlsWhatIf) {
 	}
 	ui.Row(c, func() {
 		if s.xlsDialogButton(c, i18n.T("sheet.m6.addConstraint"), false, len(d.constraints) >= 128) {
-			d.constraints = append(d.constraints, xlsSolverConstraint{relation: "<="})
+			d.constraints = append(d.constraints, ui.NewSignal(xlsSolverConstraint{relation: "<="}))
+			widget.Changed(c)
 		}
 		if s.xlsDialogButton(c, i18n.T("sheet.m6.removeConstraint"), false, len(d.constraints) == 0) {
 			d.constraints = d.constraints[:len(d.constraints)-1]
+			widget.Changed(c)
 		}
 	}, layout.Gap(8))
 }
@@ -212,7 +205,8 @@ func (x *xlsDocument) applyXLSWhatIf(d *xlsWhatIf) error {
 				options.Variables = append(options.Variables, sheet.Ref{Sheet: region.Start.Sheet, Row: r, Col: c})
 			}
 		}
-		for _, line := range d.constraints {
+		for _, entry := range d.constraints {
+			line := entry.Peek()
 			cell, err := parse(line.cell)
 			if err != nil {
 				return invalid

@@ -56,7 +56,7 @@ type captureView struct {
 	dragging      bool
 	start         image.Point
 	end           image.Point
-	fields        [4]string
+	fields        [4]*ui.Signal[string]
 	ocrActive     bool
 	err           string
 	cancel        context.CancelFunc
@@ -237,7 +237,9 @@ func (s *Shell) takeScreenshot() {
 func (d *captureView) setRegion(box image.Rectangle) {
 	d.region = box.Intersect(d.snapshot.Bounds())
 	origin := d.region.Min.Sub(d.snapshot.Bounds().Min)
-	d.fields = [4]string{strconv.Itoa(origin.X), strconv.Itoa(origin.Y), strconv.Itoa(d.region.Dx()), strconv.Itoa(d.region.Dy())}
+	for i, n := range [4]int{origin.X, origin.Y, d.region.Dx(), d.region.Dy()} {
+		formSignal(&d.fields[i]).Set(strconv.Itoa(n))
+	}
 }
 
 func (s *Shell) drawCapture(c *ui.Context) {
@@ -379,10 +381,7 @@ func (s *Shell) drawCaptureControls(c *ui.Context, d *captureView) {
 	ui.Row(c, func() {
 		for i, title := range []string{i18n.T("capture.left"), i18n.T("capture.top"), i18n.T("capture.width"), i18n.T("capture.height")} {
 			label(c, title, 12, s.palette().Ink2)
-			bindField(c, &d.fields[i], func(signal *ui.Signal[string]) *ui.InputW {
-				// TODO(signals-field)
-				return ui.Input(c, signal).A11yLabel(title).Layout(layout.W(56))
-			})
+			ui.Input(c, formSignal(&d.fields[i])).A11yLabel(title).Layout(layout.W(56)).Changed()
 		}
 		if ui.Button(c, i18n.T("capture.setRegion")).Clicked() {
 			d.applyRegionFields()
@@ -445,7 +444,8 @@ func (d *captureView) applyRegionFields() {
 	var values [4]int
 	b := d.snapshot.Bounds()
 	limit := [4]int{b.Dx(), b.Dy(), b.Dx(), b.Dy()}
-	for i, value := range d.fields {
+	for i := range d.fields {
+		value := formSignal(&d.fields[i]).Peek()
 		n, err := strconv.Atoi(strings.TrimSpace(value))
 		if err != nil || n < 0 || n > limit[i] {
 			d.err = i18n.T("capture.invalidRegion")

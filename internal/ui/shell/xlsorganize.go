@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"fmt"
 	"math"
 	"slices"
 	"strconv"
@@ -22,7 +23,7 @@ type xlsOrganize struct {
 	command, worksheet, source, target string
 	choice, field, slicer              string
 	region                             sheet.Range
-	columns, selected                  []bool
+	columns, selected                  []*ui.Signal[bool]
 	targets                            []sheet.SlicerTarget
 	slicers                            []sheet.Slicer
 	form                               *ui.Signal[xlsOrganizeFormValues]
@@ -58,9 +59,9 @@ func (x *xlsDocument) runXLSOrganize(action string) (bool, error) {
 	d := xlsOrganize{command: action, worksheet: ws.Name(), region: region, source: xlsAdvancedRange(region), target: sheet.FormatRef(view.Active()), form: ui.NewSignal(xlsOrganizeFormValues{open: true, header: true})}
 	switch action {
 	case "x:duplicates":
-		d.columns = make([]bool, right-left+1)
+		d.columns = make([]*ui.Signal[bool], right-left+1)
 		for i := range d.columns {
-			d.columns[i] = true
+			d.columns[i] = ui.NewSignal(true)
 		}
 	case "x:sparkline":
 		d.choice = string(sheet.SparklineLine)
@@ -93,7 +94,7 @@ func (d *xlsOrganize) setSlicer(value string) {
 	if index >= 0 && index < len(d.slicers) {
 		slicer := d.slicers[index]
 		for _, option := range slicer.Choices {
-			d.selected = append(d.selected, len(slicer.Selected) == 0 || slices.Contains(slicer.Selected, option))
+			d.selected = append(d.selected, ui.NewSignal(len(slicer.Selected) == 0 || slices.Contains(slicer.Selected, option)))
 		}
 	}
 }
@@ -146,10 +147,7 @@ func (s *Shell) drawXLSDuplicateFields(c *ui.Context, x *xlsDocument, d *xlsOrga
 						name += " · " + title
 					}
 				}
-				bindField(c, &d.columns[i], func(signal *ui.Signal[bool]) *ui.CheckboxW {
-					// TODO(signals-field)
-					return ui.Checkbox(c, name, signal)
-				})
+				ui.Checkbox(c, name, d.columns[i]).Changed()
 			})
 		}
 	}, layout.H(min(188, float32(len(d.columns))*28+8)), layout.Pad(4)).Border(1, s.palette().Line).Radius(5)
@@ -170,11 +168,14 @@ func (s *Shell) drawXLSSlicerFields(c *ui.Context, d *xlsOrganize) {
 	if index >= 0 && index < len(d.slicers) {
 		ui.Input(c, d.querySignal()).Placeholder(i18n.T("sheet.data.search")).A11yLabel(i18n.T("sheet.data.search")).Changed()
 		ui.Scroll(c, func() {
-			all := !slices.Contains(d.selected, false)
+			all := true
+			for _, choice := range d.selected {
+				all = choice.Get(c) && all
+			}
 			allDraft := controlDraft(c, "slicer-select-all", all)
 			if ui.Checkbox(c, i18n.T("sheet.data.selectAll"), allDraft).Changed() {
-				for i := range d.selected {
-					d.selected[i] = allDraft.Peek()
+				for _, choice := range d.selected {
+					choice.Set(allDraft.Peek())
 				}
 				widget.Changed(c)
 			}
@@ -182,11 +183,8 @@ func (s *Shell) drawXLSSlicerFields(c *ui.Context, d *xlsOrganize) {
 			for i, value := range d.slicers[index].Choices {
 				name := xlsPivotChoiceLabel(value)
 				if strings.Contains(strings.ToLower(name), query) {
-					ui.Key(c, i, func() {
-						bindField(c, &d.selected[i], func(signal *ui.Signal[bool]) *ui.CheckboxW {
-							// TODO(signals-field)
-							return ui.Checkbox(c, name, signal)
-						})
+					ui.Key(c, fmt.Sprintf("%p", d.selected[i]), func() {
+						ui.Checkbox(c, name, d.selected[i]).Changed()
 					})
 				}
 			}
@@ -218,7 +216,7 @@ func (x *xlsDocument) applyXLSOrganize(d *xlsOrganize) error {
 		var columns []int
 		_, left, _, _ := d.region.Limits()
 		for i, checked := range d.columns {
-			if checked {
+			if checked.Peek() {
 				columns = append(columns, left+i)
 			}
 		}
@@ -243,7 +241,7 @@ func (x *xlsDocument) applyXLSOrganize(d *xlsOrganize) error {
 			slicer := d.slicers[index]
 			var values []sheet.Value
 			for i, checked := range d.selected {
-				if checked {
+				if checked.Peek() {
 					values = append(values, slicer.Choices[i])
 				}
 			}

@@ -20,7 +20,7 @@ type pptHomeState struct {
 	open bool
 
 	reuseDeck                    *pptx.Presentation
-	reuseSelected                []bool
+	reuseSelected                []*ui.Signal[bool]
 	mode, align, from, to        string
 	section                      int
 	intersect, sectionsCollapsed bool

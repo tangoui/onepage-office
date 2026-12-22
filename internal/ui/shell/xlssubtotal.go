@@ -13,7 +13,7 @@ import (
 type xlsSubtotalDialog struct {
 	name, grouping, function string
 	region                   sheet.Range
-	columns                  []bool
+	columns                  []*ui.Signal[bool]
 	form                     *ui.Signal[xlsSubtotalDialogFormValues]
 }
 
@@ -44,8 +44,10 @@ func (x *xlsDocument) openXLSSubtotal() {
 	ws, _ := x.current()
 	region := x.dataRegion()
 	_, left, _, right := region.Limits()
-	d := xlsSubtotalDialog{name: ws.Name(), grouping: strconv.Itoa(left), function: "sum", region: region, columns: make([]bool, right-left+1), form: ui.NewSignal(xlsSubtotalDialogFormValues{open: true, replace: true, below: true})}
-	d.columns[len(d.columns)-1] = true
+	d := xlsSubtotalDialog{name: ws.Name(), grouping: strconv.Itoa(left), function: "sum", region: region, columns: make([]*ui.Signal[bool], right-left+1), form: ui.NewSignal(xlsSubtotalDialogFormValues{open: true, replace: true, below: true})}
+	for i := range d.columns {
+		d.columns[i] = ui.NewSignal(i == len(d.columns)-1)
+	}
 	x.advanced.subtotal = d
 }
 
@@ -92,10 +94,7 @@ func (s *Shell) drawXLSSubtotal(c *ui.Context, x *xlsDocument) {
 				for i, option := range options {
 					if option.Value != d.grouping {
 						ui.Key(c, i, func() {
-							bindField(c, &d.columns[i], func(signal *ui.Signal[bool]) *ui.CheckboxW {
-								// TODO(signals-field)
-								return ui.Checkbox(c, option.Label, signal)
-							})
+							ui.Checkbox(c, option.Label, d.columns[i]).Changed()
 						})
 					}
 				}
@@ -112,7 +111,7 @@ func (s *Shell) drawXLSSubtotal(c *ui.Context, x *xlsDocument) {
 		op := sheet.SetSubtotals{Sheet: d.name, Range: d.region, GroupBy: group, Function: d.function,
 			Below: d.belowSignal().Peek(), PageBreaks: d.breaksSignal().Peek(), Replace: d.replaceSignal().Peek(), Label: i18n.T("sheet.parity.subtotalLabel")}
 		for i, selected := range d.columns {
-			if selected && left+i != group {
+			if selected.Peek() && left+i != group {
 				op.Columns = append(op.Columns, left+i)
 			}
 		}

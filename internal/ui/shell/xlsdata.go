@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -85,7 +86,7 @@ func (x *xlsDocument) sortRegion(region sheet.Range, header bool, keys []sheet.S
 type xlsSortDialog struct {
 	open        bool
 	region      sheet.Range
-	levels      []xlsSortLevel
+	levels      []*ui.Signal[xlsSortLevel]
 	headerState *ui.Signal[bool]
 }
 
@@ -98,7 +99,7 @@ type xlsSortLevel struct{ column, basis, order string }
 func (x *xlsDocument) openSort() {
 	rng := x.dataRegion()
 	col, _ := excelize.ColumnNumberToName(rng.Start.Col + 1)
-	x.sort = xlsSortDialog{open: true, region: rng, levels: []xlsSortLevel{{col, i18n.T("ribbon.toolbar.number"), i18n.T("sheet.data.descending")}}, headerState: ui.NewSignal[bool](true)}
+	x.sort = xlsSortDialog{open: true, region: rng, levels: []*ui.Signal[xlsSortLevel]{ui.NewSignal(xlsSortLevel{col, i18n.T("ribbon.toolbar.number"), i18n.T("sheet.data.descending")})}, headerState: ui.NewSignal[bool](true)}
 }
 
 func (s *Shell) drawXLSSort(c *ui.Context, x *xlsDocument) {
@@ -114,10 +115,12 @@ func (s *Shell) drawXLSSort(c *ui.Context, x *xlsDocument) {
 			ui.Column(c, func() {
 				ui.Row(c, func() {
 					if s.xlsDialogButton(c, i18n.T("sheet.data.addLevel"), false, len(d.levels) >= 8) {
-						d.levels = append(d.levels, d.levels[len(d.levels)-1])
+						d.levels = append(d.levels, ui.NewSignal(d.levels[len(d.levels)-1].Peek()))
+						widget.Changed(c)
 					}
 					if s.xlsDialogButton(c, i18n.T("sheet.data.deleteLevel"), false, len(d.levels) == 1) {
 						d.levels = d.levels[:len(d.levels)-1]
+						widget.Changed(c)
 					}
 					ui.Div(c, layout.Grow(1))
 					ui.Checkbox(c, i18n.T("sheet.data.myDataHasHeaders"), d.headerSignal()).Changed()
@@ -138,27 +141,17 @@ func (s *Shell) drawXLSSort(c *ui.Context, x *xlsDocument) {
 						label(c, i18n.T("sheet.data.sortOn"), 11.5, p.Ink3).Layout(layout.W(110))
 						label(c, i18n.T("sheet.data.order"), 11.5, p.Ink3).Layout(layout.W(110))
 					}, layout.H(32), layout.Middle(), layout.PadVH(0, 10), layout.Gap(8)).Bg(p.Panel2)
-					for i := range d.levels {
-						level := &d.levels[i]
-						ui.Key(c, i, func() {
+					for i, level := range d.levels {
+						ui.Key(c, fmt.Sprintf("%p", level), func() {
 							ui.Row(c, func() {
 								title := i18n.T("sheet.data.thenBy")
 								if i == 0 {
 									title = i18n.T("sheet.data.sortBy")
 								}
 								label(c, title, 12, p.Ink).Layout(layout.W(80))
-								bindField(c, &level.column, func(signal *ui.Signal[string]) *ui.SelectW {
-									// TODO(signals-field)
-									return ui.Select(c, signal, options).Size(ui.Small).A11yLabel(i18n.T("sheet.data.column2")).Layout(layout.Grow(1), layout.MinW(0))
-								})
-								bindField(c, &level.basis, func(signal *ui.Signal[string]) *ui.SelectW {
-									// TODO(signals-field)
-									return ui.Select(c, signal, ui.Opts(i18n.T("ribbon.toolbar.number"), i18n.T("sheet.data.cellColor"), i18n.T("ribbon.toolbar.fontColor"))).Size(ui.Small).A11yLabel(i18n.T("sheet.data.sortOn")).Layout(layout.W(110))
-								})
-								bindField(c, &level.order, func(signal *ui.Signal[string]) *ui.SelectW {
-									// TODO(signals-field)
-									return ui.Select(c, signal, ui.Opts(i18n.T("sheet.data.descending"), i18n.T("sheet.data.ascending"))).Size(ui.Small).A11yLabel(i18n.T("sheet.data.order")).Layout(layout.W(110))
-								})
+								ui.Select(c, ui.Field(level, func(v *xlsSortLevel) *string { return &v.column }), options).Size(ui.Small).A11yLabel(i18n.T("sheet.data.column2")).Layout(layout.Grow(1), layout.MinW(0)).Changed()
+								ui.Select(c, ui.Field(level, func(v *xlsSortLevel) *string { return &v.basis }), ui.Opts(i18n.T("ribbon.toolbar.number"), i18n.T("sheet.data.cellColor"), i18n.T("ribbon.toolbar.fontColor"))).Size(ui.Small).A11yLabel(i18n.T("sheet.data.sortOn")).Layout(layout.W(110)).Changed()
+								ui.Select(c, ui.Field(level, func(v *xlsSortLevel) *string { return &v.order }), ui.Opts(i18n.T("sheet.data.descending"), i18n.T("sheet.data.ascending"))).Size(ui.Small).A11yLabel(i18n.T("sheet.data.order")).Layout(layout.W(110)).Changed()
 							}, layout.Gap(8), layout.Middle(), layout.H(44), layout.PadVH(0, 10))
 						})
 					}
@@ -167,7 +160,8 @@ func (s *Shell) drawXLSSort(c *ui.Context, x *xlsDocument) {
 		},
 		OnOK: func() bool {
 			keys := make([]sheet.SortKey, 0, len(d.levels))
-			for _, l := range d.levels {
+			for _, level := range d.levels {
+				l := level.Peek()
 				col, _ := excelize.ColumnNameToNumber(l.column)
 				by := map[string]sheet.SortBy{i18n.T("sheet.data.cellColor"): sheet.SortByFill, i18n.T("ribbon.toolbar.fontColor"): sheet.SortByFontColor}[l.basis]
 				keys = append(keys, sheet.SortKey{Col: col - 1, Desc: l.order == i18n.T("sheet.data.descending"), By: by})

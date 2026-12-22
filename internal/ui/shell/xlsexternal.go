@@ -53,7 +53,7 @@ type xlsExternalData struct {
 	action, worksheet, path, target   string
 	mode, encoding, delimiter, widths string
 	preview                           [][]sheet.Cell
-	formats                           []string
+	formats                           []*ui.Signal[string]
 	connection                        sheet.QueryConnection
 	query                             string
 	bindings                          []sheet.QueryBinding
@@ -215,10 +215,7 @@ func (s *Shell) drawXLSTextFormats(c *ui.Context, d *xlsExternalData) {
 				title := strings.TrimSuffix(sheet.FormatRef(sheet.Ref{Col: col}), "1")
 				ui.Row(c, func() {
 					label(c, title, 12, s.palette().Ink2).Layout(layout.W(26))
-					bindField(c, &d.formats[col], func(signal *ui.Signal[string]) *ui.SelectW {
-						// TODO(signals-field)
-						return ui.Select(c, signal, options).A11yLabel(i18n.T("sheet.m6.columnFormat", "column", title)).Layout(layout.W(106))
-					})
+					ui.Select(c, d.formats[col], options).A11yLabel(i18n.T("sheet.m6.columnFormat", "column", title)).Layout(layout.W(106)).Changed()
 					label(c, strings.Join(samples, " · "), 12, s.palette().Ink).Layout(layout.Grow(1), layout.MinW(0))
 				}, layout.Gap(7), layout.Middle())
 			})
@@ -243,7 +240,7 @@ func (d *xlsExternalData) textOptions() (sheet.TextImportOptions, error) {
 		}
 	}
 	for _, format := range d.formats {
-		options.Columns = append(options.Columns, sheet.TextColumnFormat(format))
+		options.Columns = append(options.Columns, sheet.TextColumnFormat(format.Peek()))
 	}
 	return options, nil
 }
@@ -282,11 +279,11 @@ func (s *Shell) previewXLSText(x *xlsDocument, d *xlsExternalData) error {
 				width = max(width, len(row))
 			}
 			previous := d.formats
-			d.formats = make([]string, width)
-			for i := range d.formats {
-				d.formats[i] = string(sheet.TextColumnGeneral)
+			d.formats = make([]*ui.Signal[string], width)
+			copied := copy(d.formats, previous)
+			for i := copied; i < width; i++ {
+				d.formats[i] = ui.NewSignal(string(sheet.TextColumnGeneral))
 			}
-			copy(d.formats, previous)
 		}
 		if x.calcPost == nil {
 			finish()
