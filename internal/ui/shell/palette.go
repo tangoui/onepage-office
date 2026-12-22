@@ -78,7 +78,7 @@ func (s *Shell) drawPalette(c *ui.Context) {
 	}
 	p := s.palette()
 	var panel *ui.Box
-	mask := widget.ModalMask(c, func() {
+	mask := widget.ModalMask(c, func() bool { return s.paletteOpen }, func() {
 		panel = ui.Column(c, func() {
 			activate := func(item paletteItem) {
 				if item.stage == "" && item.run != nil {

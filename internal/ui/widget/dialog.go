@@ -37,7 +37,7 @@ type dialogState struct {
 
 type modalFrame struct {
 	previous, current bool
-	masks             map[ui.ID]struct{}
+	masks             map[ui.ID]func() bool
 }
 
 // ModalOpen reports whether a mask covers the underlying document.
@@ -51,11 +51,14 @@ func ModalOpen(c *ui.Context) bool {
 	}
 	// A retained dialog's build body may not run when the root rebuilds.
 	// Its mask still owns the preceding frame's pointer input.
-	for id := range state.modal.masks {
+	for id, open := range state.modal.masks {
+		if !open() {
+			delete(state.modal.masks, id)
+			continue
+		}
 		if _, ok := c.RectOf(id); ok {
 			return true
 		}
-		delete(state.modal.masks, id)
 	}
 	return false
 }
@@ -69,16 +72,15 @@ func Modal(c *ui.Context, open *ui.Signal[bool], title string) *ui.ModalW {
 }
 
 // ModalMask creates a full-screen overlay and traps focus in it.
-func ModalMask(c *ui.Context, body func(), opts ...layout.Option) *ui.Box {
+func ModalMask(c *ui.Context, open func() bool, body func(), opts ...layout.Option) *ui.Box {
 	modal := &windowFor(c).modal
-	modal.current = true
 	mask := ui.Overlay(c, ui.OverlayOptions{Place: ui.ScreenFill}, body, opts...).
 		Bg(color.NRGBA{R: 15, G: 20, B: 30, A: 82})
 	c.TrapFocus(mask.ID())
 	if modal.masks == nil {
-		modal.masks = make(map[ui.ID]struct{})
+		modal.masks = make(map[ui.ID]func() bool)
 	}
-	modal.masks[mask.ID()] = struct{}{}
+	modal.masks[mask.ID()] = open
 	return mask
 }
 
@@ -129,7 +131,7 @@ func dialogWithOpen(c *ui.Context, spec *DialogSpec, key any, open bool, close f
 		width = 520
 	}
 	var panel *ui.Box
-	mask := ModalMask(c, func() {
+	mask := ModalMask(c, func() bool { return dialogKeyOpen(key) }, func() {
 		panel = ui.Column(c, func() {
 			ui.Row(c, func() {
 				ui.Text(c, spec.Title).Size(15.2).Weight(text.Weight(700)).Color(p.Ink).Layout(layout.Grow(1))
@@ -215,6 +217,21 @@ func dialogWithOpen(c *ui.Context, spec *DialogSpec, key any, open bool, close f
 			confirm()
 		}
 	}
+}
+
+func dialogKeyOpen(key any) bool {
+	switch k := key.(type) {
+	case weak.Pointer[bool]:
+		p := k.Value()
+		return p != nil && *p
+	case weak.Pointer[string]:
+		p := k.Value()
+		return p != nil && *p != ""
+	case weak.Pointer[ui.Signal[bool]]:
+		p := k.Value()
+		return p != nil && p.Peek()
+	}
+	return false
 }
 
 func dialogMaskLayout(centered bool) []layout.Option {

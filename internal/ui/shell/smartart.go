@@ -140,6 +140,7 @@ func (s *Shell) drawPPTSmartArtGallery(c *ui.Context, tab *workspace.Doc, v *ppt
 						view.Selected = []int{frame.ID}
 						v.edit, v.wps.open = nil, false
 						v.changed(tab)
+						widget.Changed(c)
 					}
 				}
 			}, layout.Pad(16), layout.Gap(8))
