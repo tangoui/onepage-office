@@ -69,6 +69,7 @@ type Shell struct {
 	themeContrast       bool
 	fontThemeBase       *uitheme.Theme
 	fontTheme           *uitheme.Theme
+	ribbonRevision      *ui.Signal[struct{}]
 	ribbonKeys          ribbonKeyState
 	keyboardPointer     keyboardPointer
 	collapsed           bool
@@ -284,8 +285,9 @@ func (s *Shell) draw(c *ui.Context) {
 	}
 	s.queuedKeys = s.queuedKeys[:0]
 	ui.Comp(c, applyZoomInput, s)
-	s.ribbonKeys.tabs = s.ribbonKeys.tabs[:0]
-	s.ribbonKeys.tabNames = s.ribbonKeys.tabNames[:0]
+	if s.ws.Active().Kind != kind.PDF {
+		s.resetRibbonTabs()
+	}
 	if view := s.activePDF(); view != nil && view.inlineText != nil {
 		if bounds, ok := c.RectOf(view.inlineText.field); ok && c.PointerDownOutside(bounds) {
 			s.finishPDFInlineText(view)
@@ -314,6 +316,8 @@ func (s *Shell) draw(c *ui.Context) {
 			}
 			if doc.Kind == kind.XLS {
 				ui.Column(c, func() { s.drawTabs(c) }, layout.Shrink(0)).Clip()
+			} else if doc.Kind == kind.PDF {
+				ui.Comp(c, drawPDFTabs, shellDocument{s, doc})
 			} else {
 				s.measureDraw("tabs", func() { s.drawTabs(c) })
 			}
@@ -351,6 +355,8 @@ func (s *Shell) draw(c *ui.Context) {
 			}
 			if doc.Kind == kind.XLS {
 				ui.Column(c, func() { s.drawMenuBar(c, doc) }, layout.Shrink(0)).Clip()
+			} else if doc.Kind == kind.PDF {
+				ui.Comp(c, drawPDFMenu, shellDocument{s, doc})
 			} else {
 				s.measureDraw("menubar", func() { s.drawMenuBar(c, doc) })
 			}

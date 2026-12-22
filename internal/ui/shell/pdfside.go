@@ -35,7 +35,7 @@ var pdfAnnotLabels = i18n.ByLocale(func() map[string]string {
 	}
 })
 
-func (s *Shell) drawPDFSide(c *ui.Context, v *pdfDocument, width float32) {
+func (s *Shell) drawPDFSide(c *ui.Context, v *pdfDocument, width, height float32) {
 	p := s.palette()
 	ui.Column(c, func() {
 		ui.Row(c, func() {
@@ -63,7 +63,7 @@ func (s *Shell) drawPDFSide(c *ui.Context, v *pdfDocument, width float32) {
 		ui.Key(c, v.SideTab, func() {
 			switch v.SideTab {
 			case 0:
-				s.drawPDFThumbs(c, v, width-1)
+				ui.Comp(c, drawThumbRegion, thumbRegion{s, v, width - 1, height})
 			case 1:
 				ui.Scroll(c, func() {
 					if len(v.Outline) == 0 {
@@ -79,7 +79,19 @@ func (s *Shell) drawPDFSide(c *ui.Context, v *pdfDocument, width float32) {
 	ui.Div(c, layout.W(1), layout.Shrink(0)).Bg(p.Line)
 }
 
-func (s *Shell) drawPDFThumbs(c *ui.Context, v *pdfDocument, width float32) {
+type thumbRegion struct {
+	shell         *Shell
+	view          *pdfDocument
+	width, height float32
+}
+
+func drawThumbRegion(c *ui.Context, p thumbRegion) {
+	widget.Observe(c)
+	formSignal(&p.view.thumbRevision).Get(c)
+	p.shell.measureDraw("pdf_thumbs", func() { p.shell.drawPDFThumbs(c, p.view, p.width, p.height) })
+}
+
+func (s *Shell) drawPDFThumbs(c *ui.Context, v *pdfDocument, width, height float32) {
 	formSignal(&v.pageRevision).Get(c)
 	p := s.palette()
 	if v.fixed == nil {
@@ -118,7 +130,7 @@ func (s *Shell) drawPDFThumbs(c *ui.Context, v *pdfDocument, width float32) {
 				}
 				h := w * float32(size[1]/size[0])
 				rowH := h + 33
-				if y+rowH >= v.thumbOffset-100 && y < v.thumbOffset+v.ViewportH+100 {
+				if y+rowH >= v.thumbOffset-100 && y < v.thumbOffset+height+100 {
 					visible = append(visible, i)
 					ui.Key(c, i, func() { targets = append(targets, s.drawPDFThumb(c, v, i, y, width-20, w, h)) })
 				}
@@ -130,7 +142,7 @@ func (s *Shell) drawPDFThumbs(c *ui.Context, v *pdfDocument, width float32) {
 	_, y := scroll.Offset()
 	if float32(y) != v.thumbOffset {
 		v.thumbOffset = float32(y)
-		widget.Changed(c)
+		formSignal(&v.thumbRevision).Notify()
 	}
 	s.handlePDFThumbDrag(c, v, targets)
 	s.requestPDFThumbs(v, visible, c.PixelScale())
@@ -248,16 +260,17 @@ func (s *Shell) handlePDFThumbDrag(c *ui.Context, v *pdfDocument, targets []thum
 					break
 				}
 			}
-			widget.Changed(c)
+			formSignal(&v.thumbRevision).Notify()
 		case input.Release:
 			if v.thumbDrag == 0 && !v.thumbDragging {
 				continue
 			}
 			if v.thumbDragging && v.thumbDrop >= 0 && !v.PageSelection[v.thumbDrop] {
 				s.movePDFThumbs(v, v.thumbDrag-1, v.thumbDrop)
+				widget.Changed(c)
 			}
 			v.thumbDrag, v.thumbDragging = 0, false
-			widget.Changed(c)
+			formSignal(&v.thumbRevision).Notify()
 		}
 	}
 }
@@ -289,7 +302,10 @@ func (s *Shell) requestPDFThumbs(v *pdfDocument, pages []int, scale float32) {
 			missing = append(missing, i)
 		}
 	}
-	post, images := s.pdf.post, s.pdf.images
+	post, images := s.pdf.thumbPost, s.pdf.images
+	if post == nil {
+		post = s.pdf.post
+	}
 	v.thumbs.queue.request(80*time.Millisecond, missing, func(ctx context.Context, i int) {
 		key := keys[i]
 		var img *image.RGBA
@@ -303,6 +319,7 @@ func (s *Shell) requestPDFThumbs(v *pdfDocument, pages []int, scale float32) {
 				if !v.closed && slices.Contains(v.thumbs.lastKeys, key) {
 					images.Put(key, img)
 					v.thumbs.previous[key.Page] = key
+					formSignal(&v.thumbRevision).Notify()
 				}
 			})
 		}

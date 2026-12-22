@@ -151,6 +151,7 @@ func pdfCacheVersionDir() string {
 type pdfShell struct {
 	cacheWorker                                  func(string) error
 	observe                                      perftrace.Observer
+	thumbPost                                    func(func())
 	post                                         func(func())
 	images                                       *cache.Cache
 	opening                                      map[string]bool
@@ -201,6 +202,7 @@ type pdfDocument struct {
 	renderer               pdfRenderer
 	renderError            string
 	closed                 bool
+	thumbRevision          *ui.Signal[struct{}]
 	thumbOffset            float32
 	thumbDrag              int
 	thumbDragging          bool
@@ -290,6 +292,7 @@ func (d *pdfDocument) stampNameSignal() *ui.Signal[string] {
 }
 
 func (s *Shell) BindRunner(runner *ui.Runner) {
+	s.pdf.thumbPost = runner.Post
 	s.pdf.post = s.notifyAfterPost(runner.Post)
 	s.keyboardPointer.send = runner.HandleEvent
 	s.pptCPU = uihost.Renderer(runner) == "cpu"
@@ -524,7 +527,7 @@ func (s *Shell) drawPDF(c *ui.Context, doc *workspace.Doc, view *pdfDocument) {
 	}
 	ui.Row(c, func() {
 		if left > 0 {
-			s.drawPDFSide(c, view, left)
+			s.drawPDFSide(c, view, left, height)
 		}
 		ui.Column(c, func() {
 			deskHeight := height

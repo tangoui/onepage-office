@@ -16,6 +16,7 @@ type shellDocument struct {
 // publish the window revision. Viewport-only changes use the view's signal.
 func drawRibbonRegion(c *ui.Context, p shellDocument) {
 	widget.Observe(c)
+	formSignal(&p.shell.ribbonRevision).Get(c)
 	p.shell.measureDraw("ribbon", func() { p.shell.drawRibbon(c, p.doc) })
 }
 
@@ -28,4 +29,20 @@ func drawDocumentRegion(c *ui.Context, p shellDocument) {
 func drawStatusRegion(c *ui.Context, p shellDocument) {
 	widget.Observe(c)
 	p.shell.measureDraw("status", func() { p.shell.drawStatus(c, p.doc) })
+}
+
+func drawPDFTabs(c *ui.Context, p shellDocument) {
+	widget.Observe(c)
+	p.shell.measureDraw("tabs", func() { p.shell.drawTabs(c) })
+}
+
+func (s *Shell) resetRibbonTabs() {
+	s.ribbonKeys.tabs = s.ribbonKeys.tabs[:0]
+	s.ribbonKeys.tabNames = s.ribbonKeys.tabNames[:0]
+}
+
+func drawPDFMenu(c *ui.Context, p shellDocument) {
+	widget.Observe(c)
+	p.shell.resetRibbonTabs()
+	p.shell.measureDraw("menubar", func() { p.shell.drawMenuBar(c, p.doc) })
 }

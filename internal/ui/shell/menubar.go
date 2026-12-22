@@ -10,6 +10,7 @@ import (
 	"github.com/tangoui/tango/ui/text"
 
 	"onepage-office/internal/core/i18n"
+	"onepage-office/internal/core/kind"
 	"onepage-office/internal/core/workspace"
 	"onepage-office/internal/ui/keys"
 	"onepage-office/internal/ui/theme"
@@ -42,6 +43,7 @@ func (s *Shell) drawMenuBar(c *ui.Context, d *workspace.Doc) {
 			}
 			ui.Div(c, layout.Size(1, 26), layout.Margin(geom.Insets{Left: 5})).Bg(p.Line)
 		}, layout.PadSE(0, 6, 4), layout.Gap(1), layout.Shrink(0))
+		formSignal(&s.ribbonRevision).Get(c)
 		tabs := ui.ScrollH(c, func() {
 			for _, tab := range s.wordTabs(d) {
 				name := i18n.T(tab.Name)
@@ -69,8 +71,14 @@ func (s *Shell) drawMenuBar(c *ui.Context, d *workspace.Doc) {
 				}
 				if s.ribbonKeyTab(c, box, hit, tab.Name) {
 					d.RibbonTab = tab.Name
-					s.collapsed = hit.Clicks == 2
-					widget.Changed(c)
+					collapsed := hit.Clicks == 2
+					// Collapse changes document bounds. Slides also depend on the animation tab.
+					if collapsed != s.collapsed || d.Kind == kind.PPT {
+						s.collapsed = collapsed
+						widget.Changed(c)
+					} else {
+						formSignal(&s.ribbonRevision).Notify()
+					}
 				}
 			}
 		}, layout.H(theme.MenuBarHeight), layout.Grow(1), layout.MinW(0)).Semantics(a11y.RoleTabList, i18n.T("menubar.ribbonTabs"))

@@ -147,13 +147,15 @@ func (s *Shell) drawTab(c *ui.Context, i int, doc *workspace.Doc, width float32)
 		if hit.PressedNow {
 			s.tabDragFrom = i
 		}
-		for _, event := range c.PointerEvents() {
-			if event.Kind == input.Release && event.Button == input.ButtonLeft && s.tabDragFrom > 0 && tab.Rect().Contains(event.Pos) {
-				from := s.tabDragFrom
-				s.tabDragFrom = -1
-				if from != i {
-					s.ws.Move(from, i)
-					widget.Changed(c)
+		if s.tabDragFrom > 0 {
+			for _, event := range c.PointerEvents() {
+				if event.Kind == input.Release && event.Button == input.ButtonLeft && s.tabDragFrom > 0 && tab.Rect().Contains(event.Pos) {
+					from := s.tabDragFrom
+					s.tabDragFrom = -1
+					if from != i {
+						s.ws.Move(from, i)
+						widget.Changed(c)
+					}
 				}
 			}
 		}
