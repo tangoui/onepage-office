@@ -5,6 +5,7 @@ import (
 
 	"github.com/tangoui/tango/ui/a11y"
 
+	"onepage-office/internal/core/i18n"
 	"onepage-office/internal/core/kind"
 )
 
@@ -56,5 +57,33 @@ func TestPDFToolPasswordRetriesWithoutOpeningDocument(t *testing.T) {
 	click(t, d, a11y.RoleButton, "打开")
 	if s.pdf.tools.passwordOpen || len(s.currentPDFToolFiles()) != 1 || s.activePDF() != nil {
 		t.Fatal("valid password should attach the file to the tools page")
+	}
+}
+
+func TestPDFToolMergeRangesFollowReorderedRows(t *testing.T) {
+	s := newTestShell(t, kind.Home)
+	s.openPDFTools("merge")
+	path := pdfFixture("simple")
+	s.addPDFToolFiles([]string{path, path})
+	d := driverFor(s)
+	t.Cleanup(d.Runner().Close)
+
+	label := i18n.T("pdf.toolpage.pageRanges")
+	semanticType(t, d, label, "1")
+	before := d.A11yFindAll(a11y.RoleTextbox, label)
+	if len(before) != 2 || before[0].Value != "1" || before[1].Value != i18n.T("home.all") {
+		t.Fatalf("page ranges before reorder = %+v", before)
+	}
+	first, second := before[0].ID, before[1].ID
+
+	s.movePDFToolFile(0, 1)
+	s.changed()
+	d.Settle()
+	after := d.A11yFindAll(a11y.RoleTextbox, label)
+	if len(after) != 2 || after[0].ID != second || after[1].ID != first {
+		t.Fatalf("page range controls lost their row identity: %+v", after)
+	}
+	if after[0].Value != i18n.T("home.all") || after[1].Value != "1" {
+		t.Fatalf("page ranges after reorder = %q, %q", after[0].Value, after[1].Value)
 	}
 }
