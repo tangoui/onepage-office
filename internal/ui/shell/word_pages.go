@@ -1,4 +1,4 @@
-//go:build word_pages
+//go:build !word_document
 
 package shell
 
