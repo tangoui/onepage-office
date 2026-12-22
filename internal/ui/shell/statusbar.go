@@ -54,12 +54,15 @@ func (s *Shell) drawStatus(c *ui.Context, d *workspace.Doc) {
 				label(c, i18n.T("legacy.document.partialDisplay"), 11.8, p.Warn)
 			}
 			if wordReady {
-				words := fmt.Sprintf(i18n.T("statusbar.words"), word.editor.StatusWords())
-				box := ui.Row(c, func() { label(c, words, 11.8, p.Ink3) }, layout.H(24), layout.Middle())
-				if buttonHit(c, box, words, false, p.Hover).Clicked {
-					s.wordFormatCommand("d:count", "")
-					widget.Changed(c)
-				}
+				ui.Scope(c, "word-count", func() {
+					formSignal(&word.wordCountRevision).Get(c)
+					words := fmt.Sprintf(i18n.T("statusbar.words"), word.editor.StatusWords())
+					box := ui.Row(c, func() { label(c, words, 11.8, p.Ink3) }, layout.H(24), layout.Middle())
+					if buttonHit(c, box, words, false, p.Hover).Clicked {
+						s.wordFormatCommand("d:count", "")
+						widget.Changed(c)
+					}
+				})
 				check := ui.Row(c, func() { label(c, i18n.T("ribbon.toolbar.spelling"), 11.8, p.Ink3) }, layout.H(24), layout.Middle())
 				if buttonHit(c, check, i18n.T("ribbon.toolbar.spelling"), false, p.Hover).Clicked {
 					s.openWordSpelling(word)

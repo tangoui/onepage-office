@@ -40,6 +40,8 @@ type wordDocument struct {
 	page, dragPage    int
 	dragging          bool
 	scrollX, scrollY  float32
+	modelRevision     *ui.Signal[struct{}]
+	wordCountRevision *ui.Signal[struct{}]
 	viewportRevision  *ui.Signal[struct{}]
 	pageRevision      *ui.Signal[struct{}]
 	jump              bool
@@ -206,6 +208,7 @@ func (v *wordDocument) pages() []layout.Page {
 }
 
 func (s *Shell) drawWordDocument(c *ui.Context, tab *workspace.Doc, view *wordDocument) {
+	formSignal(&view.modelRevision).Get(c)
 	tab.ObserveZoom(c)
 	p := s.palette()
 	sidebar := s.aiSidebarWidth(c, tab)
@@ -520,9 +523,20 @@ func (s *Shell) editDocumentInput(c *ui.Context, tab *workspace.Doc, v *wordDocu
 	comp, cursor := c.CompositionFor(v.focus)
 	e.SetComposition(comp, cursor)
 	for _, event := range c.EventsFor(v.focus) {
+		local := false
 		switch event := event.(type) {
 		case input.TextInput:
+			// Keep compatibility invalidation for selection, first dirty transition,
+			// formatting changes, automatic lists and multi-view edits.
+			plain := tab.Dirty && comp == "" && e.Selection.Empty() && len(e.Selection.Focus.Path) == 1 &&
+				!strings.ContainsAny(event.Text, " \r\n\t") && !e.Document.Settings.TrackChanges &&
+				v.mode == wordPage && v.sideBySide == nil && !v.speech.open && tab.ViewCount() < 2
+			font, pages, words := e.CurrentFont(), len(e.Layout.Pages), e.StatusWords()
 			e.TypeWithOptions(event.Text, c.Now(), !prefs.DisableChineseQuotes, !prefs.DisableAutoLists)
+			local = plain && e.Dirty() && font == e.CurrentFont() && pages == len(e.Layout.Pages)
+			if local && words != e.StatusWords() {
+				formSignal(&v.wordCountRevision).Notify()
+			}
 		case input.KeyEvent:
 			if !event.Down || comp != "" {
 				continue
@@ -538,7 +552,11 @@ func (s *Shell) editDocumentInput(c *ui.Context, tab *workspace.Doc, v *wordDocu
 		s.refreshOtherWordWindows(tab)
 		v.blinkStart = c.Now()
 		v.jump, v.jumpPage = true, -1
-		widget.Changed(c)
+		if local {
+			formSignal(&v.modelRevision).Notify()
+		} else {
+			widget.Changed(c)
+		}
 	}
 }
 
