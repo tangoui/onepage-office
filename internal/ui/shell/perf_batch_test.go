@@ -134,7 +134,52 @@ func TestPerfBatch(t *testing.T) {
 	}
 }
 
+// The offscreen Driver has no UI poster. Runner.Post therefore runs inline
+// on a worker, which can make an old frame look ready after it was drawn.
+// Keep each shell's callbacks on the driver goroutine, between frames.
+type perfPosts struct {
+	mu      sync.Mutex
+	pending []func()
+}
+
+func (q *perfPosts) enqueue(fn func()) {
+	q.mu.Lock()
+	q.pending = append(q.pending, fn)
+	q.mu.Unlock()
+}
+
+func (q *perfPosts) drain(post func(func())) {
+	q.mu.Lock()
+	batch := q.pending
+	q.pending = nil
+	q.mu.Unlock()
+	for _, fn := range batch {
+		post(fn)
+	}
+}
+
+func TestPerfPostsDeferWorkUntilNextFrame(t *testing.T) {
+	var q perfPosts
+	run := func(fn func()) { fn() }
+	var got []int
+	q.enqueue(func() {
+		got = append(got, 1)
+		q.enqueue(func() { got = append(got, 3) })
+	})
+	q.enqueue(func() { got = append(got, 2) })
+	q.drain(run)
+	if !slices.Equal(got, []int{1, 2}) {
+		t.Fatalf("first frame %v", got)
+	}
+	q.drain(run)
+	if !slices.Equal(got, []int{1, 2, 3}) {
+		t.Fatalf("second frame %v", got)
+	}
+}
+
 type perfRun struct {
+	posts      *perfPosts
+	post       func(func())
 	t          *testing.T
 	name       string
 	output     string
@@ -291,6 +336,9 @@ func (p *perfRun) start() {
 		}
 	}, ui.DriverOptions{Width: 1400, Height: 900, Accessibility: true, Theme: NewTangoTheme(false, nil)})
 	st.BindRunner(p.driver.Runner())
+	p.posts = new(perfPosts)
+	p.post = st.pdf.post
+	st.pdf.post = p.posts.enqueue
 	p.driver.Settle()
 }
 
@@ -312,6 +360,7 @@ func (p *perfRun) waitFirst(path string) (time.Duration, time.Duration) {
 		before := p.driver.Presented()
 		start := time.Now()
 		p.build = 0
+		p.posts.drain(p.post)
 		p.driver.Frame()
 		elapsed := time.Since(start)
 		tab := p.s.ws.Active()
@@ -334,6 +383,7 @@ func (p *perfRun) waitEditable(path string) {
 			p.t.Fatalf("timed out waiting to edit %s", path)
 		}
 		time.Sleep(time.Millisecond)
+		p.posts.drain(p.post)
 		p.driver.Frame()
 	}
 }
@@ -354,6 +404,7 @@ func (p *perfRun) interactions() {
 	draws := make([]time.Duration, *perfFrames)
 	runtime.ReadMemStats(&before)
 	for i := range frames {
+		p.posts.drain(p.post)
 		d.Advance(time.Second / 60)
 		delta := float32(115)
 		if (i/5)%2 != 0 {
@@ -508,6 +559,7 @@ func (p *perfRun) pdfZoomReady(v *pdfDocument, at geom.Point) {
 		d.Inject(input.Scroll{Pos: at, DY: -60, Mods: input.ModCtrl})
 		deadline := time.Now().Add(5 * time.Second)
 		for time.Now().Before(deadline) {
+			p.posts.drain(p.post)
 			d.Frame()
 			for _, key := range v.renderer.lastKeys {
 				if key.Page == v.Current && v.renderer.previous[key.Page] == key {
@@ -520,6 +572,7 @@ func (p *perfRun) pdfZoomReady(v *pdfDocument, at geom.Point) {
 	})
 	for range 6 {
 		d.Inject(input.Scroll{Pos: at, DY: 60, Mods: input.ModCtrl})
+		p.posts.drain(p.post)
 		d.Frame()
 	}
 }
@@ -535,6 +588,7 @@ func (p *perfRun) target(role a11y.Role, name string) geom.Point {
 func (p *perfRun) repeat(metric string, n int, action func(int)) []time.Duration {
 	times := make([]time.Duration, n)
 	for i := range times {
+		p.posts.drain(p.post)
 		p.driver.Advance(time.Second / 30)
 		start := time.Now()
 		action(i)
