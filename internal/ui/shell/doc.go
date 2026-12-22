@@ -379,15 +379,13 @@ type wordPageProps struct {
 
 func drawPageRegion(c *ui.Context, props wordPageProps) {
 	s, v, i, g, caret := props.shell, props.view, props.index, props.geometry, props.caret
-	if wordPageSignals {
-		widget.Observe(c)
-		formSignal(&v.viewportRevision).Get(c)
-		formSignal(&v.modelRevision).Get(c)
-		for len(v.pageEdits) <= i {
-			v.pageEdits = append(v.pageEdits, nil)
-		}
-		formSignal(&v.pageEdits[i]).Get(c)
+	widget.Observe(c)
+	formSignal(&v.viewportRevision).Get(c)
+	formSignal(&v.modelRevision).Get(c)
+	for len(v.pageEdits) <= i {
+		v.pageEdits = append(v.pageEdits, nil)
 	}
+	formSignal(&v.pageEdits[i]).Get(c)
 	page := v.pages()[i]
 	box := ui.StackBox(c, func() {
 		if c.A11yEnabled() {
@@ -469,15 +467,11 @@ func (s *Shell) drawWordPages(c *ui.Context, tab *workspace.Doc, v *wordDocument
 							caret = visibleCaret
 						}
 						props := wordPageProps{shell: s, view: v, index: i, geometry: positions[i], caret: caret}
-						if wordPageSignals {
-							// Pagination reuses the body slice beyond a stable page break.
-							if body := pages[i].Body; len(body) > 0 {
-								props.body = &body[0]
-							}
-							ui.Comp(c, drawPageRegion, props)
-						} else {
-							drawPageRegion(c, props)
+						// Pagination reuses the body slice beyond a stable page break.
+						if body := pages[i].Body; len(body) > 0 {
+							props.body = &body[0]
 						}
+						ui.Comp(c, drawPageRegion, props)
 					})
 				}
 			}, uilayout.Size(w, h), uilayout.Shrink(0))
@@ -585,7 +579,7 @@ func (s *Shell) editDocumentInput(c *ui.Context, tab *workspace.Doc, v *wordDocu
 		v.blinkStart = c.Now()
 		v.jump, v.jumpPage = true, -1
 		if local {
-			if wordPageSignals && len(e.Document.Headers) == 0 && len(e.Document.Footers) == 0 {
+			if len(e.Document.Headers) == 0 && len(e.Document.Footers) == 0 {
 				if page, _, _, ok := e.VisualCaret(e.DisplayCaret()); ok && page >= 0 && page < len(v.pageEdits) && v.pageEdits[page] != nil {
 					v.pageEdits[page].Notify()
 					continue
