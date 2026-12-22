@@ -40,6 +40,7 @@ type wordDocument struct {
 	page, dragPage    int
 	dragging          bool
 	scrollX, scrollY  float32
+	pageEdits         []*ui.Signal[struct{}]
 	modelRevision     *ui.Signal[struct{}]
 	wordCountRevision *ui.Signal[struct{}]
 	viewportRevision  *ui.Signal[struct{}]
@@ -367,10 +368,64 @@ func wordPagePositions(pages []layout.Page, width, zoom float32, twoPages bool) 
 	return positions, w, y + 22
 }
 
+type wordPageProps struct {
+	shell    *Shell
+	view     *wordDocument
+	index    int
+	geometry wordPageGeometry
+	caret    layout.Rect
+	body     *layout.Box
+}
+
+func drawPageRegion(c *ui.Context, props wordPageProps) {
+	s, v, i, g, caret := props.shell, props.view, props.index, props.geometry, props.caret
+	if wordPageSignals {
+		widget.Observe(c)
+		formSignal(&v.viewportRevision).Get(c)
+		formSignal(&v.modelRevision).Get(c)
+		for len(v.pageEdits) <= i {
+			v.pageEdits = append(v.pageEdits, nil)
+		}
+		formSignal(&v.pageEdits[i]).Get(c)
+	}
+	page := v.pages()[i]
+	box := ui.StackBox(c, func() {
+		if c.A11yEnabled() {
+			drawAccessibleWordBoxes(c, page.Header, g.scale)
+			drawAccessibleWordBoxes(c, page.Body, g.scale)
+			drawAccessibleWordBoxes(c, page.Footnotes, g.scale)
+			drawAccessibleWordBoxes(c, page.Footer, g.scale)
+		}
+	}, uilayout.Abs(g.x, g.y, uilayout.Unset, uilayout.Unset), uilayout.Size(g.w, g.h))
+	if c.A11yEnabled() {
+		box.Semantics(a11y.RoleGroup, "")
+	}
+	paper := s.palette().Paper
+	if v.wordViewFlags.eyeProtection {
+		paper = wordColor("DFECD9", paper)
+	}
+	if v.mode == wordWeb || paper.A != 255 {
+		box.Bg(paper)
+		if v.mode != wordWeb {
+			box.Shadow(paperShadow())
+		}
+	} else {
+		box.Paint(func(l *paint.List, r geom.Rect) {
+			paintExposedPaperShadow(l, r, c.Size(), c.PixelScale(), 0, paperShadow())
+			l.Fill(r, geom.Rad(0), paper)
+		})
+	}
+	s.drawWordPage(c, v, i, page, g, box, caret)
+	if !v.comparisonPreview {
+		s.drawWordNoteLinks(c, v, page, g, i)
+		s.drawWordInlineHeader(c, v, i, page, g)
+	}
+}
+
 func (s *Shell) drawWordPages(c *ui.Context, tab *workspace.Doc, v *wordDocument, width, height float32) {
 	formSignal(&v.viewportRevision).Get(c)
 	tab.ObserveZoom(c)
-	p := s.palette()
+
 	if s.flags["ruler"] && v.mode == wordPage && v.sideBySide == nil {
 		height -= 22
 	}
@@ -409,42 +464,19 @@ func (s *Shell) drawWordPages(c *ui.Context, tab *workspace.Doc, v *wordDocument
 			stack := ui.StackBox(c, func() {
 				for i := max(0, lo-1); i < min(len(pages), hi+1); i++ {
 					ui.Key(c, i, func() {
-						g := positions[i]
-						page := pages[i]
-						box := ui.StackBox(c, func() {
-							if c.A11yEnabled() {
-								drawAccessibleWordBoxes(c, page.Header, g.scale)
-								drawAccessibleWordBoxes(c, page.Body, g.scale)
-								drawAccessibleWordBoxes(c, page.Footnotes, g.scale)
-								drawAccessibleWordBoxes(c, page.Footer, g.scale)
-							}
-						}, uilayout.Abs(g.x, g.y, uilayout.Unset, uilayout.Unset), uilayout.Size(g.w, g.h))
-						if c.A11yEnabled() {
-							box.Semantics(a11y.RoleGroup, "")
-						}
-						paper := p.Paper
-						if v.wordViewFlags.eyeProtection {
-							paper = wordColor("DFECD9", paper)
-						}
-						if v.mode == wordWeb || paper.A != 255 {
-							box.Bg(paper)
-							if v.mode != wordWeb {
-								box.Shadow(paperShadow())
-							}
-						} else {
-							box.Paint(func(l *paint.List, r geom.Rect) {
-								paintExposedPaperShadow(l, r, c.Size(), c.PixelScale(), 0, paperShadow())
-								l.Fill(r, geom.Rad(0), paper)
-							})
-						}
 						var caret layout.Rect
 						if i == caretPage {
 							caret = visibleCaret
 						}
-						s.drawWordPage(c, v, i, pages[i], g, box, caret)
-						if !v.comparisonPreview {
-							s.drawWordNoteLinks(c, v, pages[i], g, i)
-							s.drawWordInlineHeader(c, v, i, pages[i], g)
+						props := wordPageProps{shell: s, view: v, index: i, geometry: positions[i], caret: caret}
+						if wordPageSignals {
+							// Pagination reuses the body slice beyond a stable page break.
+							if body := pages[i].Body; len(body) > 0 {
+								props.body = &body[0]
+							}
+							ui.Comp(c, drawPageRegion, props)
+						} else {
+							drawPageRegion(c, props)
 						}
 					})
 				}
@@ -553,6 +585,12 @@ func (s *Shell) editDocumentInput(c *ui.Context, tab *workspace.Doc, v *wordDocu
 		v.blinkStart = c.Now()
 		v.jump, v.jumpPage = true, -1
 		if local {
+			if wordPageSignals && len(e.Document.Headers) == 0 && len(e.Document.Footers) == 0 {
+				if page, _, _, ok := e.VisualCaret(e.DisplayCaret()); ok && page >= 0 && page < len(v.pageEdits) && v.pageEdits[page] != nil {
+					v.pageEdits[page].Notify()
+					continue
+				}
+			}
 			formSignal(&v.modelRevision).Notify()
 		} else {
 			widget.Changed(c)
