@@ -77,7 +77,7 @@ func (s *Shell) drawTabs(c *ui.Context) {
 			}
 			add := ui.Row(c, func() { label(c, "＋", 16.8, p.Ink3) }, layout.Size(28, 28), layout.Center(), layout.Middle()).Radius(6)
 			if buttonHit(c, add, i18n.T("tabbar.newTab"), false, p.Hover).Clicked {
-				s.ws.Activate("home")
+				s.activateTab("home")
 				widget.Changed(c)
 			}
 			if s.chrome == keys.Win {
@@ -170,10 +170,19 @@ func (s *Shell) drawTab(c *ui.Context, i int, doc *workspace.Doc, width float32)
 		}
 	}
 	if hit.Clicked {
-		s.ws.Activate(doc.ID)
+		s.activateTab(doc.ID)
 		widget.Changed(c)
 	}
 	return active || hit.Hovered()
+}
+
+func (s *Shell) activateTab(id string) {
+	if s.ws.Active().ID != id {
+		if v := s.activePDF(); v != nil {
+			s.finishPDFInlineText(v)
+		}
+	}
+	s.ws.Activate(id)
 }
 
 // drawBadge draws the file-type chip. w is a minimum width: like the

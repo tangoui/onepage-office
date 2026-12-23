@@ -509,7 +509,7 @@ func (s *Shell) handleShortcut(c *ui.Context, key input.KeyEvent) {
 		if key.Mods.Has(input.ModShift) {
 			step = -1
 		}
-		s.ws.Activate(docs[(index+step+len(docs))%len(docs)].ID)
+		s.activateTab(docs[(index+step+len(docs))%len(docs)].ID)
 	}
 }
 

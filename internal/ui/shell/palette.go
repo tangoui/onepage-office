@@ -43,7 +43,7 @@ func (s *Shell) paletteItems() []paletteItem {
 			openPaths[d.Path] = true
 		}
 		if d.Kind != kind.Home && (d.Kind != kind.AI || s.aiEnabled()) && strings.Contains(strings.ToLower(d.DisplayTitle()), query) {
-			items = append(items, paletteItem{group: i18n.T("palette.openFiles"), title: d.DisplayTitle(), kind: d.Kind, run: func() { s.ws.Activate(d.ID) }})
+			items = append(items, paletteItem{group: i18n.T("palette.openFiles"), title: d.DisplayTitle(), kind: d.Kind, run: func() { s.activateTab(d.ID) }})
 		}
 	}
 	for _, r := range s.st.Recents(kind.Home) {

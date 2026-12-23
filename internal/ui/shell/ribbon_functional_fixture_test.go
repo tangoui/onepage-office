@@ -189,6 +189,9 @@ func (a *ribbonAudit) fixture(tab string) *Shell {
 		v := newPPTDocument(p)
 		doc.Payload = v
 		p.AddSlide(nil, len(p.Slides))
+		// Apply-to-all must change a saved slide even when widget IDs are stable.
+		p.Slides[1].Background = dml.Paint{Kind: "solidFill", Color: pptRGB("DBEAFE")}
+		p.Slides[1].Touch()
 		if !v.insertText("Alpha 中文審閱 audit slide", false) {
 			a.t.Fatal("could not seed a presentation text box")
 		}

@@ -159,6 +159,7 @@ func (s *Shell) openPPTDropdown(c *ui.Context, r geom.Rect, title string) bool {
 					v.versions[s]++
 				}
 				clear(v.thumbs)
+				formSignal(&v.stageRevision).Notify()
 				return true
 			}))
 		}

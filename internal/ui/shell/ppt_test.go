@@ -4,21 +4,24 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
-	"github.com/tangoui/tango/ui"
-	"github.com/tangoui/tango/ui/geom"
-	"github.com/tangoui/tango/ui/input"
 	"io/fs"
-	"onepage-office/internal/core/kind"
-	"onepage-office/internal/ui/command"
-	"onepage-office/internal/ui/ribbon"
-	"onepage-office/internal/ui/slidepaint"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/tangoui/tango/ui"
+	"github.com/tangoui/tango/ui/a11y"
+	"github.com/tangoui/tango/ui/geom"
+	"github.com/tangoui/tango/ui/input"
+
+	"onepage-office/internal/core/i18n"
+	"onepage-office/internal/core/kind"
 	"onepage-office/internal/core/ooxml/dml"
 	"onepage-office/internal/core/ooxml/pptx"
+	"onepage-office/internal/ui/command"
+	"onepage-office/internal/ui/ribbon"
+	"onepage-office/internal/ui/slidepaint"
 	"onepage-office/internal/ui/slideview"
 )
 
@@ -29,6 +32,48 @@ func testPresentation(t *testing.T) *pptDocument {
 		t.Fatal(err)
 	}
 	return newPPTDocument(p)
+}
+
+func TestPPTBackgroundApplyToAllUpdatesThumbnails(t *testing.T) {
+	s := newTestShell(t, kind.PPT)
+	tab := s.ws.Active()
+	p := pptx.New()
+	p.AddSlide(nil, 1)
+	p.Slides[0].Background = dml.Paint{Kind: "solidFill", Color: pptRGB("EA580C")}
+	p.Slides[1].Background = dml.Paint{Kind: "solidFill", Color: pptRGB("1E4FD8")}
+	v := newPPTDocument(p)
+	tab.Payload = v
+	d := driverFor(s)
+	t.Cleanup(d.Runner().Close)
+
+	first, second := p.Slides[0], p.Slides[1]
+	before := v.thumbs[second]
+	if before == nil {
+		t.Fatal("missing second slide thumbnail")
+	}
+	click(t, d, a11y.RoleTab, i18n.T("ribbon.tab.design"))
+	click(t, d, a11y.RoleButton, i18n.T("ribbon.toolbar.background"))
+	click(t, d, a11y.RoleMenuItem, i18n.T("slides.dropdown.design.fill"))
+	click(t, d, a11y.RoleMenuItem, i18n.T("ribbon.toolbar.applyToAll"))
+
+	if second.Background != first.Background || !tab.Dirty {
+		t.Fatalf("background = %+v, dirty = %t", second.Background, tab.Dirty)
+	}
+	img, reference := v.thumbs[second], v.thumbs[first]
+	if img == nil || reference == nil || img == before || img.At(10, 10) != reference.At(10, 10) {
+		t.Fatal("second slide thumbnail did not pick up the background")
+	}
+	path := filepath.Join(t.TempDir(), "backgrounds.pptx")
+	if err := p.Save(t.Context(), path); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := pptx.Open(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved := reopened.Slides[1].Background.Color; saved != first.Background.Color {
+		t.Fatalf("saved second slide background = %+v", saved)
+	}
 }
 
 func TestPPTSharedDocumentCommands(t *testing.T) {

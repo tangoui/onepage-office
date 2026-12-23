@@ -48,6 +48,7 @@ func TestWordDropdownAudit(t *testing.T) {
 	if !s.insertWordIcon(v, "star") {
 		t.Fatal("could not initialize picture tools")
 	}
+	s.changed()
 	d.Settle()
 	var output strings.Builder
 	output.WriteString("# 一页办公文字功能区菜单\n")

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
@@ -596,18 +597,29 @@ func TestPDFTextAnnotationEditsOnPageWithIME(t *testing.T) {
 }
 
 func TestPDFInlineTextCommitsWhenSwitchingTabs(t *testing.T) {
-	s := newTestShell(t, kind.Home)
-	s.OpenPaths([]string{pdfFixture("simple")})
-	d := driverFor(s)
-	view := s.activePDF()
-	click(t, d, a11y.RoleButton, "文本框")
-	d.Click(geom.Pt(560, 360))
-	d.Settle()
-	d.Type("切换标签前保存")
-	click(t, d, a11y.RoleTab, "首页")
-	items, err := view.Session.Doc().Annotations(t.Context(), 0)
-	if err != nil || len(items) != 1 || items[0].Contents != "切换标签前保存" {
-		t.Fatalf("annotation after switching tabs = %+v, %v", items, err)
+	for _, tc := range []struct {
+		name   string
+		finish func(*testing.T, *ui.Driver)
+	}{
+		{"switch tab", func(t *testing.T, d *ui.Driver) { click(t, d, a11y.RoleTab, "首页") }},
+		{"press outside", func(_ *testing.T, d *ui.Driver) { d.Click(geom.Pt(660, 420)) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newTestShell(t, kind.Home)
+			s.OpenPaths([]string{pdfFixture("simple")})
+			d := driverFor(s)
+			t.Cleanup(d.Runner().Close)
+			view := s.activePDF()
+			click(t, d, a11y.RoleButton, "文本框")
+			d.Click(geom.Pt(560, 360))
+			d.Settle()
+			d.Type("切换标签前保存")
+			tc.finish(t, d)
+			items, err := view.Session.Doc().Annotations(t.Context(), 0)
+			if err != nil || len(items) != 1 || items[0].Contents != "切换标签前保存" || view.inlineText != nil {
+				t.Fatalf("inline text after committing = %+v, %v", items, err)
+			}
+		})
 	}
 }
 

@@ -291,10 +291,14 @@ func (s *Shell) draw(c *ui.Context) {
 		s.resetRibbonTabs()
 	}
 	if view := s.activePDF(); view != nil && view.inlineText != nil {
-		if bounds, ok := c.RectOf(view.inlineText.field); ok && c.PointerDownOutside(bounds) {
-			s.finishPDFInlineText(view)
-			widget.Changed(c)
-		}
+		ui.Scope(c, "pdf-inline-text-outside", func() {
+			if edit := view.inlineText; edit != nil {
+				if bounds, ok := c.RectOf(edit.field); ok && c.PointerDownOutside(bounds) {
+					s.finishPDFInlineText(view)
+					widget.Changed(c)
+				}
+			}
+		})
 	}
 	zone := ui.DropZone(c, func(bool) {
 		root := ui.Column(c, func() {
@@ -547,6 +551,9 @@ func popupFocusColor(c *ui.Context) color.NRGBA {
 func (s *Shell) close(id string) {
 	for _, d := range s.ws.Docs() {
 		if d.ID == id {
+			if v, ok := d.Payload.(*pdfDocument); ok {
+				s.finishPDFInlineText(v)
+			}
 			if x, ok := d.Payload.(*xlsDocument); ok && x.edit != nil {
 				if !x.commitBeforeSave() {
 					return
