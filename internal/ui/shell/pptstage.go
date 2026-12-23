@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"fmt"
 	"image/color"
 	"math"
 	"slices"
@@ -93,6 +94,7 @@ func (s *Shell) drawPPTStage(c *ui.Context, tab *workspace.Doc, v *pptDocument, 
 		width -= 261
 	}
 	box := ui.StackBox(c, func() {
+		formSignal(&v.stageRevision).Get(c)
 		if c.A11yEnabled() && v.current() != nil {
 			drawAccessibleSlideText(c, v.current().Shapes)
 		}
@@ -120,7 +122,7 @@ func (s *Shell) drawPPTStage(c *ui.Context, tab *workspace.Doc, v *pptDocument, 
 	}
 	modal := widget.ModalOpen(c)
 	if modal && v.finishPPTDrag(tab) {
-		widget.Changed(c)
+		formSignal(&v.stageRevision).Notify()
 	}
 	for _, ev := range c.PointerEvents() {
 		if widget.MenuOpen(c) || modal {
@@ -153,16 +155,24 @@ func (s *Shell) drawPPTStage(c *ui.Context, tab *workspace.Doc, v *pptDocument, 
 				continue
 			}
 			if v.pptPress(pt(ev.Pos), ev.Clicks, shift, float64(scale)) {
-				widget.Changed(c)
+				formSignal(&v.stageRevision).Notify()
+				if ev.Clicks >= 2 {
+					widget.Changed(c)
+				} else {
+					formSignal(&v.selectionRevision).Notify()
+				}
 			}
 		case input.Move:
 			if v.drag.mode != "" {
 				v.pptMove(pt(ev.Pos), shift, ev.Mods.Has(input.ModAlt), float64(scale))
-				widget.Changed(c)
+				formSignal(&v.stageRevision).Notify()
+				if v.drag.mode == "marquee" {
+					formSignal(&v.selectionRevision).Notify()
+				}
 			}
 		case input.Release:
 			if v.finishPPTDrag(tab) {
-				widget.Changed(c)
+				formSignal(&v.stageRevision).Notify()
 			}
 		}
 	}
@@ -464,6 +474,7 @@ func (v *pptDocument) pptMove(pt slideview.Point, shift, alt bool, scale float64
 
 func (s *Shell) pptInput(c *ui.Context, tab *workspace.Doc, v *pptDocument, scale float32) {
 	view := v.view()
+	editing := v.edit != nil
 	comp, at := c.CompositionFor(v.focus)
 	if v.edit == nil && comp != "" && len(view.Selected) == 1 {
 		v.startText(view.Selected[0], slideview.Point{}, false)
@@ -473,12 +484,14 @@ func (s *Shell) pptInput(c *ui.Context, tab *workspace.Doc, v *pptDocument, scal
 	}
 	for _, event := range c.EventsFor(v.focus) {
 		changed := false
+		local := false
 		switch event := event.(type) {
 		case input.TextInput:
 			if v.edit == nil && len(view.Selected) == 1 && v.startText(view.Selected[0], slideview.Point{}, false) {
 				v.edit.anchor = pptTextPos{}
 			}
 			changed = v.writeText(event.Text)
+			local = true
 		case input.KeyEvent:
 			if !event.Down || comp != "" {
 				continue
@@ -490,13 +503,14 @@ func (s *Shell) pptInput(c *ui.Context, tab *workspace.Doc, v *pptDocument, scal
 					input.KeyBackspace: "Backspace", input.KeyDelete: "Delete", input.KeyEscape: "Escape"}[event.Key]
 				if name != "" {
 					changed = v.editTextKey(name, shift)
+					local = true
 				}
 			} else if command {
 				switch event.Key {
 				case input.KeyA:
 					if v.edit == nil {
 						view.SelectAll()
-						widget.Changed(c)
+						formSignal(&v.selectionRevision).Notify()
 					} else {
 						v.edit.anchor = pptTextPos{}
 						if shape := v.editShape(); shape != nil && shape.Text != nil && len(shape.Text.Paras) > 0 {
@@ -504,6 +518,7 @@ func (s *Shell) pptInput(c *ui.Context, tab *workspace.Doc, v *pptDocument, scal
 							v.edit.pos = pptTextPos{i, paraLength(shape.Text.Paras[i])}
 						}
 					}
+					local = true
 				case input.KeyZ:
 					changed = v.travel(shift)
 				case input.KeyD:
@@ -516,6 +531,7 @@ func (s *Shell) pptInput(c *ui.Context, tab *workspace.Doc, v *pptDocument, scal
 						}
 						s.usePPTClipboard(c, v, action)
 					} else {
+						local = true
 						a, b := v.edit.rangeOf()
 						if shape := v.editShape(); shape != nil && shape.Text != nil && a != b {
 							var out []string
@@ -541,6 +557,7 @@ func (s *Shell) pptInput(c *ui.Context, tab *workspace.Doc, v *pptDocument, scal
 					if v.edit == nil {
 						s.usePPTClipboard(c, v, i18n.T("ribbon.toolbar.paste"))
 					} else {
+						local = true
 						if value := c.Window().ReadClipboard(); value != "" {
 							changed = v.writeText(value)
 						}
@@ -554,16 +571,22 @@ func (s *Shell) pptInput(c *ui.Context, tab *workspace.Doc, v *pptDocument, scal
 				switch event.Key {
 				case input.KeyLeft:
 					changed = view.Move(slideview.Point{X: -step})
+					local = true
 				case input.KeyRight:
 					changed = view.Move(slideview.Point{X: step})
+					local = true
 				case input.KeyUp:
 					changed = view.Move(slideview.Point{Y: -step})
+					local = true
 				case input.KeyDown:
 					changed = view.Move(slideview.Point{Y: step})
+					local = true
 				case input.KeyDelete, input.KeyBackspace:
 					changed = view.Delete()
 				case input.KeyTab:
 					view.Cycle(shift)
+					formSignal(&v.selectionRevision).Notify()
+					local = true
 				case input.KeyEscape:
 					if !view.ExitGroup() {
 						view.Selected = nil
@@ -571,6 +594,7 @@ func (s *Shell) pptInput(c *ui.Context, tab *workspace.Doc, v *pptDocument, scal
 				case input.KeyEnter:
 					if len(view.Selected) == 1 {
 						v.startText(view.Selected[0], slideview.Point{}, false)
+						local = true
 					}
 				}
 			}
@@ -578,7 +602,14 @@ func (s *Shell) pptInput(c *ui.Context, tab *workspace.Doc, v *pptDocument, scal
 		if changed {
 			v.changed(tab)
 		}
-		widget.Changed(c)
+		if local {
+			formSignal(&v.stageRevision).Notify()
+		} else {
+			widget.Changed(c)
+		}
+	}
+	if editing != (v.edit != nil) {
+		formSignal(&v.selectionRevision).Notify()
 	}
 }
 
@@ -594,23 +625,24 @@ func (s *Shell) drawPPTNotes(c *ui.Context, tab *workspace.Doc, v *pptDocument) 
 			}
 		case input.Move:
 			if v.resizeNotes {
-				v.notesHeight = max(34, min(280, v.notesY+v.notesStart-event.Pos.Y))
-				widget.Changed(c)
+				height := max(34, min(280, v.notesY+v.notesStart-event.Pos.Y))
+				if height != v.notesHeight {
+					v.notesHeight = height
+					formSignal(&v.notesSizeRevision).Notify()
+				}
 			}
 		case input.Release:
 			v.resizeNotes = false
 		}
 	}
 	if slide := v.current(); slide != nil {
-		value := slide.Notes
-		ui.Key(c, slide, func() {
+		ui.Key(c, fmt.Sprintf("%p", slide), func() {
 			ui.ConfigProvider(c).Components(uitheme.Components{Input: uitheme.InputToken{HoverBorderColor: p.Panel, ActiveBorderColor: p.Panel}}).Body(func() {
-				valueDraft := controlDraft(c, "ppt-slide-notes", value)
+				valueDraft := controlDraft(c, "ppt-slide-notes", slide.Notes)
 				if ui.TextArea(c, valueDraft).Variant("borderless").Placeholder(i18n.T("slides.stage.clickToAddNotes")).A11yLabel(i18n.T("slides.stage.slideNotes")).
 					Layout(layout.Grow(1), layout.H(v.notesHeight-8), layout.Margin(geom.Insets{Left: 8, Right: 8, Top: 4, Bottom: 4})).Changed() &&
 					v.setNotes(valueDraft.Peek()) {
 					v.changed(tab)
-					widget.Changed(c)
 				}
 			})
 		})

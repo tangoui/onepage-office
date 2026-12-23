@@ -40,6 +40,9 @@ type xlsEditing struct {
 	editorRect        geom.Rect
 	completionIndex   int
 	dismissed         string
+	textRevision      *ui.Signal[struct{}]
+	refsRevision      *ui.Signal[struct{}]
+	unsubscribe       func()
 }
 
 type xlsPendingEdit struct {
@@ -53,6 +56,17 @@ func (e *xlsEditing) activeEditor() *editor.State {
 		return e.bar
 	}
 	return e.cell
+}
+
+func (x *xlsDocument) closeEdit() {
+	e := x.edit
+	x.edit = nil
+	if e.unsubscribe != nil {
+		e.unsubscribe()
+	}
+	e.cell.Close()
+	e.bar.Close()
+	formSignal(&x.editRevision).Notify()
 }
 
 func (x *xlsDocument) warmXLSEditor(c *ui.Context) {
@@ -81,7 +95,7 @@ func (x *xlsDocument) warmXLSEditor(c *ui.Context) {
 func (s *Shell) beginXLSEdit(c *ui.Context, x *xlsDocument, initial *string, fromBar bool) {
 	if x.edit != nil {
 		x.edit.fromBar, x.edit.focus = fromBar, true
-		widget.Changed(c)
+		formSignal(&x.editRevision).Notify()
 		return
 	}
 	ws, v := x.current()
@@ -112,8 +126,12 @@ func (s *Shell) beginXLSEdit(c *ui.Context, x *xlsDocument, initial *string, fro
 		cell: cell, bar: bar, sheetName: ws.Name(), position: position, pointed: position,
 		fromBar: fromBar, focus: true, replacing: initial != nil,
 	}
+	revision := formSignal(&x.edit.textRevision)
+	x.edit.unsubscribe = model.Subscribe(func(editor.ModelChange) { revision.Notify() })
+	before := v.scrollPosition()
 	v.Reveal(position)
-	widget.Changed(c)
+	v.publishScroll(before)
+	formSignal(&x.editRevision).Notify()
 }
 
 func (s *Shell) finishXLSEdit(c *ui.Context, x *xlsDocument, commit bool) {
@@ -128,11 +146,11 @@ func (s *Shell) finishXLSEdit(c *ui.Context, x *xlsDocument, commit bool) {
 			return
 		}
 	}
-	x.edit = nil
-	e.cell.Close()
-	e.bar.Close()
+	x.closeEdit()
 	c.SetFocus(x.gridID)
-	widget.Changed(c)
+	if commit {
+		widget.Changed(c)
+	}
 }
 
 func (x *xlsDocument) setCellInput(name string, at sheet.Ref, value string) error {
@@ -285,6 +303,7 @@ func (x *xlsDocument) captureEditKey(key input.KeyEvent) (captured, editing bool
 	}
 	if captured && key.Down {
 		e.keys = append(e.keys, key)
+		formSignal(&x.editKeysRevision).Notify()
 	}
 	return captured, true
 }
@@ -325,7 +344,9 @@ func (s *Shell) xlsEditCommands(c *ui.Context, x *xlsDocument) {
 			if x.edit == nil {
 				ws, view := x.current()
 				view.Cycle(ws, key.Key == input.KeyEnter, key.Mods.Has(input.ModShift))
+				before := view.scrollPosition()
 				view.Reveal(view.Active())
+				view.publishScroll(before)
 				x.updateSelection()
 			}
 		case input.KeyEscape:
@@ -346,11 +367,13 @@ func (s *Shell) xlsEditCommands(c *ui.Context, x *xlsDocument) {
 			}
 			e.pointed = ref.Active()
 			e.insertRef(ws.Name(), ref.Primary())
+			before := view.scrollPosition()
 			view.Reveal(e.pointed)
+			view.publishScroll(before)
 		}
 	}
 	e.keys = e.keys[:0]
-	widget.Changed(c)
+	formSignal(&x.editRevision).Notify()
 }
 
 func (e *xlsEditing) replace(value string, caret int) {
@@ -379,7 +402,11 @@ func (e *xlsEditing) decorate() {
 		return
 	}
 	e.decorated = value
-	e.refs = sheetview.ColoredRefs(value)
+	refs := sheetview.ColoredRefs(value)
+	if !slices.Equal(e.refs, refs) {
+		e.refs = refs
+		formSignal(&e.refsRevision).Notify()
+	}
 	ds := make([]editor.Decoration, 0, len(e.refs))
 	for _, ref := range e.refs {
 		ds = append(ds, editor.Decoration{Start: ref.Start, End: ref.End,
@@ -389,6 +416,10 @@ func (e *xlsEditing) decorate() {
 }
 
 func (s *Shell) drawXLSFormulaField(c *ui.Context, x *xlsDocument, ws *sheet.Sheet, view *xlsSheetView) {
+	formSignal(&x.editRevision).Get(c)
+	if e := x.edit; e != nil {
+		formSignal(&e.textRevision).Get(c)
+	}
 	p := s.palette()
 	if e := x.edit; e != nil && e.fromBar {
 		s.drawXLSEditor(c, x, true, layout.H(24), layout.Grow(1), layout.MinW(0))
@@ -407,10 +438,12 @@ func (s *Shell) drawXLSFormulaField(c *ui.Context, x *xlsDocument, ws *sheet.She
 }
 
 func (s *Shell) drawXLSCellEditor(c *ui.Context, x *xlsDocument, ws *sheet.Sheet, v *xlsSheetView) {
+	formSignal(&x.editRevision).Get(c)
 	e := x.edit
 	if e == nil || e.fromBar || !strings.EqualFold(e.sheetName, ws.Name()) {
 		return
 	}
+	formSignal(&e.textRevision).Get(c)
 	request := v.grid.RectOf(e.position.Row, e.position.Col)
 	if request.Empty() {
 		return
@@ -482,7 +515,6 @@ func (s *Shell) drawXLSAssist(c *ui.Context, x *xlsDocument, w *editor.ViewW) {
 						if row.Interact(input.CursorPointer).Clicked {
 							e.complete(start, fn.Name)
 							c.SetFocus(e.editorID)
-							widget.Changed(c)
 						}
 					})
 				}

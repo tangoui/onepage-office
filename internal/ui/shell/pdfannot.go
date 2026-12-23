@@ -136,8 +136,10 @@ func (s *Shell) interactPDFPage(c *ui.Context, v *pdfDocument, pb pdfview.PageBo
 			if e.Kind == input.Release {
 				v.annotGesture = nil
 				s.finishPDFGesture(v, g)
+				widget.Changed(c)
+			} else {
+				formSignal(&v.gestureRevision).Notify()
 			}
-			widget.Changed(c)
 		}
 	}
 	if pos, ok := c.ContextMenuFor(box.ID()); ok {
@@ -290,7 +292,6 @@ func (s *Shell) handlePDFPan(c *ui.Context, v *pdfDocument, scroll *ui.ScrollBox
 		case input.Move:
 			if v.panning {
 				scroll.ScrollTo(float64(v.panX+v.panOrigin.X-e.Pos.X), float64(v.panY+v.panOrigin.Y-e.Pos.Y))
-				widget.Changed(c)
 			}
 		case input.Release:
 			v.panning = false

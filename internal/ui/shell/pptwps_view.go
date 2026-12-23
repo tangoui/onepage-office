@@ -78,6 +78,7 @@ func (s *Shell) drawPPTReferenceGuides(l *paint.List, area geom.Rect) {
 }
 
 func (s *Shell) drawPPTTaskPane(c *ui.Context, v *pptDocument) {
+	formSignal(&v.selectionRevision).Get(c)
 	p := s.palette()
 	ui.Column(c, func() {
 		ui.Row(c, func() {
@@ -97,6 +98,8 @@ func (s *Shell) drawPPTTaskPane(c *ui.Context, v *pptDocument) {
 					if button.Clicked() {
 						v.edit = nil
 						v.view().Selected = []int{id}
+						formSignal(&v.stageRevision).Notify()
+						formSignal(&v.selectionRevision).Notify()
 					}
 				})
 			}

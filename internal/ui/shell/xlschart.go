@@ -228,7 +228,7 @@ func (s *Shell) xlsChartPointer(c *ui.Context, x *xlsDocument, ws *sheet.Sheet, 
 		switch e.Kind {
 		case input.Move:
 			v.chartDrag.delta = geom.Pt(e.Pos.X-v.chartDrag.start.X, e.Pos.Y-v.chartDrag.start.Y)
-			widget.Changed(c)
+			formSignal(&v.gridRevision).Notify()
 			return true
 		case input.Release:
 			drag := v.chartDrag

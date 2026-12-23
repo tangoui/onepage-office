@@ -37,6 +37,7 @@ type pptThumbResult struct {
 }
 
 func (s *Shell) drawPPTThumbnails(c *ui.Context, tab *workspace.Doc, v *pptDocument, width float32) {
+	formSignal(&v.thumbRevision).Get(c)
 	p := s.palette()
 	rects := make([]geom.Rect, 0, len(v.p.Slides))
 	pressed := -1
@@ -68,7 +69,7 @@ func (s *Shell) drawPPTThumbnails(c *ui.Context, tab *workspace.Doc, v *pptDocum
 				rects = append(rects, geom.Rect{})
 				continue
 			}
-			ui.Key(c, slide, func() {
+			ui.Key(c, fmt.Sprintf("%p", slide), func() {
 				ink := p.Ink3
 				selected := slices.Contains(v.selected, i)
 				if selected {
@@ -89,6 +90,7 @@ func (s *Shell) drawPPTThumbnails(c *ui.Context, tab *workspace.Doc, v *pptDocum
 					box := ui.Div(c, layout.Size(thumbW, thumbH), layout.Shrink(0)).
 						Bg(p.Paper).Radius(3).Shadow(paperShadow())
 					box.Paint(func(l *paint.List, r geom.Rect) {
+						formSignal(&v.thumbRevision).Get(c)
 						if img := v.thumbs[slide]; img != nil {
 							if slide.Hidden {
 								l.Opacity(.45)
@@ -163,7 +165,7 @@ func (s *Shell) drawPPTThumbnails(c *ui.Context, tab *workspace.Doc, v *pptDocum
 				i = len(rects)
 			}
 			d.boundary = i
-			widget.Changed(c)
+			formSignal(&v.thumbRevision).Notify()
 		case input.Release:
 			if ev.Button != input.ButtonLeft {
 				continue
@@ -210,7 +212,7 @@ func (s *Shell) drawPPTThumbnails(c *ui.Context, tab *workspace.Doc, v *pptDocum
 	first, end = pptThumbWindow(offset, float64(max(scroll.Rect().H, c.Size().H/2)), stride, len(v.p.Slides))
 	if first != v.thumbFirst || end != v.thumbEnd {
 		v.thumbFirst, v.thumbEnd = first, end
-		widget.Changed(c)
+		formSignal(&v.thumbRevision).Notify()
 	}
 	s.queuePPTThumbnailsIn(v, first, end)
 }
@@ -329,12 +331,13 @@ func (s *Shell) queuePPTThumbnailsIn(v *pptDocument, first, end int) {
 		v.thumbResults = make(chan pptThumbResult, pptThumbBatchSize)
 	}
 	results := v.thumbResults
+	revision := formSignal(&v.thumbRevision)
 	go func() {
 		var thumbnails slidepaint.ThumbnailRenderer
 		for _, job := range jobs {
 			img := thumbnails.Draw(&job.slide, &presentation, 176, 99, slidepaint.Opt{Media: job.assets})
 			results <- pptThumbResult{job.target, job.generation, img}
-			s.changed()
+			revision.Notify()
 		}
 	}()
 }

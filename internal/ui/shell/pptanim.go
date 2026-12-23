@@ -240,6 +240,7 @@ func (v *pptDocument) changeEffect(i int, change func(*pptx.Effect)) bool {
 }
 
 func (s *Shell) drawPPTAnimation(c *ui.Context, tab *workspace.Doc, v *pptDocument) {
+	formSignal(&v.selectionRevision).Get(c)
 	p := s.palette()
 	effects := v.animation()
 	var rows []geom.Rect

@@ -269,7 +269,7 @@ func (s *Shell) xlsShapePointer(c *ui.Context, x *xlsDocument, ws *sheet.Sheet, 
 	case input.Move:
 		if d.dragged {
 			d.end = e.Pos
-			widget.Changed(c)
+			formSignal(&v.gridRevision).Notify()
 			return true
 		}
 	case input.Release:

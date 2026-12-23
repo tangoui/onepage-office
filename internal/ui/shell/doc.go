@@ -42,6 +42,7 @@ type wordDocument struct {
 	scrollX, scrollY  float32
 	pageEdits         []*ui.Signal[struct{}]
 	modelRevision     *ui.Signal[struct{}]
+	selectionRevision *ui.Signal[struct{}]
 	wordCountRevision *ui.Signal[struct{}]
 	viewportRevision  *ui.Signal[struct{}]
 	pageRevision      *ui.Signal[struct{}]
@@ -422,6 +423,7 @@ func drawPageRegion(c *ui.Context, props wordPageProps) {
 
 func (s *Shell) drawWordPages(c *ui.Context, tab *workspace.Doc, v *wordDocument, width, height float32) {
 	formSignal(&v.viewportRevision).Get(c)
+	formSignal(&v.selectionRevision).Get(c)
 	tab.ObserveZoom(c)
 
 	if s.flags["ruler"] && v.mode == wordPage && v.sideBySide == nil {

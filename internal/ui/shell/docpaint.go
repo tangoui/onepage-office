@@ -38,6 +38,7 @@ func (s *Shell) drawWordPage(c *ui.Context, v *wordDocument, i int, page layout.
 	box.Paint(func(list *paint.List, r geom.Rect) {
 		widget.Observe(c)
 		formSignal(&v.viewportRevision).Get(c)
+		formSignal(&v.selectionRevision).Get(c)
 		s.measureDraw("word_page_paint", func() {
 			list.Clip(r, geom.Rad(0))
 			painter := wordPainter{list: list, view: v, ink: s.palette().PaperInk, scale: g.scale, showGrid: s.flags["docGrid"], liveSpelling: liveSpelling}
@@ -114,8 +115,10 @@ func (s *Shell) drawWordPage(c *ui.Context, v *wordDocument, i int, page layout.
 				v.editor.SetCaret(pos, true)
 				if event.Kind == input.Release && v.editor.ApplyPainter() {
 					s.wordChanged(v)
+					widget.Changed(c)
+				} else {
+					formSignal(&v.selectionRevision).Notify()
 				}
-				widget.Changed(c)
 			}
 		}
 	}

@@ -33,6 +33,8 @@ func (s *Shell) drawStatus(c *ui.Context, d *workspace.Doc) {
 		left, indicators = wordStatus(d, word)
 	}
 	if x != nil {
+		formSignal(&x.editRevision).Get(c)
+		formSignal(&x.selectionRevision).Get(c)
 		if x.aggregate != "" {
 			indicators = []string{x.aggregate}
 		}

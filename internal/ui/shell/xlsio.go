@@ -92,9 +92,7 @@ func (x *xlsDocument) commitBeforeSave() bool {
 		xlsToast(err)
 		return false
 	}
-	x.edit = nil
-	e.cell.Close()
-	e.bar.Close()
+	x.closeEdit()
 	return true
 }
 
@@ -203,9 +201,7 @@ func (s *Shell) releaseXLS(doc *workspace.Doc) {
 		<-x.calcWait
 	}
 	if x.edit != nil {
-		x.edit.cell.Close()
-		x.edit.bar.Close()
-		x.edit = nil
+		x.closeEdit()
 	}
 	if x.book != nil {
 		_ = x.book.Close()

@@ -90,6 +90,9 @@ func (s *Shell) drawTabs(c *ui.Context) {
 }
 
 func (s *Shell) drawTab(c *ui.Context, i int, doc *workspace.Doc, width float32) bool {
+	if v, ok := doc.Payload.(*pptDocument); ok {
+		formSignal(&v.tabRevision).Get(c)
+	}
 	p := s.palette()
 	active := s.ws.Active() == doc
 	ink := p.Ink2

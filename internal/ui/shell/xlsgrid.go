@@ -33,8 +33,10 @@ func (s *Shell) drawXLSGrid(c *ui.Context, x *xlsDocument) {
 		ui.Row(c, func() {
 			ui.StackBox(c, func() {
 				s.drawXLSGridBody(c, x)
-				ws, view := x.current()
-				s.drawXLSCellEditor(c, x, ws, view)
+				ui.Scope(c, "worksheet-cell-editor", func() {
+					ws, view := x.current()
+					s.drawXLSCellEditor(c, x, ws, view)
+				})
 			}, layout.Grow(1), layout.MinW(0), layout.MinH(0)).Clip()
 			s.drawXLSScrollbar(c, x, true)
 		}, layout.Grow(1), layout.MinH(0))
@@ -47,6 +49,9 @@ func (s *Shell) drawXLSGrid(c *ui.Context, x *xlsDocument) {
 
 func (s *Shell) drawXLSGridBody(c *ui.Context, x *xlsDocument) {
 	ws, view := x.current()
+	formSignal(&view.gridRevision).Get(c)
+	formSignal(&x.selectionRevision).Get(c)
+	formSignal(&x.editRevision).Get(c)
 	formSignal(&view.viewportRevision).Get(c)
 	view.OutlineWidth, view.OutlineHeight = 0, 0
 	if depth := xlsOutlineDepth(ws.OutlineGroups(true)); depth > 0 {
@@ -66,6 +71,7 @@ func (s *Shell) drawXLSGridBody(c *ui.Context, x *xlsDocument) {
 		if !c.A11yEnabled() {
 			return
 		}
+		formSignal(&x.selectionRevision).Get(c)
 		xlsOutlineSemantics(c, ws, view.grid)
 		active := view.Active()
 		cell := ws.Cell(active.Row, active.Col)
@@ -148,6 +154,12 @@ func (s *Shell) drawXLSGridBody(c *ui.Context, x *xlsDocument) {
 	box.Paint(func(l *paint.List, bounds geom.Rect) {
 		widget.Observe(c)
 		formSignal(&view.viewportRevision).Get(c)
+		formSignal(&view.gridRevision).Get(c)
+		formSignal(&x.selectionRevision).Get(c)
+		formSignal(&x.editRevision).Get(c)
+		if e := x.edit; e != nil {
+			formSignal(&e.refsRevision).Get(c)
+		}
 		// Rendering uses the solved viewport. Input independently computes
 		// its grid from the last geometry at the start of each build.
 		view.grid = view.Layout(ws, bounds.Size(), zoom).WithFillHandle(view.Primary())
@@ -205,10 +217,11 @@ func (s *Shell) xlsGridPointerWithCharts(c *ui.Context, x *xlsDocument, bounds g
 				}
 				if e.Clicks >= 2 {
 					s.xlsAutoFit(c, x, isRow, index, index)
+					widget.Changed(c)
 				} else {
 					v.resize = &xlsResizeDrag{row: isRow, index: index, start: axis, preview: axis, original: px}
+					formSignal(&v.gridRevision).Notify()
 				}
-				widget.Changed(c)
 				continue
 			}
 			if region, hasFilter := ws.FilterRange(); hasFilter && area == sheetview.Cell &&
@@ -222,11 +235,12 @@ func (s *Shell) xlsGridPointerWithCharts(c *ui.Context, x *xlsDocument, bounds g
 			if area == sheetview.FillHandle && x.edit == nil {
 				if e.Clicks >= 2 {
 					xlsToast(x.fillDoubleClick())
+					widget.Changed(c)
 				} else {
 					v.fill = &xlsFillDrag{source: v.Primary(), pointer: e.Pos}
 					c.SetFocus(x.gridID)
+					formSignal(&v.gridRevision).Notify()
 				}
-				widget.Changed(c)
 				continue
 			}
 			if edit := x.edit; edit != nil {
@@ -242,7 +256,6 @@ func (s *Shell) xlsGridPointerWithCharts(c *ui.Context, x *xlsDocument, bounds g
 					if edit.insertRef(ws.Name(), rng) {
 						edit.pointed = ref
 						c.SetFocus(edit.editorID)
-						widget.Changed(c)
 						continue
 					}
 				}
@@ -258,7 +271,6 @@ func (s *Shell) xlsGridPointerWithCharts(c *ui.Context, x *xlsDocument, bounds g
 			if area == sheetview.Cell && e.Clicks >= 2 {
 				s.beginXLSEdit(c, x, nil, false)
 			}
-			widget.Changed(c)
 		case input.Move, input.Release:
 			if resize := v.resize; resize != nil {
 				axis := e.Pos.X
@@ -276,9 +288,10 @@ func (s *Shell) xlsGridPointerWithCharts(c *ui.Context, x *xlsDocument, bounds g
 							units = float64(px) * .75
 						}
 						xlsToast(x.resizeAxis(resize.row, resize.index, resize.index, units))
+						widget.Changed(c)
 					}
 				}
-				widget.Changed(c)
+				formSignal(&v.gridRevision).Notify()
 				continue
 			}
 			if f := v.fill; f != nil {
@@ -303,8 +316,9 @@ func (s *Shell) xlsGridPointerWithCharts(c *ui.Context, x *xlsDocument, bounds g
 				if e.Kind == input.Release && e.Button == input.ButtonLeft {
 					v.fill = nil
 					xlsToast(x.applyFill(f.source, f.direction, f.count))
+					widget.Changed(c)
 				}
-				widget.Changed(c)
+				formSignal(&v.gridRevision).Notify()
 				continue
 			}
 			if v.dragArea == sheetview.Outside || v.dragArea == sheetview.Corner {
@@ -328,7 +342,6 @@ func (s *Shell) xlsGridPointerWithCharts(c *ui.Context, x *xlsDocument, bounds g
 				v.Select(ws, row, col, v.dragArea, true, false)
 				if previous != v.Primary() {
 					x.updateSelection()
-					widget.Changed(c)
 				}
 			}
 			if e.Kind == input.Release {
@@ -440,9 +453,10 @@ func (s *Shell) xlsGridKeys(c *ui.Context, x *xlsDocument) {
 		default:
 			continue
 		}
+		before := v.scrollPosition()
 		v.Reveal(v.Active())
+		v.publishScroll(before)
 		x.updateSelection()
-		widget.Changed(c)
 	}
 }
 

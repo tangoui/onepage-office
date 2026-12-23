@@ -188,6 +188,7 @@ type pdfDocument struct {
 	exporting bool
 	pdfview.View
 	viewportRevision       *ui.Signal[struct{}]
+	gestureRevision        *ui.Signal[struct{}]
 	pageRevision           *ui.Signal[struct{}]
 	reader                 pdfReader
 	pageAdjust             pdfPageAdjustments
@@ -623,6 +624,7 @@ func (s *Shell) drawPDFDesk(c *ui.Context, view *pdfDocument, width, height floa
 							box.Semantics(a11y.RoleGroup, fmt.Sprintf(i18n.T("pdf.pdfPage"), i+1))
 						}
 						box.Paint(func(l *paint.List, r geom.Rect) {
+							formSignal(&view.gestureRevision).Get(c)
 							paintPDFPaperEdge(l, r)
 							if img != nil {
 								s.drawPDFPageBitmap(l, view, i, img, pdfRasterRect(r, key, pixelScale), pixelScale)

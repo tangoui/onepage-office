@@ -17,6 +17,15 @@ type shellDocument struct {
 func drawRibbonRegion(c *ui.Context, p shellDocument) {
 	widget.Observe(c)
 	formSignal(&p.shell.ribbonRevision).Get(c)
+	if x, ok := p.doc.Payload.(*xlsDocument); ok {
+		formSignal(&x.selectionRevision).Get(c)
+	}
+	if v, ok := p.doc.Payload.(*pptDocument); ok {
+		formSignal(&v.selectionRevision).Get(c)
+	}
+	if v, ok := p.doc.Payload.(*wordDocument); ok {
+		formSignal(&v.selectionRevision).Get(c)
+	}
 	p.shell.measureDraw("ribbon", func() { p.shell.drawRibbon(c, p.doc) })
 }
 

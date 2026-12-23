@@ -45,6 +45,12 @@ func (s *Shell) drawMenuBar(c *ui.Context, d *workspace.Doc) {
 		}, layout.PadSE(0, 6, 4), layout.Gap(1), layout.Shrink(0))
 		formSignal(&s.ribbonRevision).Get(c)
 		tabs := ui.ScrollH(c, func() {
+			if v, ok := d.Payload.(*pptDocument); ok {
+				formSignal(&v.selectionRevision).Get(c)
+			}
+			if v, ok := d.Payload.(*wordDocument); ok {
+				formSignal(&v.selectionRevision).Get(c)
+			}
 			for _, tab := range s.wordTabs(d) {
 				name := i18n.T(tab.Name)
 				display := fitLabel(c, name, 110, 13.5)

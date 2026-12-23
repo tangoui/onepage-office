@@ -32,7 +32,7 @@ type DialogSpec struct {
 
 type dialogState struct {
 	open bool
-	tab  int
+	tab  *ui.Signal[int]
 }
 
 type modalFrame struct {
@@ -111,19 +111,21 @@ func dialogWithOpen(c *ui.Context, spec *DialogSpec, key any, open bool, close f
 	}
 	state := states[key]
 	if state == nil {
-		state = &dialogState{tab: initialTab}
+		state = &dialogState{tab: ui.NewSignal(initialTab)}
 		states[key] = state
 	}
 	pop := popupState(c)
 	p := pop.palette
-	closeDialog := func() {
+	closeDialog := func(committed bool) {
 		close()
 		delete(states, key)
-		Changed(c)
+		if _, reactive := key.(weak.Pointer[ui.Signal[bool]]); !reactive || committed {
+			Changed(c)
+		}
 	}
 	confirm := func() {
 		if spec.OnOK == nil || spec.OnOK() {
-			closeDialog()
+			closeDialog(spec.OnOK != nil)
 		}
 	}
 	width := spec.Width
@@ -144,7 +146,7 @@ func dialogWithOpen(c *ui.Context, spec *DialogSpec, key any, open bool, close f
 					x.Border(2, p.AccentH)
 				}
 				if hit.Clicked {
-					closeDialog()
+					closeDialog(false)
 				} else if hit.Hovered() {
 					x.Bg(p.Hover)
 				}
@@ -156,7 +158,7 @@ func dialogWithOpen(c *ui.Context, spec *DialogSpec, key any, open bool, close f
 						button := ui.Row(c, func() {
 							ui.Text(c, label).Size(12.8).Color(p.Ink2)
 						}, layout.H(28), layout.PadVH(0, 12), layout.Middle()).Radius(6).Semantics(a11y.RoleTab, label)
-						if i == state.tab {
+						if i == state.tab.Get(c) {
 							button.Bg(p.AccentSoft).A11yState(a11y.Selected)
 						}
 						hit := button.Focusable(input.CursorPointer)
@@ -164,14 +166,13 @@ func dialogWithOpen(c *ui.Context, spec *DialogSpec, key any, open bool, close f
 							button.Border(2, p.AccentH)
 						}
 						if hit.Clicked {
-							state.tab = i
-							Changed(c)
+							state.tab.Set(i)
 						}
 					}
 				}, layout.Gap(4), layout.Margin(geom.Insets{Top: 12, Left: 16, Right: 16}))
 			}
 			if spec.Body != nil {
-				spec.Body(c, state.tab)
+				spec.Body(c, state.tab.Get(c))
 			}
 			if !spec.NoFooter {
 				ui.Div(c, layout.H(1)).Bg(p.Line)
@@ -184,11 +185,11 @@ func dialogWithOpen(c *ui.Context, spec *DialogSpec, key any, open bool, close f
 						ok = i18n.T("sheet.advanced.ok")
 					}
 					if !spec.NoCancel && ui.Button(c, cancel).AutoInsertSpace(false).Clicked() {
-						closeDialog()
+						closeDialog(false)
 					}
 					if spec.Alternate != "" && ui.Button(c, spec.Alternate).AutoInsertSpace(false).Clicked() {
 						if spec.OnAlternate == nil || spec.OnAlternate() {
-							closeDialog()
+							closeDialog(spec.OnAlternate != nil)
 						}
 					}
 					if ui.Button(c, ok).AutoInsertSpace(false).Primary().Clicked() {
@@ -209,7 +210,7 @@ func dialogWithOpen(c *ui.Context, spec *DialogSpec, key any, open bool, close f
 		state.open = true
 	}
 	if c.EscapeAt(mask.ID()) || panel.Rect().W != 0 && c.PressedOutside(panel.ID()) {
-		closeDialog()
+		closeDialog(false)
 		return
 	}
 	for _, key := range c.KeysFor(panel.ID()) {

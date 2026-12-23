@@ -432,6 +432,8 @@ func (s *Shell) drawXLSAIActions(c *ui.Context, format aiFormat) {
 }
 
 func (s *Shell) drawXLSAIFormulaButton(c *ui.Context, x *xlsDocument) {
+	formSignal(&x.editRevision).Get(c)
+	formSignal(&x.selectionRevision).Get(c)
 	if !s.aiEnabled() || x.doc.PartialContent {
 		return
 	}

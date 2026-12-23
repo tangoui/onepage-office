@@ -63,11 +63,15 @@ type pptDocument struct {
 	selected          []int
 	focus, thumbFocus ui.ID
 	notesHeight       float32
+	notesSizeRevision *ui.Signal[struct{}]
 	hideNotes         bool
 	fitWidth          bool    // the slide spans the stage width and scrolls
 	stageScroll       float32 // vertical scroll of a slide taller than the stage
 	stageScrollX      float32 // horizontal scroll of a slide wider than the stage
 	stageRevision     *ui.Signal[struct{}]
+	thumbRevision     *ui.Signal[struct{}]
+	tabRevision       *ui.Signal[struct{}]
+	selectionRevision *ui.Signal[struct{}]
 	viewMode          int
 	origin            os.FileInfo
 	edit              *pptTextEdit
@@ -246,10 +250,14 @@ func (v *pptDocument) setNotes(value string) bool {
 }
 
 func (v *pptDocument) changed(tab *workspace.Doc) {
+	if !tab.Dirty {
+		formSignal(&v.tabRevision).Notify()
+	}
 	tab.Dirty = true
 	if s := v.current(); s != nil {
 		delete(v.thumbs, s)
 		v.versions[s]++
+		formSignal(&v.thumbRevision).Notify()
 	}
 }
 
@@ -320,13 +328,20 @@ func (s *Shell) drawSlide(c *ui.Context, tab *workspace.Doc) {
 	}
 	ui.Row(c, func() {
 		if left > 0 {
-			s.drawPPTThumbnails(c, tab, v, left)
+			ui.Scope(c, "slide-thumbnails", func() {
+				s.drawPPTThumbnails(c, tab, v, left)
+			})
 			ui.Div(c, layout.W(1), layout.Shrink(0)).Bg(p.Line)
 		}
 		ui.Column(c, func() {
-			s.drawPPTStage(c, tab, v, left)
+			formSignal(&v.notesSizeRevision).Get(c)
+			ui.Scope(c, "slide-stage", func() {
+				s.drawPPTStage(c, tab, v, left)
+			})
 			if !v.hideNotes {
-				ui.Column(c, func() { s.drawPPTNotes(c, tab, v) }, layout.H(v.notesHeight), layout.Shrink(0)).Bg(p.Panel)
+				ui.Column(c, func() {
+					s.measureDraw("ppt_notes", func() { s.drawPPTNotes(c, tab, v) })
+				}, layout.H(v.notesHeight), layout.Shrink(0)).Bg(p.Panel)
 			}
 		}, layout.Grow(1), layout.MinW(0), layout.MinH(0)).Bg(p.Desk)
 		if v.anim.pane {

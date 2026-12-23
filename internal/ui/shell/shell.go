@@ -235,10 +235,12 @@ func (s *Shell) Draw(c *ui.Context) {
 	widget.BeginFrame(c, s.revision)
 	s.keyboardPointer.size = c.Size()
 	if !s.keyboardPointer.enabled {
-		s.keyboardPointer.start = geom.Pt(c.Size().W/2, c.Size().H/2)
-		if point, ok := c.Pointer(); ok {
-			s.keyboardPointer.start = point
-		}
+		ui.Scope(c, "keyboard-pointer-position", func() {
+			s.keyboardPointer.start = geom.Pt(c.Size().W/2, c.Size().H/2)
+			if point, ok := c.Pointer(); ok {
+				s.keyboardPointer.start = point
+			}
+		})
 	}
 	s.themeDark, s.themeContrast = c.Theme.Dark, c.Theme.HighContrast
 	var appearance *uitheme.Theme

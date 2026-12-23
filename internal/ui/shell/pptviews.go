@@ -24,6 +24,7 @@ import (
 )
 
 func (s *Shell) drawPPTSorter(c *ui.Context, tab *workspace.Doc, v *pptDocument) {
+	formSignal(&v.thumbRevision).Get(c)
 	p := s.palette()
 	width := c.Size().W
 	cols := max(1, int((width-30)/228))
@@ -36,7 +37,7 @@ func (s *Shell) drawPPTSorter(c *ui.Context, tab *workspace.Doc, v *pptDocument)
 			ui.Row(c, func() {
 				for index := start; index < min(start+cols, len(v.p.Slides)); index++ {
 					slide := v.p.Slides[index]
-					ui.Key(c, slide, func() {
+					ui.Key(c, fmt.Sprintf("%p", slide), func() {
 						name := fmt.Sprintf(i18n.T("slides.show.slide2"), index+1)
 						box := ui.Column(c, func() {
 							img := ui.Div(c, layout.Size(cell, cell*ht/wh)).Bg(p.Paper).Radius(3).Shadow(paperShadow())

@@ -82,6 +82,9 @@ type xlsDocument struct {
 	editorFont          string
 	renameValueState    *ui.Signal[string]
 	addressState        *ui.Signal[string]
+	editRevision        *ui.Signal[struct{}]
+	editKeysRevision    *ui.Signal[struct{}]
+	selectionRevision   *ui.Signal[struct{}]
 }
 
 func (d *xlsDocument) addressSignal() *ui.Signal[string] {
@@ -96,6 +99,7 @@ type xlsSheetView struct {
 	sheetview.View
 	sheetview.Selection
 	viewportRevision                     *ui.Signal[struct{}]
+	gridRevision                         *ui.Signal[struct{}]
 	grid                                 sheetview.Grid
 	dragArea                             sheetview.Area
 	fill                                 *xlsFillDrag
@@ -160,6 +164,7 @@ func (x *xlsDocument) current() (*sheet.Sheet, *xlsSheetView) {
 func (x *xlsDocument) updateSelection() {
 	ws, view := x.current()
 	x.aggregate = view.Aggregate(ws).Status()
+	formSignal(&x.selectionRevision).Notify()
 }
 
 func (x *xlsDocument) mutate(ops ...sheet.Op) error {
@@ -339,7 +344,10 @@ func (s *Shell) drawSheet(c *ui.Context, d *workspace.Doc) {
 		return
 	}
 	x.calcPost = s.pdf.post
-	s.xlsEditCommands(c, x)
+	ui.Scope(c, "worksheet-edit-keys", func() {
+		formSignal(&x.editKeysRevision).Get(c)
+		s.xlsEditCommands(c, x)
+	})
 	ui.ConfigProvider(c).Dark(s.palette().Panel.R < 100).PrimaryColor(s.palette().XLS).Body(func() {
 		if width := s.aiSidebarWidth(c, d); width > 0 {
 			ui.Row(c, func() {
@@ -391,6 +399,7 @@ func (s *Shell) drawXLSBody(c *ui.Context, x *xlsDocument) {
 }
 
 func (s *Shell) drawXLSFormulaBar(c *ui.Context, x *xlsDocument) {
+	formSignal(&x.selectionRevision).Get(c)
 	ws, view := x.current()
 	p := s.palette()
 	if !x.addressFocus {
@@ -406,11 +415,12 @@ func (s *Shell) drawXLSFormulaBar(c *ui.Context, x *xlsDocument) {
 				if err := view.GoTo(ws, x.addressSignal().Peek()); err != nil {
 					widget.Toast(err.Error())
 				} else {
+					before := view.scrollPosition()
 					view.Reveal(view.Active())
+					view.publishScroll(before)
 					x.updateSelection()
 				}
 				c.SetFocus(x.gridID)
-				widget.Changed(c)
 			}
 			names := ui.Row(c, func() { chevron(c, p.Ink4) }, layout.Abs(layout.Unset, 1, 1, 1),
 				layout.W(17), layout.Center(), layout.Middle())
@@ -421,6 +431,7 @@ func (s *Shell) drawXLSFormulaBar(c *ui.Context, x *xlsDocument) {
 		}, layout.W(96), layout.H(24), layout.Shrink(0))
 		ui.Row(c, func() {
 			for i, icon := range []string{"x", "check", "fx"} {
+				formSignal(&x.editRevision).Get(c)
 				disabled := i < 2 && x.edit == nil
 				ink := p.Ink3
 				if disabled {
@@ -450,7 +461,10 @@ func (s *Shell) drawXLSFormulaBar(c *ui.Context, x *xlsDocument) {
 			}
 			ui.Div(c, layout.Size(1, 22)).Bg(p.Line)
 		}, layout.Gap(1), layout.PadVH(0, 4), layout.Middle())
-		s.drawXLSFormulaField(c, x, ws, view)
+		ui.Scope(c, "worksheet-formula-field", func() {
+			formSignal(&x.selectionRevision).Get(c)
+			s.drawXLSFormulaField(c, x, ws, view)
+		})
 		s.drawXLSAIFormulaButton(c, x)
 	}, layout.H(34), layout.Shrink(0), layout.Middle(), layout.Gap(6), layout.PadVH(0, 8)).
 		Bg(p.Panel).PaintOver(func(l *paint.List, r geom.Rect) {
