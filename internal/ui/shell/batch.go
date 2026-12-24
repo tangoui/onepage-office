@@ -155,7 +155,11 @@ func (s *Shell) batchSelect(c *ui.Context, name string, value *ui.Signal[string]
 func (s *Shell) drawBatchProgress(c *ui.Context, d *batchView) {
 	total := max(1, d.progress.Total)
 	title := fmt.Sprintf(i18n.T("batch.progress"), d.progress.Done, d.progress.Total)
-	ui.Progress(c, float64(d.progress.Done)*100/float64(total)).A11yLabel(title)
+	percent := float64(d.progress.Done) * 100 / float64(total)
+	// Show each completed step on the same frame as its updated count.
+	ui.Key(c, percent, func() {
+		ui.Progress(c, percent).A11yLabel(title)
+	})
 	label(c, title, 13, s.palette().Ink2)
 	if d.busy {
 		if d.progress.Path != "" {
