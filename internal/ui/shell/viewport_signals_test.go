@@ -13,10 +13,13 @@ import (
 
 	"onepage-office/internal/core/kind"
 	"onepage-office/internal/core/ooxml/docx"
+	"onepage-office/internal/ui/widget"
 )
 
 func viewportTestShell(t *testing.T, k kind.Kind) *Shell {
 	t.Helper()
+	// A notification from an earlier test can expire between viewport snapshots.
+	widget.Toast("")
 	s := newTestShell(t, k)
 	if k == kind.DOC {
 		model := docx.New()
