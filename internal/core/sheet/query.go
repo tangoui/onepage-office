@@ -94,11 +94,13 @@ func (c QueryConnection) dataSource(password string) (string, error) {
 			return "", i18n.Error("sheet.m6.invalidQuery")
 		}
 		path := filepath.ToSlash(filename)
-		if !strings.HasPrefix(path, "/") {
-			path = "/" + path
+		prefix := "file:"
+		if strings.HasPrefix(path, "/") {
+			prefix = "file://"
 		}
-		u := url.URL{Scheme: "file", Path: path, RawQuery: "mode=ro"}
-		return u.String(), nil
+		// The driver keeps a slash in front of a Windows drive letter and
+		// then cannot open the file.
+		return prefix + (&url.URL{Path: path}).EscapedPath() + "?mode=ro", nil
 	}
 	if c.Driver != QueryMySQL && c.Driver != QueryPostgreSQL || c.Server == "" || c.Database == "" || c.User == "" {
 		return "", i18n.Error("sheet.m6.invalidQuery")
