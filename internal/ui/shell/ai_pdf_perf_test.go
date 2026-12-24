@@ -63,7 +63,9 @@ func TestAIPDFPerfSidebar(t *testing.T) {
 		}
 	}
 	view := s.activePDF()
-	view.FindOpen = true
+	if err := s.reg.Run("find"); err != nil {
+		t.Fatal(err)
+	}
 	d.Settle()
 	click(t, d, a11y.RoleTextbox, i18n.T("pdf.find.findInDocument"))
 	stream := chat.active
