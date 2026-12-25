@@ -16,8 +16,8 @@ Generate deterministic document content for the stress run with `go run ./cmd/pe
 
 For Windows and WSL, stage the selected corpus fixture pair for each format in an untracked directory that `xtest` can snapshot. Keep the corpus out of version control.
 
-`xtest` uses the default Windows test host. That host runs Ubuntu under WSL 1, so
-treat its `--linux` timings as functional checks, not performance results.
+`xtest` uses the default Windows test host. That host runs Ubuntu under WSL 2, so
+its `--linux` timings are not comparable with a native Linux machine.
 
 ```sh
 xtest -- ./internal/ui/shell \
