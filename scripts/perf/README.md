@@ -16,13 +16,16 @@ Generate deterministic document content for the stress run with `go run ./cmd/pe
 
 For Windows and WSL, stage the selected corpus fixture pair for each format in an untracked directory that `xtest` can snapshot. Keep the corpus out of version control.
 
+`xtest` uses the default Windows test host. That host has no WSL, so the `--linux`
+run needs `XTEST_HOST` set to a Windows machine with Ubuntu 24.04 under WSL.
+
 ```sh
-XTEST_HOST=192.168.3.209 xtest --all -- ./internal/ui/shell \
+xtest -- ./internal/ui/shell \
     -run '^TestPerfBatch$' -count=1 -timeout=12m -v -args \
     -perf-corpus=testdata/xtest-perf-corpus -perf-probe
-XTEST_HOST=192.168.3.209 xtest --gui -- . \
+xtest --gui -- . \
     -run '^TestPerfNative$' -count=1 -timeout=5m -v -args -perf-native-runs=7
-XTEST_HOST=192.168.3.209 xtest --linux -- . \
+XTEST_HOST=WSL_HOST xtest --linux -- . \
     -run '^TestPerfNative$' -count=1 -timeout=5m -v -args -perf-native-runs=7
 ```
 
@@ -97,10 +100,10 @@ Stage the four stress fixtures under `testdata/xtest-perf-stress` in the
 xtest snapshot before running the Windows desktop probes.
 
 ```sh
-XTEST_HOST=192.168.3.209 xtest --gui -- . \
+xtest --gui -- . \
     -run '^TestPerfNative$' -count=1 -timeout=5m -v -args \
     -perf-native-runs=7 -perf-native-renderer=gpu
-XTEST_HOST=192.168.3.209 xtest --gui -- ./internal/ui/shell \
+xtest --gui -- ./internal/ui/shell \
     -run '^TestPerfNativeStress$' -count=1 -timeout=20m -v -args \
     -perf-native-stress-pairs=5 -perf-stress=../../../testdata/xtest-perf-stress
 ```
