@@ -16,8 +16,8 @@ Generate deterministic document content for the stress run with `go run ./cmd/pe
 
 For Windows and WSL, stage the selected corpus fixture pair for each format in an untracked directory that `xtest` can snapshot. Keep the corpus out of version control.
 
-`xtest` uses the default Windows test host. That host has no WSL, so the `--linux`
-run needs `XTEST_HOST` set to a Windows machine with Ubuntu 24.04 under WSL.
+`xtest` uses the default Windows test host. That host runs Ubuntu under WSL 1, so
+treat its `--linux` timings as functional checks, not performance results.
 
 ```sh
 xtest -- ./internal/ui/shell \
@@ -25,7 +25,7 @@ xtest -- ./internal/ui/shell \
     -perf-corpus=testdata/xtest-perf-corpus -perf-probe
 xtest --gui -- . \
     -run '^TestPerfNative$' -count=1 -timeout=5m -v -args -perf-native-runs=7
-XTEST_HOST=WSL_HOST xtest --linux -- . \
+xtest --linux -- . \
     -run '^TestPerfNative$' -count=1 -timeout=5m -v -args -perf-native-runs=7
 ```
 
